@@ -1,13 +1,13 @@
 [ English ](README.md) | [ 繁體中文 ](README.zh-TW.md)
 
-Demo https://formosabearv.kafeiou.pw/    
+Demo https://vbear.kafeiou.pw/    
 account : admin    
 password : Demo@2026     
 • All demo accounts use the same password: Demo@2026
 
 # VBear-Docs (4.0.0-SNAPSHOT)
 
-**VBear-Docs** *(a.k.a. **VBear**)* — formerly **FormosaBearV** — is an open-source, lightweight document management system for individuals and businesses.
+**VBear-Docs** *(a.k.a. **VBear**)* — formerly **VBear** — is an open-source, lightweight document management system for individuals and businesses.
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
@@ -29,7 +29,7 @@ password : Demo@2026
 
 </details>
 
-![FormosaBearV Login](docs-web/src/main/resources/image/login.png)
+![VBear Login](docs-web/src/main/resources/image/login.png)
 
 ## Features
 
@@ -137,7 +137,7 @@ If no PostgreSQL configuration is provided, an embedded H2 2.3 database is used 
   - `DOCS_ADMIN_EMAIL_INIT`: Initial email address for the `admin` user.
   - `DOCS_ADMIN_PASSWORD_INIT`: Initial bcrypt password hash for the `admin` user (escape `$` with `$$` in Docker Compose).
 - **Database**
-  - `DATABASE_URL`: JDBC connection string for Hibernate (e.g., `jdbc:postgresql://db:5432/formosabearv`).
+  - `DATABASE_URL`: JDBC connection string for Hibernate (e.g., `jdbc:postgresql://db:5432/vbear`).
   - `DATABASE_USER`: Database username.
   - `DATABASE_PASSWORD`: Database password.
   - `DATABASE_POOL_SIZE`: Connection pool size (default `10`).
@@ -172,12 +172,12 @@ services:
       DOCS_ADMIN_EMAIL_INIT: "admin@example.com"
       # Set the admin password (in this example: "superSecure")
       DOCS_ADMIN_PASSWORD_INIT: "$$2a$$05$$PcMNUbJvsk7QHFSfEIDaIOjk1VI9/E7IPjTKx.jkjPxkx2EOKSoPS"
-      # Setup the database connection. "formosabearv-db" is the hostname
-      # and "formosabearv" is the name of the database the application
+      # Setup the database connection. "vbear-db" is the hostname
+      # and "vbear" is the name of the database the application
       # will connect to.
-      DATABASE_URL: "jdbc:postgresql://formosabearv-db:5432/formosabearv"
-      DATABASE_USER: "formosabearv_db_user"
-      DATABASE_PASSWORD: "formosabearv_db_password"
+      DATABASE_URL: "jdbc:postgresql://vbear-db:5432/vbear"
+      DATABASE_USER: "vbear_db_user"
+      DATABASE_PASSWORD: "vbear_db_password"
       DATABASE_POOL_SIZE: "10"
     volumes:
       - ./docs/data:/data
@@ -185,18 +185,18 @@ services:
       - docker-internal
       - internet
     depends_on:
-      - formosabearv-db
+      - vbear-db
 
-# DB for FormosaBearV
-  formosabearv-db:
+# DB for vbear
+  vbear-db:
     image: postgres:16-alpine
     restart: unless-stopped
     expose:
       - 5432
     environment:
-      POSTGRES_USER: "formosabearv_db_user"
-      POSTGRES_PASSWORD: "formosabearv_db_password"
-      POSTGRES_DB: "formosabearv"
+      POSTGRES_USER: "vbear_db_user"
+      POSTGRES_PASSWORD: "vbear_db_password"
+      POSTGRES_DB: "vbear"
     volumes:
       - ./docs/db:/var/lib/postgresql/data
     networks:
