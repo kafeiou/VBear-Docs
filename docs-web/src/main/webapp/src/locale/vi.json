@@ -1087,7 +1087,15 @@
       "reindex_failed_reason": "Lý do",
       "log_level_all": "Tất cả mức độ",
       "log_search_placeholder": "Tìm kiếm nội dung nhật ký...",
-      "log_empty": "Không có nhật ký máy chủ phù hợp."
+      "log_empty": "Không có nhật ký máy chủ phù hợp.",
+      "preview_rebuild_title": "Tạo lại ảnh xem trước & thu nhỏ",
+      "preview_rebuild_desc": "Tạo lại ảnh xem trước (1280px) và ảnh thu nhỏ (256px) cho các tệp đã tải lên mà không thay đổi tệp gốc.",
+      "preview_rebuild_start": "Bắt đầu tạo lại",
+      "preview_rebuild_progress_title": "Tiến độ tạo lại ảnh xem trước",
+      "preview_rebuild_succeeded": "Thành công",
+      "preview_rebuild_failed": "Thất bại",
+      "preview_type_text": "Văn bản / CSV / MD / HTML",
+      "preview_type_image": "Hình ảnh"
     },
     "session": {
       "title": "Phiên đang mở",

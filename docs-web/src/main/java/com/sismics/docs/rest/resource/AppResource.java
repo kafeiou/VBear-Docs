@@ -1362,6 +1362,38 @@ public class AppResource extends BaseResource {
     }
 
     /**
+     * Triggers batch regeneration of _web and _thumb preview images for selected file types.
+     */
+    @POST
+    @Path("batch/rebuild_previews")
+    public Response batchRebuildPreviews(@FormParam("types") String typesCsv) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        java.util.Set<String> types = com.sismics.docs.core.util.indexing.PreviewRebuildService.normalizeTypes(typesCsv);
+        boolean started = com.sismics.docs.core.util.indexing.PreviewRebuildService.tryStart(types);
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("status", started ? "ok" : "already_running")
+                .add("progress", com.sismics.docs.core.util.indexing.PreviewRebuildService.toJson())
+                .build()).build();
+    }
+
+    /**
+     * Returns progress of batch preview/thumbnail regeneration.
+     */
+    @GET
+    @Path("batch/rebuild_previews/status")
+    public Response batchRebuildPreviewsStatus() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+        return Response.ok().entity(com.sismics.docs.core.util.indexing.PreviewRebuildService.toJson()).build();
+    }
+
+    /**
      * Returns the current status and progress of search index rebuilding.
      *
      * @api {get} /app/batch/reindex/status Get index rebuild progress

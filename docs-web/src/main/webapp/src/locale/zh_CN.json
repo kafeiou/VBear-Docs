@@ -1087,7 +1087,15 @@
       "reindex_failed_reason": "失败原因",
       "log_level_all": "全部级别",
       "log_search_placeholder": "搜索日志消息...",
-      "log_empty": "没有符合条件的服务器日志。"
+      "log_empty": "没有符合条件的服务器日志。",
+      "preview_rebuild_title": "重建预览图与缩略图",
+      "preview_rebuild_desc": "重新生成已有上传文件的预览图（1280px）与缩略图（256px），不会修改原始文件。",
+      "preview_rebuild_start": "开始重建预览图",
+      "preview_rebuild_progress_title": "预览图重建进度",
+      "preview_rebuild_succeeded": "成功",
+      "preview_rebuild_failed": "失败",
+      "preview_type_text": "文本 / CSV / MD / HTML",
+      "preview_type_image": "图片"
     },
     "session": {
       "title": "打开 <small>会话</small>",

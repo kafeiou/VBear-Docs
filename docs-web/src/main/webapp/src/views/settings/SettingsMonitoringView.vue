@@ -12,11 +12,14 @@ import Message from 'primevue/message'
 import Checkbox from 'primevue/checkbox'
 import {
   cleanStorageIntegrity,
+  getRebuildPreviewsStatus,
   getReindexStatus,
   listServerLogs,
   scanStorageIntegrity,
+  startRebuildPreviews,
   startReindex,
   type IntegrityScanResult,
+  type PreviewRebuildStatus,
   type ReindexStatus,
   type ServerLogItem,
 } from '@/api/settings'
@@ -41,6 +44,58 @@ const ocrModeOptions = computed(() => [
   { label: t('settings.monitoring.ocr_mode_missing'), value: 'MISSING' },
   { label: t('settings.monitoring.ocr_mode_all'), value: 'ALL' },
 ])
+
+// Preview rebuild state
+const previewTypes = ref<string[]>(['pdf', 'docx', 'xlsx', 'pptx', 'text', 'image'])
+const previewStatus = ref<PreviewRebuildStatus | null>(null)
+let previewPollTimer: ReturnType<typeof setInterval> | null = null
+
+const previewTypeOptions = computed(() => [
+  { value: 'pdf', label: 'PDF' },
+  { value: 'docx', label: 'Word (.docx)' },
+  { value: 'xlsx', label: 'Excel (.xlsx)' },
+  { value: 'pptx', label: 'PowerPoint (.pptx)' },
+  { value: 'text', label: t('settings.monitoring.preview_type_text') },
+  { value: 'image', label: t('settings.monitoring.preview_type_image') },
+])
+
+function stopPreviewPolling() {
+  if (previewPollTimer) {
+    clearInterval(previewPollTimer)
+    previewPollTimer = null
+  }
+}
+
+function startPreviewPolling() {
+  if (previewPollTimer) return
+  previewPollTimer = setInterval(() => {
+    void loadPreviewStatus()
+  }, 1500)
+}
+
+async function loadPreviewStatus() {
+  try {
+    const data = await getRebuildPreviewsStatus()
+    previewStatus.value = data
+    if (data?.running) {
+      startPreviewPolling()
+    } else {
+      stopPreviewPolling()
+    }
+  } catch {
+    stopPreviewPolling()
+  }
+}
+
+async function handleStartPreviewRebuild() {
+  if (previewStatus.value?.running || previewTypes.value.length === 0) return
+  try {
+    const res = await startRebuildPreviews(previewTypes.value)
+    if (res.progress) previewStatus.value = res.progress
+    startPreviewPolling()
+    await loadPreviewStatus()
+  } catch {}
+}
 
 // Integrity state
 const integrityScanning = ref(false)
@@ -264,11 +319,12 @@ function logRowClass(level: string): string {
 }
 
 onMounted(async () => {
-  await Promise.all([appStore.refresh(), loadLogs(true), loadReindexStatus()])
+  await Promise.all([appStore.refresh(), loadLogs(true), loadReindexStatus(), loadPreviewStatus()])
 })
 
 onUnmounted(() => {
   stopPolling()
+  stopPreviewPolling()
 })
 </script>
 
@@ -334,6 +390,65 @@ onUnmounted(() => {
         </div>
         <Message v-if="reindexStatus.error_message" severity="error" :closable="false">
           {{ reindexStatus.error_message }}
+        </Message>
+      </div>
+    </section>
+
+    <!-- 2b. Batch Preview / Thumbnail Rebuild -->
+    <section class="mon-card" data-testid="monitoring-preview-rebuild-section">
+      <h2>{{ t('settings.monitoring.preview_rebuild_title') }}</h2>
+      <p class="desc-text">{{ t('settings.monitoring.preview_rebuild_desc') }}</p>
+      <div class="toolbar-row" style="flex-wrap: wrap; gap: 14px;">
+        <label
+          v-for="opt in previewTypeOptions"
+          :key="opt.value"
+          style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"
+        >
+          <Checkbox
+            v-model="previewTypes"
+            :input-id="`preview-type-${opt.value}`"
+            :value="opt.value"
+            :disabled="Boolean(previewStatus?.running)"
+          />
+          <span>{{ opt.label }}</span>
+        </label>
+        <Button
+          :label="t('settings.monitoring.preview_rebuild_start')"
+          icon="pi pi-images"
+          severity="secondary"
+          size="small"
+          :disabled="Boolean(previewStatus?.running) || previewTypes.length === 0"
+          :loading="Boolean(previewStatus?.running)"
+          data-testid="preview-rebuild-start-btn"
+          @click="handleStartPreviewRebuild"
+        />
+      </div>
+
+      <div v-if="previewStatus?.phase && previewStatus.phase !== 'IDLE'" class="progress-panel">
+        <div class="progress-head">
+          <strong>{{ t('settings.monitoring.preview_rebuild_progress_title') }}</strong>
+          <Tag
+            :value="`${t(`settings.monitoring.reindex_phase_${previewStatus.phase}`)} (${previewStatus.percent ?? 0}%)`"
+            :severity="previewStatus.running ? 'info' : previewStatus.phase === 'DONE' ? 'success' : 'danger'"
+          />
+        </div>
+        <ProgressBar :value="previewStatus.percent ?? 0" />
+        <div class="stats-grid">
+          <span>
+            <strong>{{ t('settings.monitoring.reindex_files_progress') }}:</strong>
+            {{ previewStatus.processed ?? 0 }} / {{ previewStatus.total ?? 0 }}
+          </span>
+          <span>
+            <strong>{{ t('settings.monitoring.preview_rebuild_succeeded') }}:</strong>
+            {{ previewStatus.succeeded ?? 0 }}
+          </span>
+          <span>
+            <strong>{{ t('settings.monitoring.preview_rebuild_failed') }}:</strong>
+            {{ previewStatus.failed ?? 0 }}
+          </span>
+        </div>
+        <Message v-if="previewStatus.error_message" severity="error" :closable="false">
+          {{ previewStatus.error_message }}
         </Message>
       </div>
     </section>

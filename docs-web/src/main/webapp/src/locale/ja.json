@@ -1087,7 +1087,15 @@
       "reindex_failed_reason": "理由",
       "log_level_all": "すべてのレベル",
       "log_search_placeholder": "ログメッセージを検索...",
-      "log_empty": "一致するサーバーログがありません。"
+      "log_empty": "一致するサーバーログがありません。",
+      "preview_rebuild_title": "プレビュー画像・サムネイル再生成",
+      "preview_rebuild_desc": "アップロード済みファイルのプレビュー画像（1280px）とサムネイル（256px）を再生成します（元ファイルは変更しません）。",
+      "preview_rebuild_start": "プレビュー再生成を開始",
+      "preview_rebuild_progress_title": "プレビュー再生成の進捗",
+      "preview_rebuild_succeeded": "成功",
+      "preview_rebuild_failed": "失敗",
+      "preview_type_text": "テキスト / CSV / MD / HTML",
+      "preview_type_image": "画像"
     },
     "session": {
       "title": "アクティブなセッション",

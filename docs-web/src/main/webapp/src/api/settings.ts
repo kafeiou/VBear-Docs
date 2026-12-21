@@ -599,6 +599,31 @@ export async function startReindex(ocrMode: string): Promise<{ progress?: Reinde
   return data ?? {}
 }
 
+export interface PreviewRebuildStatus {
+  running: boolean
+  phase: 'IDLE' | 'RUNNING' | 'DONE' | 'ERROR' | string
+  total: number
+  processed: number
+  succeeded: number
+  failed: number
+  percent: number
+  types?: string[]
+  error_message?: string
+}
+
+export async function getRebuildPreviewsStatus(): Promise<PreviewRebuildStatus> {
+  const { data } = await api.get<PreviewRebuildStatus>('/app/batch/rebuild_previews/status')
+  return data
+}
+
+export async function startRebuildPreviews(types: string[]): Promise<{ progress?: PreviewRebuildStatus }> {
+  const { data } = await api.post<{ progress?: PreviewRebuildStatus }>(
+    '/app/batch/rebuild_previews',
+    toFormBody({ types: types.join(',') }),
+  )
+  return data ?? {}
+}
+
 export interface IntegrityOrphanedVersion {
   file_id: string
   file_name?: string

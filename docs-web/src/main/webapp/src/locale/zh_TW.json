@@ -1087,7 +1087,15 @@
       "reindex_failed_reason": "失敗原因",
       "log_level_all": "全部等級",
       "log_search_placeholder": "搜尋日誌訊息...",
-      "log_empty": "沒有符合條件的伺服器日誌。"
+      "log_empty": "沒有符合條件的伺服器日誌。",
+      "preview_rebuild_title": "重建預覽圖與縮圖",
+      "preview_rebuild_desc": "重新產生既有上傳檔案的預覽圖（1280px）與縮圖（256px），不會更動原始檔案。",
+      "preview_rebuild_start": "開始重建預覽圖",
+      "preview_rebuild_progress_title": "預覽圖重建進度",
+      "preview_rebuild_succeeded": "成功",
+      "preview_rebuild_failed": "失敗",
+      "preview_type_text": "文字 / CSV / MD / HTML",
+      "preview_type_image": "圖片"
     },
     "session": {
       "title": "已開啟 <small>連線</small>",

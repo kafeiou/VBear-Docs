@@ -1087,7 +1087,15 @@
       "reindex_failed_reason": "Reason",
       "log_level_all": "All levels",
       "log_search_placeholder": "Search log messages...",
-      "log_empty": "No matching server logs."
+      "log_empty": "No matching server logs.",
+      "preview_rebuild_title": "Rebuild Previews & Thumbnails",
+      "preview_rebuild_desc": "Regenerates web preview images (1280px) and thumbnails (256px) for existing uploaded files without altering original files.",
+      "preview_rebuild_start": "Rebuild Previews",
+      "preview_rebuild_progress_title": "Preview Rebuild Progress",
+      "preview_rebuild_succeeded": "Succeeded",
+      "preview_rebuild_failed": "Failed",
+      "preview_type_text": "Text / CSV / MD / HTML",
+      "preview_type_image": "Images"
     },
     "session": {
       "title": "Opened sessions",
