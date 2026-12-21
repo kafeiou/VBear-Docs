@@ -1,4 +1,4 @@
-# VBear Docs 官方內建外掛開發指南 (`3.03-SNAPSHOT`)
+# VBear-Docs 官方內建外掛開發指南 (`4.0.0-SNAPSHOT`)
 
 > **官方外掛政策**：VBear Docs **一律僅提供經官方審查合併的內建外掛**（已停用第三方 `.zip` 上傳）。若要開發新外掛或改進既有外掛，請透過 Pull Request 提交至官方 GitHub 專案：**https://github.com/kafeiou/VBear-Docs**，經官方審查後合併發佈。
 >

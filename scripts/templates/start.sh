@@ -53,7 +53,7 @@ DOCS_HOME="${DOCS_HOME:-$DIR/data}"
 mkdir -p "$DOCS_HOME"
 
 echo "========================================================"
-echo "  VBear (v2.03) Portable Server"
+echo "  VBear (4.0.0-SNAPSHOT) Portable Server"
 echo "========================================================"
 echo "  Web URL:       http://localhost:$PORT/"
 echo "  Data Path:     $DOCS_HOME"

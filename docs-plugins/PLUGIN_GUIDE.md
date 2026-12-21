@@ -1,4 +1,4 @@
-# VBear Docs Official Built-in Plugin Development Guide (`3.03-SNAPSHOT`)
+# VBear-Docs Official Built-in Plugin Development Guide (`4.0.0-SNAPSHOT`)
 
 > **Official Plugin Policy**: VBear Docs **only provides officially reviewed built-in plugins** (third-party `.zip` uploads are disabled). To propose a new plugin or enhance an existing one, please submit a Pull Request to the official GitHub repository: **https://github.com/kafeiou/VBear-Docs**.
 >

@@ -252,6 +252,6 @@ mvn install -pl ".,docs-core,docs-web-common" -DskipTests -q -o
 # 4. 執行外掛與標籤整合測試
 mvn test -pl docs-web -Dtest="TestTagResource,TestPluginResource,TestOnlineExamPlugin" -o
 
-# 5. 打包最終 WAR 檔（產出 docs-web/target/docs-web-3.01-SNAPSHOT.war）
+# 5. 打包最終 WAR 檔（產出 docs-web/target/docs-web-4.0.0-SNAPSHOT.war）
 mvn package -pl docs-web -DskipTests -q -o
 ```
