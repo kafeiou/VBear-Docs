@@ -1509,7 +1509,7 @@ public class RouteModelResource extends BaseResource {
             JsonObject openApiDoc = Json.createObjectBuilder()
                     .add("openapi", "3.0.3")
                     .add("info", Json.createObjectBuilder()
-                            .add("title", "FormosaBearV Workflow Trigger API - " + routeModel.getName())
+                            .add("title", "VBear Workflow Trigger API - " + routeModel.getName())
                             .add("version", "v" + routeModel.getVersion()))
                     .add("components", Json.createObjectBuilder()
                             .add("securitySchemes", Json.createObjectBuilder()

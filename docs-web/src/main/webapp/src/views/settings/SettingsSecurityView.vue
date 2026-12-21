@@ -34,7 +34,7 @@ const themeStore = useThemeStore()
 
 const isImpersonating = computed(() => authStore.isImpersonating)
 const totpEnabled = computed(() => Boolean(authStore.user.totp_enabled))
-const appName = computed(() => themeStore.appName || 'FormosaBearV')
+const appName = computed(() => themeStore.appName || 'VBear')
 
 // 2FA TOTP state
 const secret = ref('')
@@ -47,7 +47,7 @@ const disablingTotp = ref(false)
 
 const qrSvgHtml = computed(() => {
   if (!secret.value || !authStore.user.username) return ''
-  const otpUri = `otpauth://totp/FormosaBearV:${encodeURIComponent(authStore.user.username)}?secret=${encodeURIComponent(secret.value)}&issuer=FormosaBearV`
+  const otpUri = `otpauth://totp/VBear:${encodeURIComponent(authStore.user.username)}?secret=${encodeURIComponent(secret.value)}&issuer=VBear`
   const qr = qrcode(0, 'M')
   qr.addData(otpUri)
   qr.make()

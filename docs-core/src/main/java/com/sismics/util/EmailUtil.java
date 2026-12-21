@@ -130,7 +130,7 @@ public class EmailUtil {
             fromAddress = "no-reply@localhost";
         }
         if (Strings.isNullOrEmpty(fromName)) {
-            fromName = "FormosaBearV";
+            fromName = "VBear";
         }
         email.setFrom(fromAddress, fromName);
     }
@@ -306,8 +306,8 @@ public class EmailUtil {
         StringBuilder sb = new StringBuilder();
         sb.append("<html><body style=\"font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 20px;\">");
         sb.append("<div style=\"max-width: 600px; margin: 0 auto; border: 1px solid #e1e4e8; border-radius: 8px; padding: 24px; background-color: #ffffff;\">");
-        sb.append("<h2 style=\"color: #28a745; margin-top: 0;\">✓ FormosaBearV SMTP 測試成功</h2>");
-        sb.append("<p style=\"color: #24292e; font-size: 15px; line-height: 1.6;\">恭喜！當您收到此信件，代表您的 FormosaBearV 文件管理系統之 SMTP 郵件伺服器設定運作正常。</p>");
+        sb.append("<h2 style=\"color: #28a745; margin-top: 0;\">✓ VBear SMTP 測試成功</h2>");
+        sb.append("<p style=\"color: #24292e; font-size: 15px; line-height: 1.6;\">恭喜！當您收到此信件，代表您的 VBear 文件管理系統之 SMTP 郵件伺服器設定運作正常。</p>");
         sb.append("<hr style=\"border: none; border-top: 1px solid #eaecef; margin: 20px 0;\" />");
         sb.append("<p style=\"color: #586069; font-size: 13px; font-weight: bold;\">測試連線參數摘要：</p>");
         sb.append("<ul style=\"color: #586069; font-size: 13px; line-height: 1.8;\">");
@@ -321,7 +321,7 @@ public class EmailUtil {
         sb.append("</div></body></html>");
 
         email.setHtmlMsg(sb.toString());
-        email.setTextMsg("FormosaBearV SMTP 測試成功！主機：" + hostname + ":" + port + " (" + security + ")");
+        email.setTextMsg("VBear SMTP 測試成功！主機：" + hostname + ":" + port + " (" + security + ")");
         email.send();
     }
 

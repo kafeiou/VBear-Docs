@@ -1,4 +1,4 @@
-﻿# Build FormosaBearV multi-language user manual PDFs from docs-manuals/src/manual_*.html
+﻿# Build VBear multi-language user manual PDFs from docs-manuals/src/manual_*.html
 # Output: docs-manuals/dist/<localized_name>.pdf
 
 $ErrorActionPreference = "Stop"

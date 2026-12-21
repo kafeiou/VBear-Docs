@@ -445,26 +445,26 @@ curl -X POST "https://<your-host>/api/route/trigger/iso-doc-review" \
 
 ### 5. 獨立 Java 21 範例與驗證工具（`tools/workflow-api-client/`）
 
-純 JDK 21 零第三方相依，可直接單檔執行（亦可直接 `import FormosaBearWorkflowClient` 嵌入外部 Java 專案）：
+純 JDK 21 零第三方相依，可直接單檔執行（亦可直接 `import VBearWorkflowClient` 嵌入外部 Java 專案）：
 
 ```bash
 # 查詢可發起流程清單
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_YOUR_API_KEY --list-workflows
 
 # 查詢指定流程最新參數（流程一儲存立即反映）
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_YOUR_API_KEY --inspect leave-request
 
 # 附檔代發起流程
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_ADMIN_API_KEY \
   --trigger iso-doc-review --initiator alice_chang \
   --title "SOP-001 Rev 2.0" --form-json '{"doc_type":"ISO13485"}' \
   --file ./SOP-001.pdf
 
 # 自動化端對端正向＋反向驗證
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_ADMIN_API_KEY \
   --verify --workflow leave-request
 ```
@@ -478,10 +478,10 @@ java tools/workflow-api-client/FormosaBearWorkflowClient.java \
 
 ### 簽章驗證（HMAC-SHA256）
 設定密鑰後，每次推播皆附帶以下標頭：
-- `X-FormosaBearV-Event`：事件類型
-- `X-FormosaBearV-Delivery`：投遞紀錄 UUID
-- `X-FormosaBearV-Timestamp`：Unix 秒級時間戳
-- `X-FormosaBearV-Signature`：`sha256=<hex(HMAC_SHA256(secret, timestamp + "." + rawBody))>`
+- `X-VBear-Event`：事件類型
+- `X-VBear-Delivery`：投遞紀錄 UUID
+- `X-VBear-Timestamp`：Unix 秒級時間戳
+- `X-VBear-Signature`：`sha256=<hex(HMAC_SHA256(secret, timestamp + "." + rawBody))>`
 
 ### 投遞紀錄監控、測試與手動重送端點（管理員／流程管理員）
 - `POST /api/routemodel/{id}/webhook/test`：立即發送一筆 `WEBHOOK_TEST` 並回傳實測 HTTP 狀態與錯誤。
@@ -495,8 +495,8 @@ java tools/workflow-api-client/FormosaBearWorkflowClient.java \
 sequenceDiagram
     autonumber
     participant T1 as 終端機 1 - 本機 9090 測試接收器
-    participant UI as FormosaBearV 網頁介面
-    participant API as FormosaBearV 伺服器 8080
+    participant UI as VBear 網頁介面
+    participant API as VBear 伺服器 8080
     participant T2 as 終端機 2 - WorkflowClient CLI
 
     Note over UI,API: Step 1 - 設定 -> 系統組態，開啟允許本機 Loopback Webhook
@@ -516,11 +516,11 @@ sequenceDiagram
 1. **Step 1（系統組態）**：至 **設定 → 系統組態** 勾選 **「允許本機（Loopback）工作流程 Webhook」**（僅供本機測試，正式上線請關閉）。
 2. **Step 2（終端機 1 — 啟動 `9090` 接收器）**：執行以下指令於 `http://127.0.0.1:9090/webhook` 監聽：
    ```bash
-   java tools/workflow-api-client/FormosaBearWorkflowClient.java --webhook-receiver --port 9090 --secret whsec_YOUR_SECRET
+   java tools/workflow-api-client/VBearWorkflowClient.java --webhook-receiver --port 9090 --secret whsec_YOUR_SECRET
    ```
 3. **Step 3（設定工作流程）**：至 **工作流程管理 → 編輯流程** 開啟外部 API、填妥 `api_slug`，於 Webhook 欄位填入 `http://127.0.0.1:9090/webhook` 與同一組 Secret，按 **「測試發送」** 確認出現 `SUCCESS (HTTP 200)` 後按 **「儲存」**。
-4. **Step 4（終端機 2 — 發起並簽核驗證）**：另開終端機以 `FormosaBearWorkflowClient.java --trigger ... --external-ref ERP-001 --form-file ...` 發起流程（Windows CMD 強烈建議用 `--form-file` 避開引號跳脫問題），在網頁簽核結案後即可於終端機 1 即時看到 `ROUTE_COMPLETED` 與 `Signature: VALID`。
+4. **Step 4（終端機 2 — 發起並簽核驗證）**：另開終端機以 `VBearWorkflowClient.java --trigger ... --external-ref ERP-001 --form-file ...` 發起流程（Windows CMD 強烈建議用 `--form-file` 避開引號跳脫問題），在網頁簽核結案後即可於終端機 1 即時看到 `ROUTE_COMPLETED` 與 `Signature: VALID`。
 
 > **正式實戰重要提醒（Production Notice）**：
 > 本工具內建的 `9090`（`--webhook-receiver`）**僅為開發與驗證用的範例接收器**，它只負責驗證 HMAC-SHA256 簽章、把 JSON 印在終端機並回傳 `HTTP 200`，**不會執行任何商務邏輯**。
-> 若要投入正式實戰，技術人員**必須在自家系統（ERP / HR / MES / Spring Boot / Node.js / Python / .NET）重寫正式的 Webhook 接收 API**（驗證 `X-FormosaBearV-Signature` → 依 `external_ref` 對應原單號 → 寫回資料庫狀態、扣減假別或下載結案 PDF 歸檔），並將流程設計器的 Webhook URL 改為正式系統網址後關閉本機 Loopback 開關。
+> 若要投入正式實戰，技術人員**必須在自家系統（ERP / HR / MES / Spring Boot / Node.js / Python / .NET）重寫正式的 Webhook 接收 API**（驗證 `X-VBear-Signature` → 依 `external_ref` 對應原單號 → 寫回資料庫狀態、扣減假別或下載結案 PDF 歸檔），並將流程設計器的 Webhook URL 改為正式系統網址後關閉本機 Loopback 開關。

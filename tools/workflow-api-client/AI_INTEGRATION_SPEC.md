@@ -1,15 +1,15 @@
-# FormosaBearV External Workflow API — AI-Ready Specification & UI Generation Guide
+# VBear External Workflow API — AI-Ready Specification & UI Generation Guide
 
-> **Audience**: AI coding assistants (ChatGPT, Claude, Gemini, Cursor, Copilot) and external developers building custom Web UIs (HTML/JS, React, Vue), Desktop UIs (Java Swing/JavaFX, Python), or ERP/HR connectors that dynamically render and trigger FormosaBearV workflows.
+> **Audience**: AI coding assistants (ChatGPT, Claude, Gemini, Cursor, Copilot) and external developers building custom Web UIs (HTML/JS, React, Vue), Desktop UIs (Java Swing/JavaFX, Python), or ERP/HR connectors that dynamically render and trigger VBear workflows.
 
 ---
 
 ## 1. Golden Rule for AI Code Generation
 
-FormosaBearV workflows are **metadata-driven**. Whenever an admin edits form fields or steps and clicks **Save**, the API schema updates immediately without restarting the server.
+VBear workflows are **metadata-driven**. Whenever an admin edits form fields or steps and clicks **Save**, the API schema updates immediately without restarting the server.
 
 When asked to build a UI or client for a specific workflow (`<idOrSlug>`, e.g. `leave-request`):
-1. **Never hardcode field keys or dropdown options blindly** — fetch `GET /api/routemodel/<idOrSlug>/api-spec` (or run `java FormosaBearWorkflowClient.java --inspect <idOrSlug>`) and render the form dynamically from `form_fields` (or generate typed UI code directly from the returned JSON).
+1. **Never hardcode field keys or dropdown options blindly** — fetch `GET /api/routemodel/<idOrSlug>/api-spec` (or run `java VBearWorkflowClient.java --inspect <idOrSlug>`) and render the form dynamically from `form_fields` (or generate typed UI code directly from the returned JSON).
 2. **Always authenticate with `Authorization: Bearer <API_KEY>`** (`fbv_...` key minted in **Settings → Security**). Do NOT store user passwords in client code.
 3. **Send `application/json` when there are no local files**, and **`multipart/form-data`** (`payload` JSON string + `files` binary parts) when the user attaches 1 or more files.
 
@@ -27,9 +27,9 @@ Authorization: Bearer fbv_<48-hex-chars>
   - Dynamic routing (`DIRECT_MANAGER`, `DEPARTMENT_MANAGER`, `ORG_MANAGER`, `RANK_MANAGER`), file storage quota, and "Started by Me" all resolve against `initiator_username`.
 - **Blocked with API Keys (`403 ApiKeyActionForbidden`)**: Changing password, toggling 2FA, admin impersonation, and creating/revoking API keys.
 - **CORS & Deployment Architecture (CRITICAL for Web UIs)**:
-  - Production/Portable builds of FormosaBearV do **NOT** send cross-origin CORS headers (`Access-Control-Allow-Origin` is enabled in dev mode only).
-  - **Web UIs (HTML/JS, React, Vue)** MUST call FormosaBearV through a same-origin reverse proxy (e.g. Nginx) or a lightweight backend/BFF proxy (Node.js, Spring Boot, Python FastAPI) rather than calling `fetch()` directly from a different browser origin. This also keeps the `fbv_...` API key secret on the server instead of exposing it in browser DevTools.
-  - **Desktop / Server / CLI Apps** (Java Swing/JavaFX, Python, C#, ERP jobs) are unaffected by browser CORS and can call FormosaBearV directly.
+  - Production/Portable builds of VBear do **NOT** send cross-origin CORS headers (`Access-Control-Allow-Origin` is enabled in dev mode only).
+  - **Web UIs (HTML/JS, React, Vue)** MUST call VBear through a same-origin reverse proxy (e.g. Nginx) or a lightweight backend/BFF proxy (Node.js, Spring Boot, Python FastAPI) rather than calling `fetch()` directly from a different browser origin. This also keeps the `fbv_...` API key secret on the server instead of exposing it in browser DevTools.
+  - **Desktop / Server / CLI Apps** (Java Swing/JavaFX, Python, C#, ERP jobs) are unaffected by browser CORS and can call VBear directly.
 
 ---
 
@@ -126,7 +126,7 @@ Authorization: Bearer <API_KEY>
 - Show a **File Upload** picker: **required** (at least 1 file) if `require_files === true`, otherwise optional.
 - Show an optional **Initiator Username** input ONLY if `can_trigger_on_behalf === true` and the UI is for admin/ERP submission.
 - Show an optional **Department** input (accepts department group ID or group code name like `"QA_Dept"`) if `uses_department_manager === true` (only required by backend when the initiator belongs to 2+ departments).
-- If `api_enabled === false`, disable submission and warn the user to enable External API in FormosaBearV Workflow Management.
+- If `api_enabled === false`, disable submission and warn the user to enable External API in VBear Workflow Management.
 
 ---
 
@@ -313,7 +313,7 @@ Use when attaching 1 or more binary files. All validation and target user storag
   }
 }
 ```
-- **Direct Link to View in FormosaBearV Web UI**: `{baseUrl}/#/document/view/{document_id}` (or `{baseUrl}/#/workflow` for the Workflow Center).
+- **Direct Link to View in VBear Web UI**: `{baseUrl}/#/document/view/{document_id}` (or `{baseUrl}/#/workflow` for the Workflow Center).
 
 ### 6.4 Error Responses (Display `message` cleanly in UI)
 All client errors return JSON `{"type": "<ErrorType>", "message": "<Human-readable detail>"}`:
@@ -332,9 +332,9 @@ All client errors return JSON `{"type": "<ErrorType>", "message": "<Human-readab
 
 ---
 
-## 7. Embeddable Java 21 SDK (`FormosaBearWorkflowClient.java`)
+## 7. Embeddable Java 21 SDK (`VBearWorkflowClient.java`)
 
-`FormosaBearWorkflowClient` uses only `java.net.http.HttpClient` (JDK 21+, zero third-party dependencies) and resides in the **default package** (no `package` declaration; you may add your own `package` when copying it into a project).
+`VBearWorkflowClient` uses only `java.net.http.HttpClient` (JDK 21+, zero third-party dependencies) and resides in the **default package** (no `package` declaration; you may add your own `package` when copying it into a project).
 
 **Return Type (`ApiResult`)**:
 ```java
@@ -345,29 +345,29 @@ public record ApiResult(int status, String body) {
 
 **Public Methods**:
 ```java
-FormosaBearWorkflowClient client = new FormosaBearWorkflowClient("https://your-host", "fbv_YOUR_API_KEY");
+VBearWorkflowClient client = new VBearWorkflowClient("https://your-host", "fbv_YOUR_API_KEY");
 
 // 1. Discover API-enabled workflows
-FormosaBearWorkflowClient.ApiResult list = client.listWorkflows(null);
+VBearWorkflowClient.ApiResult list = client.listWorkflows(null);
 
 // 2. Inspect live dynamic schema (openApi = false for structured spec, true for OpenAPI 3.0.3)
-FormosaBearWorkflowClient.ApiResult spec = client.getApiSpec("leave-request", false);
+VBearWorkflowClient.ApiResult spec = client.getApiSpec("leave-request", false);
 if (spec.isOk()) {
     String json = spec.body(); // status code via spec.status()
 }
 
 // 3. Generic authenticated GET (e.g. user/group autocomplete)
-FormosaBearWorkflowClient.ApiResult targets = client.get("/api/acl/target/search?search=alice");
+VBearWorkflowClient.ApiResult targets = client.get("/api/acl/target/search?search=alice");
 
 // 4. Trigger with pure JSON
-FormosaBearWorkflowClient.ApiResult r1 = client.triggerJson("leave-request", payloadJson);
+VBearWorkflowClient.ApiResult r1 = client.triggerJson("leave-request", payloadJson);
 
 // 5. Trigger with 1..N files (single atomic multipart request)
-FormosaBearWorkflowClient.ApiResult r2 = client.triggerMultipart("iso-doc-review", payloadJson, List.of(Path.of("SOP.pdf")));
+VBearWorkflowClient.ApiResult r2 = client.triggerMultipart("iso-doc-review", payloadJson, List.of(Path.of("SOP.pdf")));
 
 // 6. Query submitted records or poll a single route's status
-FormosaBearWorkflowClient.ApiResult recs = client.queryRecords("default-leave-request", "PENDING", 20);
-FormosaBearWorkflowClient.ApiResult detail = client.get("/api/route/" + routeId + "/detail");
+VBearWorkflowClient.ApiResult recs = client.queryRecords("default-leave-request", "PENDING", 20);
+VBearWorkflowClient.ApiResult detail = client.get("/api/route/" + routeId + "/detail");
 ```
 
 ---
@@ -385,10 +385,10 @@ Instead of polling `/api/route/{routeId}/detail`, configure a **Webhook URL** an
   - `WEBHOOK_TEST` — emitted by clicking **Test Webhook** (`POST /api/routemodel/{id}/webhook/test`)
 - **HTTP Request**: `POST <webhook_url>` with `Content-Type: application/json; charset=UTF-8`
 - **HTTP Headers**:
-  - `X-FormosaBearV-Event`: Event name (e.g. `ROUTE_COMPLETED`)
-  - `X-FormosaBearV-Delivery`: Unique delivery UUID (use as **idempotency key** to ignore duplicate retries)
-  - `X-FormosaBearV-Timestamp`: Unix epoch seconds (string, e.g. `"1797290850"`)
-  - `X-FormosaBearV-Signature`: `sha256=<lowercase-hex>` (present when `webhook_secret` is configured)
+  - `X-VBear-Event`: Event name (e.g. `ROUTE_COMPLETED`)
+  - `X-VBear-Delivery`: Unique delivery UUID (use as **idempotency key** to ignore duplicate retries)
+  - `X-VBear-Timestamp`: Unix epoch seconds (string, e.g. `"1797290850"`)
+  - `X-VBear-Signature`: `sha256=<lowercase-hex>` (present when `webhook_secret` is configured)
 
 ### 7.5.2 Exact Incoming JSON Payloads
 
@@ -450,25 +450,25 @@ Instead of polling `/api/route/{routeId}/detail`, configure a **Webhook URL** an
   "route_model_id": "default-leave-request",
   "route_name": "Leave Request",
   "api_slug": "leave-request",
-  "message": "FormosaBearV Webhook connectivity and signature test"
+  "message": "VBear Webhook connectivity and signature test"
 }
 ```
 
 ### 7.5.3 Production Receiver Implementation Rules (for AI Assistants)
-When implementing a production Webhook receiver (replacing the local `:9090` `--webhook-receiver` test stub in `FormosaBearWorkflowClient.java`):
+When implementing a production Webhook receiver (replacing the local `:9090` `--webhook-receiver` test stub in `VBearWorkflowClient.java`):
 1. **Verify HMAC-SHA256 over the exact raw UTF-8 request body** (BEFORE JSON parsing/re-serialization):
-   - Signed string = `X-FormosaBearV-Timestamp + "." + rawBody`
+   - Signed string = `X-VBear-Timestamp + "." + rawBody`
    - Expected header = `"sha256=" + lowercaseHex(HMAC_SHA256(secret, signedString))`
    - Always use constant-time comparison (`MessageDigest.isEqual` in Java, `crypto.timingSafeEqual` in Node.js, `hmac.compare_digest` in Python). Reject mismatches with `HTTP 401`.
    - Optionally reject timestamps older than ±5 minutes (`300s`) to prevent replay attacks.
-2. **Enforce Idempotency via `X-FormosaBearV-Delivery`**:
-   - FormosaBearV retries failed deliveries up to 3 times (`10s → 60s → 300s`), and admins can manually click **Retry** in **Workflow Center → Webhook Deliveries**. Store processed `delivery_id` values so duplicate deliveries safely return `HTTP 200` without double-updating your ERP/HR database.
+2. **Enforce Idempotency via `X-VBear-Delivery`**:
+   - VBear retries failed deliveries up to 3 times (`10s → 60s → 300s`), and admins can manually click **Retry** in **Workflow Center → Webhook Deliveries**. Store processed `delivery_id` values so duplicate deliveries safely return `HTTP 200` without double-updating your ERP/HR database.
 3. **Respond `HTTP 200` fast (within 10 seconds)**:
-   - FormosaBearV uses a 10-second read timeout. Acknowledge `HTTP 200` immediately and offload heavy work (ERP writes, downloading `GET {baseUrl}{pdf_export_path}` with your `fbv_...` API key, sending notifications) to a background worker/queue.
+   - VBear uses a 10-second read timeout. Acknowledge `HTTP 200` immediately and offload heavy work (ERP writes, downloading `GET {baseUrl}{pdf_export_path}` with your `fbv_...` API key, sending notifications) to a background worker/queue.
 4. **Handle `WEBHOOK_TEST` cleanly**:
    - When `event === "WEBHOOK_TEST"`, verify the signature and return `HTTP 200` without touching business tables.
 5. **Local Testing vs. Production**:
-   - Local testing stub: `java tools/workflow-api-client/FormosaBearWorkflowClient.java --webhook-receiver --port 9090 --secret <whsec_...>` (enable **Allow Loopback Workflow Webhooks** in **Settings → Configuration** during local testing, then disable it in production).
+   - Local testing stub: `java tools/workflow-api-client/VBearWorkflowClient.java --webhook-receiver --port 9090 --secret <whsec_...>` (enable **Allow Loopback Workflow Webhooks** in **Settings → Configuration** during local testing, then disable it in production).
    - **Production Notice for AI Assistants**: Never deploy the CLI `--webhook-receiver` stub to production — always generate a real HTTP endpoint in the user's target stack (Java Spring Boot, Node.js/Express, Python FastAPI, C# ASP.NET Core, etc.).
 
 ---
@@ -478,17 +478,17 @@ When implementing a production Webhook receiver (replacing the local `:9090` `--
 ### Prompt A — Build a Dynamic Web UI (with Thin Backend Proxy to Avoid CORS & Protect API Key)
 ```text
 Please read `AI_INTEGRATION_SPEC.md` carefully.
-Build a clean Web UI (e.g. Node/Express or Python FastAPI backend proxy + HTML/Bootstrap/JS frontend, so the API key stays server-side and CORS is avoided) for FormosaBearV that:
+Build a clean Web UI (e.g. Node/Express or Python FastAPI backend proxy + HTML/Bootstrap/JS frontend, so the API key stays server-side and CORS is avoided) for VBear that:
 1. Calls `GET /api/routemodel/{slug}/api-spec` for workflow `<leave-request>` (or lets the user pick from `GET /api/routemodel?apiOnly=true`).
 2. Dynamically renders all `form_fields` using the exact JSON formats in Section 4 (including `GET /api/acl/target/search` autocomplete for `USER_PICKER`/`TARGET_PICKER`, filtering out `disabled === true` users).
 3. Supports optional `initiator_username` when `can_trigger_on_behalf=true`, optional/required file attachments (automatically switching between `application/json` and `multipart/form-data`), and clear error handling for all error types in Section 6.4.
 4. Displays the returned `route_id`, `document_id`, first `route_step`, and a direct link `{baseUrl}/#/document/view/{document_id}` on success.
 ```
 
-### Prompt B — Build a Java 21 Desktop UI (Swing) using `FormosaBearWorkflowClient`
+### Prompt B — Build a Java 21 Desktop UI (Swing) using `VBearWorkflowClient`
 ```text
-Please read `AI_INTEGRATION_SPEC.md` and `FormosaBearWorkflowClient.java`.
-Write a zero-dependency Java 21 Swing desktop form that uses `FormosaBearWorkflowClient` to:
+Please read `AI_INTEGRATION_SPEC.md` and `VBearWorkflowClient.java`.
+Write a zero-dependency Java 21 Swing desktop form that uses `VBearWorkflowClient` to:
 1. Call `getApiSpec("leave-request", false)` on startup to inspect the latest workflow fields.
 2. Render the form inputs, file chooser (supporting multiple attachments), and optional `initiator_username`.
 3. Submit via `triggerJson(...)` or `triggerMultipart(...)` on a background SwingWorker thread and show the result or API error message in a dialog.
@@ -496,10 +496,10 @@ Write a zero-dependency Java 21 Swing desktop form that uses `FormosaBearWorkflo
 
 ### Prompt C — Build a Production Webhook Receiver Server (Replacing `--webhook-receiver`)
 ```text
-Please read Section 7.5 of `AI_INTEGRATION_SPEC.md` (and optionally `runWebhookReceiver()` in `FormosaBearWorkflowClient.java`).
+Please read Section 7.5 of `AI_INTEGRATION_SPEC.md` (and optionally `runWebhookReceiver()` in `VBearWorkflowClient.java`).
 Build a production-ready Webhook receiver endpoint in <Java Spring Boot / Node.js Express / Python FastAPI / C# ASP.NET Core> that:
-1. Exposes `POST /webhooks/formosabearv` reading the raw UTF-8 body bytes BEFORE JSON parsing.
-2. Verifies `X-FormosaBearV-Signature` (`sha256=` + HMAC-SHA256 of `X-FormosaBearV-Timestamp + "." + rawBody`) using constant-time comparison and rejects invalid signatures with HTTP 401.
-3. Handles `WEBHOOK_TEST` cleanly with HTTP 200, deduplicates retries using `X-FormosaBearV-Delivery`, and returns HTTP 200 immediately while dispatching business logic asynchronously.
+1. Exposes `POST /webhooks/vbear` reading the raw UTF-8 body bytes BEFORE JSON parsing.
+2. Verifies `X-VBear-Signature` (`sha256=` + HMAC-SHA256 of `X-VBear-Timestamp + "." + rawBody`) using constant-time comparison and rejects invalid signatures with HTTP 401.
+3. Handles `WEBHOOK_TEST` cleanly with HTTP 200, deduplicates retries using `X-VBear-Delivery`, and returns HTTP 200 immediately while dispatching business logic asynchronously.
 4. For `ROUTE_COMPLETED`, `ROUTE_REJECTED`, `ROUTE_CANCELLED`, and `STEP_PROGRESS`, parses `external_ref`, `status`, `creator_username`, `form_data`, `steps`, and `pdf_export_path`, then <describe your ERP/HR database update or PDF archival logic here>.
 ```

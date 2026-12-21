@@ -65,7 +65,7 @@ const themeStore = useThemeStore()
 const directory = useDirectoryStore()
 
 const app = computed(() => appStore.info)
-const appName = computed(() => themeStore.appName || 'FormosaBearV')
+const appName = computed(() => themeStore.appName || 'VBear')
 
 // General
 const general = reactive({
@@ -199,7 +199,7 @@ const smtp = reactive<SmtpConfigData>({
   security: 'AUTO',
   username: '',
   password: '',
-  from_name: 'FormosaBearV',
+  from_name: 'VBear',
   from: '',
   workflow_email_enabled: false,
   test_to: '',
@@ -525,7 +525,7 @@ async function handleSaveWatermark() {
 
 async function handleSaveTheme() {
   try {
-    if (!themeForm.name.trim()) themeForm.name = 'FormosaBearV'
+    if (!themeForm.name.trim()) themeForm.name = 'VBear'
     await updateThemeConfig({
       name: themeForm.name,
       color: themeForm.color,
@@ -652,7 +652,7 @@ onMounted(async () => {
     getWorkflowManagerGroups().then((ids) => { wfManagerGroupIds.value = ids }).catch(() => {}),
     getOcrConfig().then((cfg) => { ocrConfig.value = cfg }).catch(() => {}),
     fetchThemeInfo().then((th) => {
-      themeForm.name = th.name || 'FormosaBearV'
+      themeForm.name = th.name || 'VBear'
       themeForm.color = th.color || '#0f766e'
       themeForm.css = th.css || ''
     }).catch(() => {}),
@@ -1320,7 +1320,7 @@ onUnmounted(() => {
         <div class="form-row">
           <label class="form-label">{{ t('settings.config.smtp_from_name') }}</label>
           <div class="form-col">
-            <InputText v-model="smtp.from_name" fluid placeholder="FormosaBearV" />
+            <InputText v-model="smtp.from_name" fluid placeholder="VBear" />
             <small class="help-text">{{ t('settings.config.smtp_from_name_help') }}</small>
           </div>
         </div>

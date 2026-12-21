@@ -198,7 +198,7 @@ onUnmounted(() => {
         <strong>{{ t('settings.backup.physical_storage_notice_title') }}</strong>
         <p class="msg-p">{{ t('settings.backup.physical_storage_notice_msg') }}</p>
         <ul class="bullet-list">
-          <li><strong>Windows</strong>：<code>%APPDATA%\FormosaBearV\Docs\storage</code></li>
+          <li><strong>Windows</strong>：<code>%APPDATA%\VBear\Docs\storage</code></li>
           <li><strong>Docker Compose</strong>：<code>./docs/data/storage</code> ({{ t('settings.backup.docker_compose_container_path') }}: <code>/data/storage</code>)</li>
         </ul>
       </Message>

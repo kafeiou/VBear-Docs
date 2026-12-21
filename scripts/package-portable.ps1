@@ -1,4 +1,4 @@
-﻿# FormosaBearV Portable Distribution Packaging Script (PowerShell)
+# VBear Portable Distribution Packaging Script (PowerShell)
 param(
     [string]$JettyZipPath = "",
     [string]$WarFilePath = "",
@@ -30,7 +30,7 @@ if (-not $WarFile) {
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  FormosaBearV (v$AppVersion) Portable Package Builder" -ForegroundColor Cyan
+Write-Host "  VBear (v$AppVersion) Portable Package Builder" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Project Root: $ProjectRoot"
 

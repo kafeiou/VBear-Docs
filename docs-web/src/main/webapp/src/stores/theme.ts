@@ -21,7 +21,7 @@ function isValidHexColor(val: string | null | undefined): val is string {
 
 export const useThemeStore = defineStore('theme', () => {
   const isDark = ref(false)
-  const appName = ref('FormosaBearV')
+  const appName = ref('VBear')
   const brandColor = ref('')
   const fontSize = ref(DEFAULT_FONT_SIZE)
   const tagTreeDocColorLight = ref(DEFAULT_TAG_TREE_DOC_COLOR_LIGHT)

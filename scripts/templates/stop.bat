@@ -28,9 +28,9 @@ if not defined JAVA_CMD (
 
 set "STOP_PORT=18080"
 if not "%~1"=="" set "STOP_PORT=%~1"
-set "STOP_KEY=formosabearv"
+set "STOP_KEY=vbear"
 
-echo Stopping FormosaBearV Server on port %STOP_PORT%...
+echo Stopping VBear Server on port %STOP_PORT%...
 "%JAVA_CMD%" -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --stop
 if %errorlevel% equ 0 (
     echo [OK] Server stopped successfully.

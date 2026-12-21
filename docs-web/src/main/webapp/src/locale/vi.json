@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "Xác nhận khóa vĩnh viễn chế độ mã hóa tập tin",
       "file_encrypt_confirm_message": "Bạn sắp thiết lập chế độ mã hóa tập tin thành '<strong>{mode}</strong>'.<br/><span class='text-danger'>Cảnh báo: Sau khi xác nhận, cài đặt này sẽ bị khóa vĩnh viễn và không bao giờ có thể thay đổi!</span> Bạn có chắc chắn tiếp tục?",
       "first_time_encrypt_title": "Thiết lập ban đầu: Chọn chế độ mã hóa lưu trữ tập tin",
-      "first_time_encrypt_message": "Chào mừng bạn đến với FormosaBearV! Trước khi tải lên tập tin, vui lòng chọn và khóa <strong>Chế độ lưu trữ tập tin (file.encrypt)</strong>:<br/><br/>1. <strong>Lưu trữ không mã hóa (Khuyến nghị)</strong>: Tập tin được lưu ở định dạng ban đầu theo thư mục người dùng và tài liệu, giúp sao lưu và bảo trì dễ dàng.<br/>2. <strong>Lưu trữ mã hóa AES-256</strong>: Tất cả các tập tin tải lên đều được mã hóa trên đĩa và không thể đọc trực tiếp từ hệ thống tệp.<br/><br/><strong class='text-danger'>⚠️ Cảnh báo: Cài đặt này sẽ bị khóa vĩnh viễn sau khi xác nhận (hoặc sau lần tải lên tập tin đầu tiên) và không thể thay đổi sau này!</strong>",
+      "first_time_encrypt_message": "Chào mừng bạn đến với VBear! Trước khi tải lên tập tin, vui lòng chọn và khóa <strong>Chế độ lưu trữ tập tin (file.encrypt)</strong>:<br/><br/>1. <strong>Lưu trữ không mã hóa (Khuyến nghị)</strong>: Tập tin được lưu ở định dạng ban đầu theo thư mục người dùng và tài liệu, giúp sao lưu và bảo trì dễ dàng.<br/>2. <strong>Lưu trữ mã hóa AES-256</strong>: Tất cả các tập tin tải lên đều được mã hóa trên đĩa và không thể đọc trực tiếp từ hệ thống tệp.<br/><br/><strong class='text-danger'>⚠️ Cảnh báo: Cài đặt này sẽ bị khóa vĩnh viễn sau khi xác nhận (hoặc sau lần tải lên tập tin đầu tiên) và không thể thay đổi sau này!</strong>",
       "file_encrypt_processing": "Đang áp dụng cài đặt lưu trữ và chuẩn bị plugin đi kèm, vui lòng đợi...",
       "title_file_delete": "Chế độ xử lý xóa tập tin trên đĩa (file.delete)",
       "file_delete_permanent": "Xóa vĩnh viễn khỏi đĩa",
@@ -535,7 +535,7 @@
       "base_url": "Địa chỉ cơ sở (Base URL)",
       "base_url_help": "Địa chỉ gốc được hệ thống dùng cho liên kết email và thông báo (mặc định là http://localhost:8080).",
       "smtp_from_name": "Tên người gửi (Sender Name)",
-      "smtp_from_name_help": "Tên hiển thị của người gửi và tiền tố tiêu đề email (sẽ lấy tên ứng dụng nếu để trống, mặc định là FormosaBearV).",
+      "smtp_from_name_help": "Tên hiển thị của người gửi và tiền tố tiêu đề email (sẽ lấy tên ứng dụng nếu để trống, mặc định là VBear).",
       "smtp_security": "Giao thức bảo mật",
       "smtp_security_auto": "Tự động phát hiện (465: SSL / 587: STARTTLS / Khác: Không mã hóa)",
       "smtp_security_none": "Văn bản thuần / Không mã hóa (None)",
@@ -1262,9 +1262,9 @@
   },
   "feedback": {
     "title": "Góp ý & Phản hồi",
-    "message": "Bạn có góp ý hoặc câu hỏi nào về FormosaBearV? Chúng tôi luôn sẵn sàng lắng nghe!",
+    "message": "Bạn có góp ý hoặc câu hỏi nào về VBear? Chúng tôi luôn sẵn sàng lắng nghe!",
     "sent_title": "Đã gửi phản hồi",
-    "sent_message": "Cảm ơn bạn đã phản hồi! Ý kiến của bạn sẽ giúp FormosaBearV ngày càng hoàn thiện hơn."
+    "sent_message": "Cảm ơn bạn đã phản hồi! Ý kiến của bạn sẽ giúp VBear ngày càng hoàn thiện hơn."
   },
   "import": {
     "title": "Nhập dữ liệu",
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "Lần đầu sử dụng?",
-      "description": "Nếu đây là lần đầu tiên bạn sử dụng FormosaBearV, hãy nhấp vào nút Tiếp theo, hoặc bạn có thể đóng hướng dẫn này."
+      "description": "Nếu đây là lần đầu tiên bạn sử dụng VBear, hãy nhấp vào nút Tiếp theo, hoặc bạn có thể đóng hướng dẫn này."
     },
     "step2": {
       "title": "Tài liệu",
-      "description": "FormosaBearV được tổ chức theo tài liệu và mỗi tài liệu chứa nhiều tập tin đính kèm."
+      "description": "VBear được tổ chức theo tài liệu và mỗi tài liệu chứa nhiều tập tin đính kèm."
     },
     "step3": {
       "title": "Tập tin",

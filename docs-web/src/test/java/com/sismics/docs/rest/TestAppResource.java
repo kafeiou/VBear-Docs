@@ -597,11 +597,11 @@ public class TestAppResource extends BaseJerseyTest {
         JsonObject json = target().path("/app").request().get(JsonObject.class);
         Assert.assertEquals("http://localhost:8080", json.getString("base_url"));
 
-        // 2. Check SMTP from_name defaults to FormosaBearV
+        // 2. Check SMTP from_name defaults to VBear
         json = target().path("/app/config_smtp").request()
                 .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                 .get(JsonObject.class);
-        Assert.assertEquals("FormosaBearV", json.getString("from_name"));
+        Assert.assertEquals("VBear", json.getString("from_name"));
 
         // 3. Update Base URL with trailing slashes and missing http protocol to test auto-normalization
         Response response = target().path("/app/config").request()
@@ -635,7 +635,7 @@ public class TestAppResource extends BaseJerseyTest {
         target().path("/app/config_smtp").request()
                 .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                 .post(Entity.form(new Form()
-                        .param("from_name", "FormosaBearV")));
+                        .param("from_name", "VBear")));
     }
 
     /**

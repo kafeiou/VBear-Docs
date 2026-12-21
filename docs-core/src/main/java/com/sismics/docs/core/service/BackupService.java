@@ -150,7 +150,7 @@ public class BackupService {
                 // 1. Export manifest.json
                 zos.putNextEntry(new ZipEntry("manifest.json"));
                 JsonObject manifestJson = Json.createObjectBuilder()
-                        .add("app", "FormosaBearV Docs")
+                        .add("app", "VBear-Docs")
                         .add("version", "2.03")
                         .add("exportDate", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ").format(new Date()))
                         .add("databaseDriver", EMF.getDriver())
@@ -186,7 +186,7 @@ public class BackupService {
                 // 3. Export dump.sql
                 zos.putNextEntry(new ZipEntry("dump.sql"));
                 OutputStreamWriter sqlWriter = new OutputStreamWriter(zos, StandardCharsets.UTF_8);
-                sqlWriter.write("-- FormosaBearV / Teedy Standard ANSI SQL Dump\n");
+                sqlWriter.write("-- VBear-Docs / Teedy Standard ANSI SQL Dump\n");
                 sqlWriter.write("-- Generated at " + new Date() + "\n");
                 sqlWriter.write("!H2!SET REFERENTIAL_INTEGRITY FALSE;\n");
                 sqlWriter.write("!PGSQL!SET session_replication_role = 'replica';\n\n");

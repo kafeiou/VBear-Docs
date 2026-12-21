@@ -1676,7 +1676,7 @@ onMounted(() => {
             <InputText
               v-model="form.webhook_url"
               maxlength="500"
-              placeholder="https://erp.example.com/webhooks/formosabearv"
+              placeholder="https://erp.example.com/webhooks/vbear"
               size="small"
               style="flex: 1;"
             />

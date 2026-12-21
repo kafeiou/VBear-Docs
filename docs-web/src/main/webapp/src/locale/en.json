@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "Confirm Permanent Lock of File Encryption Mode",
       "file_encrypt_confirm_message": "You are about to set the file encryption mode to '<strong>{mode}</strong>'.<br/><span class='text-danger'>Warning: Once confirmed, this setting will be permanently locked and can never be changed!</span> Proceed?",
       "first_time_encrypt_title": "First-Time Setup: Choose File Storage Encryption Mode",
-      "first_time_encrypt_message": "Welcome to FormosaBearV! Before uploading files, please choose and lock the <strong>File Storage Mode (file.encrypt)</strong>:<br/><br/>1. <strong>Unencrypted Storage (Recommended)</strong>: Files are stored in their original format organized by user and document folders, making direct backup and maintenance easy.<br/>2. <strong>AES-256 Encrypted Storage</strong>: All uploaded files are encrypted on disk and cannot be read directly from the filesystem.<br/><br/><strong class='text-danger'>⚠️ Warning: This setting is permanently locked after confirmation (or after the first file upload) and cannot be changed later!</strong>",
+      "first_time_encrypt_message": "Welcome to VBear! Before uploading files, please choose and lock the <strong>File Storage Mode (file.encrypt)</strong>:<br/><br/>1. <strong>Unencrypted Storage (Recommended)</strong>: Files are stored in their original format organized by user and document folders, making direct backup and maintenance easy.<br/>2. <strong>AES-256 Encrypted Storage</strong>: All uploaded files are encrypted on disk and cannot be read directly from the filesystem.<br/><br/><strong class='text-danger'>⚠️ Warning: This setting is permanently locked after confirmation (or after the first file upload) and cannot be changed later!</strong>",
       "file_encrypt_processing": "Applying storage setting and preparing bundled plugins, please wait...",
       "title_file_delete": "Disk File Deletion Mode (file.delete)",
       "file_delete_permanent": "Permanently Delete from Disk",
@@ -535,7 +535,7 @@
       "base_url": "Base URL",
       "base_url_help": "The root URL used by the system for email links and notifications (defaults to http://localhost:8080).",
       "smtp_from_name": "Sender Name",
-      "smtp_from_name_help": "Sender display name and email subject prefix (falls back to application name if empty, defaults to FormosaBearV).",
+      "smtp_from_name_help": "Sender display name and email subject prefix (falls back to application name if empty, defaults to VBear).",
       "smtp_security": "Security Protocol",
       "smtp_security_auto": "Auto-detect (465: SSL / 587: STARTTLS / Other: Plain)",
       "smtp_security_none": "Plain text / Unencrypted (None)",
@@ -1262,9 +1262,9 @@
   },
   "feedback": {
     "title": "Give us a feedback",
-    "message": "Any suggestion or question about FormosaBearV? We listen to you!",
+    "message": "Any suggestion or question about VBear? We listen to you!",
     "sent_title": "Feedback sent",
-    "sent_message": "Thank you for your feedback! It will help us make FormosaBearV even better."
+    "sent_message": "Thank you for your feedback! It will help us make VBear even better."
   },
   "import": {
     "title": "Importing",
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "First time?",
-      "description": "If it's your first time on FormosaBearV, click the Next button, otherwise feel free to close me."
+      "description": "If it's your first time on VBear, click the Next button, otherwise feel free to close me."
     },
     "step2": {
       "title": "Documents",
-      "description": "FormosaBearV is organized in documents and each document contains multiple files."
+      "description": "VBear is organized in documents and each document contains multiple files."
     },
     "step3": {
       "title": "Files",

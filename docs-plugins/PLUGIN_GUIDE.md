@@ -1,16 +1,16 @@
-# FormosaBearV Docs Official Built-in Plugin Development Guide (`3.03-SNAPSHOT`)
+# VBear Docs Official Built-in Plugin Development Guide (`3.03-SNAPSHOT`)
 
-> **Official Plugin Policy**: FormosaBearV Docs **only provides officially reviewed built-in plugins** (third-party `.zip` uploads are disabled). To propose a new plugin or enhance an existing one, please submit a Pull Request to the official GitHub repository: **https://github.com/kafeiou/VBear-Docs**.
+> **Official Plugin Policy**: VBear Docs **only provides officially reviewed built-in plugins** (third-party `.zip` uploads are disabled). To propose a new plugin or enhance an existing one, please submit a Pull Request to the official GitHub repository: **https://github.com/kafeiou/VBear-Docs**.
 >
 > **Important Note for AI Agents**: If you are an AI Agent tasked with creating, modifying, or debugging a plugin, you **MUST** first read [docs-plugins/AGENTS.md](AGENTS.md) (which contains the mandatory rules, versioning/upgrade policy, and `❌ FORBIDDEN vs ✅ REQUIRED` code patterns) as well as [online-exam/README.md](online-exam/README.md) (the full-stack reference implementation walkthrough).
 
-This guide explains how to build, localize, package, upgrade, and contribute official built-in plugins for **FormosaBearV Docs**.
+This guide explains how to build, localize, package, upgrade, and contribute official built-in plugins for **VBear Docs**.
 
 ---
 
 ## 1. Architecture Overview & Integration Modes
 
-FormosaBearV Docs supports two official built-in plugin integration modes (both bundled under `docs-plugins/dist/plugin-<id>.zip` inside the WAR and managed directly under **Settings > Plugins**):
+VBear Docs supports two official built-in plugin integration modes (both bundled under `docs-plugins/dist/plugin-<id>.zip` inside the WAR and managed directly under **Settings > Plugins**):
 
 1. **Frontend-Only Official Plugin + Generic JSON Data Store (`T_PLUGIN_DATA`)**:
    - Bundled as `plugin-<id>.zip` containing `plugin.json`, static HTML/CSS/JS assets, and 16-language `locale/*.json` dictionaries.
@@ -112,7 +112,7 @@ When a plugin provisions groups, tags, documents, and files inside `onEnabled(in
 
 ## 5. 4-Stage Dynamic Multilingual PDF Export Pipeline
 
-FormosaBearV Docs plugins support automatic 16-language PDF report generation that dynamically matches the user's active UI language:
+VBear Docs plugins support automatic 16-language PDF report generation that dynamically matches the user's active UI language:
 
 1. **Stage 1 (Host `PluginView.js` injects `?lang=`)**:
    The host container loads the plugin `iframe` with `?v=<version>&lang=<currentLang>` and reloads it whenever the user switches the UI language.

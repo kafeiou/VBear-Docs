@@ -164,7 +164,7 @@ public class WebhookDeliveryService extends AbstractScheduledService {
                 .add("route_model_id", model.getId())
                 .add("route_name", Strings.nullToEmpty(model.getName()))
                 .add("api_slug", Strings.nullToEmpty(model.getApiSlug()))
-                .add("message", "FormosaBearV Webhook connectivity and signature test")
+                .add("message", "VBear Webhook connectivity and signature test")
                 .build().toString();
 
         WebhookDelivery delivery = new WebhookDelivery()
@@ -336,13 +336,13 @@ public class WebhookDeliveryService extends AbstractScheduledService {
                     .uri(uri)
                     .timeout(Duration.ofSeconds(10))
                     .header("Content-Type", "application/json; charset=UTF-8")
-                    .header("User-Agent", "FormosaBearV-Webhook/1.0")
-                    .header("X-FormosaBearV-Event", delivery.getEvent())
-                    .header("X-FormosaBearV-Delivery", delivery.getId())
-                    .header("X-FormosaBearV-Timestamp", timestampSec)
+                    .header("User-Agent", "VBear-Webhook/1.0")
+                    .header("X-VBear-Event", delivery.getEvent())
+                    .header("X-VBear-Delivery", delivery.getId())
+                    .header("X-VBear-Timestamp", timestampSec)
                     .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
             if (!Strings.isNullOrEmpty(secret)) {
-                reqBuilder.header("X-FormosaBearV-Signature", computeSignature(secret, timestampSec, body));
+                reqBuilder.header("X-VBear-Signature", computeSignature(secret, timestampSec, body));
             }
 
             HttpResponse<InputStream> resp = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream());

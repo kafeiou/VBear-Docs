@@ -143,10 +143,10 @@ public class TestWebhookResource extends BaseJerseyTest {
         String secret = "whsec_unit_test_secret_2026";
         server.createContext("/hook", exchange -> {
             CapturedWebhook cw = new CapturedWebhook();
-            cw.event = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Event");
-            cw.deliveryId = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Delivery");
-            cw.timestamp = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Timestamp");
-            cw.signature = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Signature");
+            cw.event = exchange.getRequestHeaders().getFirst("X-VBear-Event");
+            cw.deliveryId = exchange.getRequestHeaders().getFirst("X-VBear-Delivery");
+            cw.timestamp = exchange.getRequestHeaders().getFirst("X-VBear-Timestamp");
+            cw.signature = exchange.getRequestHeaders().getFirst("X-VBear-Signature");
             cw.body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             captured.add(cw);
             if ("ROUTE_COMPLETED".equals(cw.event)) {

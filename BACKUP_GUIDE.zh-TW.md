@@ -1,6 +1,6 @@
 [ English ](BACKUP_GUIDE.md) | [ 繁體中文 ](BACKUP_GUIDE.zh-TW.md)
 
-# FormosaBearV / Teedy 巨量資料備份與還原維運指南 (Backup & Disaster Recovery Guide)
+# VBear / Teedy 巨量資料備份與還原維運指南 (Backup & Disaster Recovery Guide)
 
 本指南說明如何在海量檔案（例如數十 GB 至數百 GB、數十萬份文件）情境下，採用**「二階段分離式備份架構」**進行極速、穩定且永不逾時中斷的系統備份與災難復原作業。
 
@@ -14,7 +14,7 @@
 
 ```mermaid
 flowchart TD
-    subgraph TeedyApp ["FormosaBearV / Teedy 應用程式"]
+    subgraph TeedyApp ["VBear / Teedy 應用程式"]
         direction TB
         AppDB[("資料庫 (H2 / PostgreSQL)")]
         AppCfg["系統安全設定 (T_CONFIG)"]
@@ -67,15 +67,15 @@ flowchart TD
 當未在 JVM 中配置 `-Ddocs.home` 時，Teedy 預設將資料寫入當前使用者的 AppData 目錄：
 - **基礎資料目錄**：
   ```text
-  %APPDATA%\FormosaBearV\Docs
+  %APPDATA%\VBear\Docs
   ```
 - **典型實際路徑**：
   ```text
-  C:\Users\<Windows使用者名稱>\AppData\Roaming\FormosaBearV\Docs
+  C:\Users\<Windows使用者名稱>\AppData\Roaming\VBear\Docs
   ```
 - **實體檔案目錄**：
   ```text
-  C:\Users\<Windows使用者名稱>\AppData\Roaming\FormosaBearV\Docs\storage
+  C:\Users\<Windows使用者名稱>\AppData\Roaming\VBear\Docs\storage
   ```
 *(若有在 Tomcat / Jetty 啟動腳本設置 `-Ddocs.home=D:\TeedyData`，則以該自訂路徑為準)*
 
@@ -88,7 +88,7 @@ flowchart TD
 ## 3. 建議備份操作標準流程 (Backup SOP)
 
 ### 3.1 步驟一：由網頁後台下載資料庫與組態備份
-1. 以管理員（Admin）身分登入 FormosaBearV / Teedy。
+1. 以管理員（Admin）身分登入 VBear / Teedy。
 2. 進入「設置 (Settings)」➔「備份與還原 (Backup & Restore)」。
 3. 點選 **「下載資料庫與設定備份 ZIP」** 按鈕。
 4. 系統將即時產生包含 `dump.sql`、`config.json` 與 `manifest.json` 的輕量備份檔（通常小於 5 MB），數秒內下載完成。
@@ -99,7 +99,7 @@ flowchart TD
 利用 Windows 內建的 `robocopy` 支援多執行緒、增量鏡像與中斷自動重試（即使檔案達 100GB，首次複製後，日常排程僅需數秒至數分鐘）：
 ```powershell
 # 將實體 storage 目錄鏡像同步至備份磁碟 D:\Backup\Teedy\storage
-robocopy "$env:APPDATA\FormosaBearV\Docs\storage" "D:\Backup\Teedy\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\Teedy\backup.log"
+robocopy "$env:APPDATA\VBear\Docs\storage" "D:\Backup\Teedy\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\Teedy\backup.log"
 ```
 > **參數說明**：
 > - `/MIR`：鏡像目錄（僅複製有變更的檔案，並同步刪除目標端不存在的檔案）。
@@ -128,7 +128,7 @@ sequenceDiagram
     autonumber
     actor Admin as 系統管理員
     participant Host as 目標新主機 (Host)
-    participant Teedy as FormosaBearV 系統
+    participant Teedy as VBear 系統
     participant Lucene as 全文檢索索引模組
 
     Admin->>Host: 1. 將實體檔案放回 storage 目錄 (Windows AppData 或 Docker ./docs/data/storage)
@@ -142,7 +142,7 @@ sequenceDiagram
 ### 復原步驟說明：
 1. **就位實體檔案**：
    - **Docker**：將備份的檔案置於宿主機的 `./docs/data/storage/`。
-   - **Windows**：將備份的檔案置於 `%APPDATA%\FormosaBearV\Docs\storage`。
+   - **Windows**：將備份的檔案置於 `%APPDATA%\VBear\Docs\storage`。
 2. **啟動系統**：
    - 啟動 Docker 容器或啟動應用程式服務。
 3. **還原資料庫與組態**：

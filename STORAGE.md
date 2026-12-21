@@ -1,8 +1,8 @@
 [ English ](STORAGE.md) | [ 繁體中文 ](STORAGE.zh-TW.md)
 
-# FormosaBearV Storage Architecture & File Directory Guide
+# VBear Storage Architecture & File Directory Guide
 
-This document explains the on-disk storage locations and directory layout rules for databases, full-text indexes, logs, custom themes, and uploaded documents in **FormosaBearV (v2.03)** (corresponding to backend core classes `com.sismics.docs.core.util.DirectoryUtil` and `FileUtil`).
+This document explains the on-disk storage locations and directory layout rules for databases, full-text indexes, logs, custom themes, and uploaded documents in **VBear (v2.03)** (corresponding to backend core classes `com.sismics.docs.core.util.DirectoryUtil` and `FileUtil`).
 
 ---
 
@@ -15,19 +15,19 @@ flowchart TD
     Start["System Boot: Determine Base Directory"] --> CheckProp{"JVM parameter -Ddocs.home or<br/>environment variable DOCS_HOME set?"}
     CheckProp -- "Yes" --> CustomDir["Use specified custom directory path"]
     CheckProp -- "No" --> CheckOS{"Detect Operating System"}
-    CheckOS -- "Windows" --> WinDir["%APPDATA%\\FormosaBearV\\Docs<br/>(e.g., C:\\Users\\<user>\\AppData\\Roaming\\FormosaBearV\\Docs)"]
+    CheckOS -- "Windows" --> WinDir["%APPDATA%\\VBear\\Docs<br/>(e.g., C:\\Users\\<user>\\AppData\\Roaming\\VBear\\Docs)"]
     CheckOS -- "Linux / Docker" --> UnixDir["/var/docs"]
-    CheckOS -- "macOS" --> MacDir["~/Library/FormosaBearV/Docs"]
+    CheckOS -- "macOS" --> MacDir["~/Library/VBear/Docs"]
 ```
 
 ### Default Base Directory by Environment
 
 | Environment | Default Base Directory | Example Path |
 | :--- | :--- | :--- |
-| **Windows** | `%APPDATA%\FormosaBearV\Docs` | `C:\Users\william\AppData\Roaming\FormosaBearV\Docs` |
+| **Windows** | `%APPDATA%\VBear\Docs` | `C:\Users\william\AppData\Roaming\VBear\Docs` |
 | **Linux / Docker** | `/var/docs` | `/var/docs` |
-| **macOS** | `~/Library/FormosaBearV/Docs` | `/Users/william/Library/FormosaBearV/Docs` |
-| **Custom Path (Recommended for Production)** | Set environment variable `DOCS_HOME` or JVM argument `-Ddocs.home` | e.g., `-Ddocs.home=D:\formosabearv-data` |
+| **macOS** | `~/Library/VBear/Docs` | `/Users/william/Library/VBear/Docs` |
+| **Custom Path (Recommended for Production)** | Set environment variable `DOCS_HOME` or JVM argument `-Ddocs.home` | e.g., `-Ddocs.home=D:\vbear-data` |
 
 > [!TIP]
 > Administrators can verify the actual runtime data directory at any time in **Settings -> Configuration (`#/settings/config`)**.
@@ -111,4 +111,4 @@ flowchart TD
 ## 5. Backup & Disaster Recovery Guide
 
 For large-scale deployments (100GB+) using the dual-layer decoupled backup architecture, Docker Compose / Windows host paths, and complete disaster recovery procedures, refer to:
-👉 [FormosaBearV / Teedy Dual-Layer Backup & Disaster Recovery Guide (BACKUP_GUIDE.md)](BACKUP_GUIDE.md)
+👉 [VBear / Teedy Dual-Layer Backup & Disaster Recovery Guide (BACKUP_GUIDE.md)](BACKUP_GUIDE.md)

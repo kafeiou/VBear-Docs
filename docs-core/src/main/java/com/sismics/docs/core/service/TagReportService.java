@@ -942,7 +942,7 @@ public class TagReportService {
 
     private String buildJsonReadme(String jsonFileName) {
         return "# Tag Report JSON Export Schema\n\n"
-                + "This archive was exported from **FormosaBearV Docs** and contains raw hierarchical tag, document, metadata, and file data.\n\n"
+                + "This archive was exported from **VBear-Docs** and contains raw hierarchical tag, document, metadata, and file data.\n\n"
                 + "## Archive Contents\n\n"
                 + "- `" + jsonFileName + "`: Complete machine-readable JSON report (UTF-8, pretty-printed).\n"
                 + "- `README.md`: This schema reference documenting every field for scripts, report generators, and AI assistants.\n\n"

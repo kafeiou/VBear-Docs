@@ -74,7 +74,7 @@ public final class PluginSecretCipher {
     }
 
     private static byte[] deriveKeyBytes() throws Exception {
-        String seed = "FormosaBearV-OpenProject-Plugin-Fallback-Seed";
+        String seed = "VBear-OpenProject-Plugin-Fallback-Seed";
         try {
             UserDao userDao = new UserDao();
             User admin = userDao.getById("admin");
@@ -82,7 +82,7 @@ public final class PluginSecretCipher {
                 admin = userDao.getActiveByUsername("admin");
             }
             if (admin != null && !Strings.isNullOrEmpty(admin.getPrivateKey())) {
-                seed = "FormosaBearV-OP:" + admin.getPrivateKey();
+                seed = "VBear-OP:" + admin.getPrivateKey();
             }
         } catch (Exception ignored) {
         }

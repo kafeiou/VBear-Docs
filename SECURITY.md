@@ -9,9 +9,9 @@
 
 ## Reporting a Vulnerability / 回報安全性漏洞
 
-If you discover a security vulnerability in **FormosaBearV**, please **do not** disclose it via public GitHub issues.
+If you discover a security vulnerability in **VBear**, please **do not** disclose it via public GitHub issues.
 
-如果您發現 **FormosaBearV** 的任何安全性漏洞，請**不要**直接建立公開的 GitHub Issue，請透過以下管道私下回報：
+如果您發現 **VBear** 的任何安全性漏洞，請**不要**直接建立公開的 GitHub Issue，請透過以下管道私下回報：
 
 - **GitHub Private Vulnerability Reporting (Preferred)**:  
   Open a private advisory at:  
@@ -29,9 +29,9 @@ We aim to acknowledge new reports within **72 hours** and coordinate a fix befor
 
 ## Reverse Proxy Security Headers / 反向代理安全標頭建議
 
-When deploying **FormosaBearV** behind a reverse proxy (**Nginx** or **Apache httpd**), it is strongly recommended to add HTTP security headers at the proxy layer to provide defense-in-depth (e.g., mitigating clickjacking, MIME sniffing, and XSS).
+When deploying **VBear** behind a reverse proxy (**Nginx** or **Apache httpd**), it is strongly recommended to add HTTP security headers at the proxy layer to provide defense-in-depth (e.g., mitigating clickjacking, MIME sniffing, and XSS).
 
-將 **FormosaBearV** 部署於反向代理（**Nginx** 或 **Apache httpd**）後方時，強烈建議在代理層補上以下 HTTP 安全標頭以強化縱深防禦（防止點擊劫持、MIME 嗅探與 XSS 等風險）。
+將 **VBear** 部署於反向代理（**Nginx** 或 **Apache httpd**）後方時，強烈建議在代理層補上以下 HTTP 安全標頭以強化縱深防禦（防止點擊劫持、MIME 嗅探與 XSS 等風險）。
 
 > **Note / 注意事項**：
 > - `Strict-Transport-Security` (HSTS) should **only** be enabled when serving over HTTPS.

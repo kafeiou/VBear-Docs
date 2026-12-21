@@ -138,7 +138,7 @@ async function handlePasswordLost() {
           </div>
 
           <div class="login-brand-wrap">
-            <img :src="'img/title.png'" alt="FormosaBearV" class="login-title-img" />
+            <img :src="'img/title.png'" alt="VBear" class="login-title-img" />
           </div>
 
           <Message v-if="showReindexBanner" severity="warn" :closable="false" style="margin-bottom: 14px;">
@@ -291,7 +291,7 @@ async function handlePasswordLost() {
 
 .login-title-img {
   max-width: 100%;
-  max-height: 82px;
+  max-height: 108px;
   object-fit: contain;
   display: inline-block;
   border-radius: 8px;

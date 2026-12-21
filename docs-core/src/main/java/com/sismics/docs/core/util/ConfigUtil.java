@@ -455,7 +455,7 @@ public class ConfigUtil {
             } catch (Exception ignored) {
             }
         }
-        return "FormosaBearV";
+        return "VBear";
     }
 
     public static final String DEFAULT_OCR_ENGINE = "tesseract";

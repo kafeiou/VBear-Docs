@@ -315,7 +315,7 @@ export async function getSmtpConfig(): Promise<SmtpConfigData> {
     security: data?.security || 'AUTO',
     username: data?.username || '',
     password: data?.password || '',
-    from_name: data?.from_name || 'FormosaBearV',
+    from_name: data?.from_name || 'VBear',
     from: data?.from || '',
     workflow_email_enabled: Boolean(data?.workflow_email_enabled),
     test_to: data?.test_to || '',

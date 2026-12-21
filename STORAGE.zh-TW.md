@@ -1,8 +1,8 @@
 [ English ](STORAGE.md) | [ 繁體中文 ](STORAGE.zh-TW.md)
 
-# FormosaBearV 實體檔案與資料存放路徑說明 (Storage Architecture)
+# VBear 實體檔案與資料存放路徑說明 (Storage Architecture)
 
-本文件說明 **FormosaBearV (v2.03)** 系統中所有資料庫、全文檢索索引、日誌、自訂主題與上傳檔案在伺服器硬碟上的存放位置與目錄規則（對應後端核心類別 `com.sismics.docs.core.util.DirectoryUtil` 與 `FileUtil`）。
+本文件說明 **VBear (v2.03)** 系統中所有資料庫、全文檢索索引、日誌、自訂主題與上傳檔案在伺服器硬碟上的存放位置與目錄規則（對應後端核心類別 `com.sismics.docs.core.util.DirectoryUtil` 與 `FileUtil`）。
 
 ---
 
@@ -15,19 +15,19 @@ flowchart TD
     Start["系統啟動讀取資料根目錄"] --> CheckProp{"是否有設定 JVM 參數<br/>-Ddocs.home 或環境變數 DOCS_HOME ?"}
     CheckProp -- "有設定" --> CustomDir["使用指定的自訂路徑"]
     CheckProp -- "未設定" --> CheckOS{"判斷作業系統類型"}
-    CheckOS -- "Windows" --> WinDir["%APPDATA%\\FormosaBearV\\Docs<br/>(例: C:\\Users\\<帳號>\\AppData\\Roaming\\FormosaBearV\\Docs)"]
+    CheckOS -- "Windows" --> WinDir["%APPDATA%\\VBear\\Docs<br/>(例: C:\\Users\\<帳號>\\AppData\\Roaming\\VBear\\Docs)"]
     CheckOS -- "Linux / Docker" --> UnixDir["/var/docs"]
-    CheckOS -- "macOS" --> MacDir["~/Library/FormosaBearV/Docs"]
+    CheckOS -- "macOS" --> MacDir["~/Library/VBear/Docs"]
 ```
 
 ### 各環境預設根目錄一覽
 
 | 執行環境 | 預設資料根目錄路徑 | 範例路徑 |
 | :--- | :--- | :--- |
-| **Windows** | `%APPDATA%\FormosaBearV\Docs` | `C:\Users\william\AppData\Roaming\FormosaBearV\Docs` |
+| **Windows** | `%APPDATA%\VBear\Docs` | `C:\Users\william\AppData\Roaming\VBear\Docs` |
 | **Linux / Docker** | `/var/docs` | `/var/docs` |
-| **macOS** | `~/Library/FormosaBearV/Docs` | `/Users/william/Library/FormosaBearV/Docs` |
-| **自訂路徑（推薦生產環境使用）** | 設定環境變數 `DOCS_HOME` 或 JVM 參數 `-Ddocs.home` | 例如 `-Ddocs.home=D:\formosabearv-data` |
+| **macOS** | `~/Library/VBear/Docs` | `/Users/william/Library/VBear/Docs` |
+| **自訂路徑（推薦生產環境使用）** | 設定環境變數 `DOCS_HOME` 或 JVM 參數 `-Ddocs.home` | 例如 `-Ddocs.home=D:\vbear-data` |
 
 > [!TIP]
 > 管理員登入系統後，可直接前往 **「設置 -> 設定 (`#/settings/config`)」** 查看伺服器當前的實際資料存放根目錄路徑。
@@ -111,4 +111,4 @@ flowchart TD
 ## 5. 系統備份與災難復原指引
 
 有關巨量資料（如 100GB+）情境下的二階段分離式備份架構、Docker Compose 與 Windows 目錄位置及完整災難復原 SOP，請參閱專屬維運文件：
-👉 [FormosaBearV / Teedy 巨量資料備份與還原維運指南 (BACKUP_GUIDE.zh-TW.md)](BACKUP_GUIDE.zh-TW.md)
+👉 [VBear / Teedy 巨量資料備份與還原維運指南 (BACKUP_GUIDE.zh-TW.md)](BACKUP_GUIDE.zh-TW.md)

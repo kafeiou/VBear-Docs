@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "ファイル暗号化モードの永久ロック確認",
       "file_encrypt_confirm_message": "ファイル暗号化モードを「<strong>{mode}</strong>」に設定しようとしています。<br/><span class='text-danger'>注意：一度確定するとこの設定は永久にロックされ、以後二度と変更できません！</span>続行しますか？",
       "first_time_encrypt_title": "初期セットアップ：ファイルストレージ暗号化モードの選択",
-      "first_time_encrypt_message": "FormosaBearVへようこそ！ファイルをアップロードする前に、システムの<strong>ファイル保存モード (file.encrypt)</strong>を選択・確定してください：<br/><br/>1. <strong>非暗号化ストレージ（推奨）</strong>：ファイルはオリジナルの形式でユーザーおよびドキュメント別にフォルダ保存され、直接のバックアップや保守が容易です。<br/>2. <strong>AES-256 暗号化ストレージ</strong>：アップロードされたすべてのファイルは暗号化キーで保護され、ファイルシステムから直接読み取ることはできません。<br/><br/><strong class='text-danger'>⚠️ 警告：この設定は確定後（または最初のファイルがアップロードされた後）に永久ロックされ、後から変更することは絶対にできません！</strong>",
+      "first_time_encrypt_message": "VBearへようこそ！ファイルをアップロードする前に、システムの<strong>ファイル保存モード (file.encrypt)</strong>を選択・確定してください：<br/><br/>1. <strong>非暗号化ストレージ（推奨）</strong>：ファイルはオリジナルの形式でユーザーおよびドキュメント別にフォルダ保存され、直接のバックアップや保守が容易です。<br/>2. <strong>AES-256 暗号化ストレージ</strong>：アップロードされたすべてのファイルは暗号化キーで保護され、ファイルシステムから直接読み取ることはできません。<br/><br/><strong class='text-danger'>⚠️ 警告：この設定は確定後（または最初のファイルがアップロードされた後）に永久ロックされ、後から変更することは絶対にできません！</strong>",
       "file_encrypt_processing": "ストレージ設定を適用し、同梱プラグインを準備しています。お待ちください...",
       "title_file_delete": "ファイル削除時のディスク処理モード (file.delete)",
       "file_delete_permanent": "ディスクから永久に削除",
@@ -535,7 +535,7 @@
       "base_url": "ベースURL (Base URL)",
       "base_url_help": "パスワードリセットメールや外部通知リンクで使用されるルートURL（デフォルト: http://localhost:8080）。",
       "smtp_from_name": "送信元表示名",
-      "smtp_from_name_help": "メールの送信者表示名および件名の接頭辞（空白の場合はシステム名、デフォルトは FormosaBearV）。",
+      "smtp_from_name_help": "メールの送信者表示名および件名の接頭辞（空白の場合はシステム名、デフォルトは VBear）。",
       "smtp_security": "暗号化通信プロトコル",
       "smtp_security_auto": "自動判定 (465: SSL / 587: STARTTLS / その他: 平文)",
       "smtp_security_none": "平文 / 暗号化なし (None)",
@@ -1262,7 +1262,7 @@
   },
   "feedback": {
     "title": "ご意見・フィードバック",
-    "message": "FormosaBearVに関するご意見やご要望がございましたら、ぜひお聞かせください！",
+    "message": "VBearに関するご意見やご要望がございましたら、ぜひお聞かせください！",
     "sent_title": "送信完了",
     "sent_message": "フィードバックをお送りいただきありがとうございます！システムの改善に役立てさせていただきます。"
   },
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "初めてのご利用ですか？",
-      "description": "FormosaBearVのご利用が初めての方は「次へ」をクリックしてください。ツアーを終了するには閉じるボタンを押してください。"
+      "description": "VBearのご利用が初めての方は「次へ」をクリックしてください。ツアーを終了するには閉じるボタンを押してください。"
     },
     "step2": {
       "title": "ドキュメント",
-      "description": "FormosaBearVはドキュメント単位で管理され、各ドキュメントに複数のファイルを添付できます。"
+      "description": "VBearはドキュメント単位で管理され、各ドキュメントに複数のファイルを添付できます。"
     },
     "step3": {
       "title": "ファイル",

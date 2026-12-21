@@ -55,7 +55,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Signature FormosaBearV Brand Wordmark */
+/* Signature VBear Brand Wordmark */
 .brand-formosa {
   color: #24282f;
   font-weight: 700;
@@ -73,7 +73,7 @@ body {
   border: 1px solid #3a414e;
   border-radius: 5px;
   padding: 1px 6px;
-  margin-left: 3px;
+  margin-right: 4px;
   font-weight: 800;
   font-size: 82%;
   line-height: 1.25;

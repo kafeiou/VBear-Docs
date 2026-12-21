@@ -24,8 +24,8 @@ if [ -z "$JAVA_CMD" ]; then
 fi
 
 STOP_PORT="${1:-18080}"
-STOP_KEY="formosabearv"
+STOP_KEY="vbear"
 
-echo "Stopping FormosaBearV Server on port $STOP_PORT..."
+echo "Stopping VBear Server on port $STOP_PORT..."
 "$JAVA_CMD" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --stop || true
 echo "[OK] Stop signal sent."

@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableDelayedExpansion
-title FormosaBearV Portable Demo Server (Auto-Reset)
+title VBear Portable Demo Server (Auto-Reset)
 
 rem ----------------------------------------------------
 rem Set working directory
@@ -30,7 +30,7 @@ if not defined JAVA_CMD (
     echo ========================================================
     echo   [ERROR] Java 21+ ^(JDK 21^) Runtime Not Found!
     echo ========================================================
-    echo   FormosaBearV requires Java 21 or higher to run.
+    echo   VBear requires Java 21 or higher to run.
     pause
     exit /b 1
 )
@@ -44,7 +44,7 @@ set "RESET_HOURS=24"
 if not "%~2"=="" set "RESET_HOURS=%~2"
 if not defined RESET_SECONDS set /a "RESET_SECONDS=%RESET_HOURS% * 3600"
 set "STOP_PORT=18080"
-set "STOP_KEY=formosabearv"
+set "STOP_KEY=vbear"
 
 rem ----------------------------------------------------
 rem 3. Storage & Backup Directory
@@ -64,7 +64,7 @@ if not exist "%BASE_DIR%start.d" if not exist "%BASE_DIR%start.ini" (
 )
 
 echo ========================================================
-echo   FormosaBearV Portable Demo Server ^(Auto-Reset^)
+echo   VBear Portable Demo Server ^(Auto-Reset^)
 echo ========================================================
 echo   Web URL:        http://localhost:%PORT%/
 echo   Data Path:      %DOCS_HOME%
@@ -84,7 +84,7 @@ if not exist "%BACKUP_DIR%" (
     if "!SERVER_RUNNING!"=="0" (
         echo           Starting server normally using "data" ^(will check again at the next interval^)...
         if not exist "%DOCS_HOME%" mkdir "%DOCS_HOME%"
-        echo [%date% %time%] Starting FormosaBearV Demo Server on port %PORT%...
+        echo [%date% %time%] Starting VBear Demo Server on port %PORT%...
         start /b "" "%JAVA_CMD%" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
         set "SERVER_RUNNING=1"
     ) else (
@@ -135,7 +135,7 @@ if errorlevel 1 (
 )
 echo [%date% %time%] Demo data restored successfully.
 
-echo [%date% %time%] Starting FormosaBearV Demo Server on port %PORT%...
+echo [%date% %time%] Starting VBear Demo Server on port %PORT%...
 start /b "" "%JAVA_CMD%" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
 set "SERVER_RUNNING=1"
 

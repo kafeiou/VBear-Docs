@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "Konfirmo kyçjen e përhershme të modalitetit të enkriptimit të skedarëve",
       "file_encrypt_confirm_message": "Po vendosni modalitetin e enkriptimit të skedarëve në '<strong>{mode}</strong>'.<br/><span class='text-danger'>Paralajmërim: Pasi të konfirmohet, ky cilësim do të kyçet përgjithmonë dhe nuk mund të ndryshohet kurrë!</span> Të vazhdohet?",
       "first_time_encrypt_title": "Konfigurimi i herës së parë: Zgjidhni modalitetin e enkriptimit të ruajtjes së skedarëve",
-      "first_time_encrypt_message": "Mirë se vini në FormosaBearV! Përpara se të ngarkoni skedarë, ju lutemi zgjidhni dhe kyçni <strong>Modalitetin e ruajtjes së skedarëve (file.encrypt)</strong>:<br/><br/>1. <strong>Ruajtje e paenkriptuar (E rekomanduar)</strong>: Skedarët ruhen në formatin e tyre origjinal të organizuar sipas dosjeve të përdoruesit dhe dokumentit, duke lehtësuar kopjimin rezervë dhe mirëmbajtjen e drejtpërdrejtë.<br/>2. <strong>Ruajtje e enkriptuar AES-256</strong>: Të gjithë skedarët e ngarkuar enkriptohen në disk dhe nuk mund të lexohen drejtpërdrejt nga sistemi i skedarëve.<br/><br/><strong class='text-danger'>⚠️ Paralajmërim: Ky cilësim kyçet përgjithmonë pas konfirmimit (ose pas ngarkimit të skedarit të parë) dhe nuk mund të ndryshohet më vonë!</strong>",
+      "first_time_encrypt_message": "Mirë se vini në VBear! Përpara se të ngarkoni skedarë, ju lutemi zgjidhni dhe kyçni <strong>Modalitetin e ruajtjes së skedarëve (file.encrypt)</strong>:<br/><br/>1. <strong>Ruajtje e paenkriptuar (E rekomanduar)</strong>: Skedarët ruhen në formatin e tyre origjinal të organizuar sipas dosjeve të përdoruesit dhe dokumentit, duke lehtësuar kopjimin rezervë dhe mirëmbajtjen e drejtpërdrejtë.<br/>2. <strong>Ruajtje e enkriptuar AES-256</strong>: Të gjithë skedarët e ngarkuar enkriptohen në disk dhe nuk mund të lexohen drejtpërdrejt nga sistemi i skedarëve.<br/><br/><strong class='text-danger'>⚠️ Paralajmërim: Ky cilësim kyçet përgjithmonë pas konfirmimit (ose pas ngarkimit të skedarit të parë) dhe nuk mund të ndryshohet më vonë!</strong>",
       "file_encrypt_processing": "Duke aplikuar cilësimin e ruajtjes dhe duke përgatitur shtojcat e përfshira, ju lutemi prisni...",
       "title_file_delete": "Modaliteti i fshirjes së skedarëve në disk (file.delete)",
       "file_delete_permanent": "Fshi përgjithmonë nga disku",
@@ -535,7 +535,7 @@
       "base_url": "URL bazë",
       "base_url_help": "URL-ja rrënjë e përdorur nga sistemi për lidhjet e emailit dhe njoftimet (parazgjedhur http://localhost:8080).",
       "smtp_from_name": "Emri i dërguesit",
-      "smtp_from_name_help": "Emri i shfaqur i dërguesit dhe prefiksi i subjektit të emailit (kthehet te emri i aplikacionit nëse është bosh, parazgjedhur FormosaBearV).",
+      "smtp_from_name_help": "Emri i shfaqur i dërguesit dhe prefiksi i subjektit të emailit (kthehet te emri i aplikacionit nëse është bosh, parazgjedhur VBear).",
       "smtp_security": "Protokolli i sigurisë",
       "smtp_security_auto": "Zbulim automatik (465: SSL / 587: STARTTLS / Tjetër: I thjeshtë)",
       "smtp_security_none": "Tekst i thjeshtë / I paenkriptuar (Asnjë)",
@@ -1262,7 +1262,7 @@
   },
   "feedback": {
     "title": "Na jepni një koment",
-    "message": "Ndonjë sugjerim apo pyetje në lidhje me FormosaBearV? ",
+    "message": "Ndonjë sugjerim apo pyetje në lidhje me VBear? ",
     "sent_title": "Komentet u dërguan",
     "sent_message": "Faleminderit për komentin tuaj! "
   },
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "Hera e parë?",
-      "description": "Nëse është hera juaj e parë në FormosaBearV, klikoni butonin Next, përndryshe mos ngurroni të më mbyllni."
+      "description": "Nëse është hera juaj e parë në VBear, klikoni butonin Next, përndryshe mos ngurroni të më mbyllni."
     },
     "step2": {
       "title": "Dokumentet",
-      "description": "FormosaBearV është i organizuar në dokumente dhe çdo dokument përmban skedarë të shumtë."
+      "description": "VBear është i organizuar në dokumente dhe çdo dokument përmban skedarë të shumtë."
     },
     "step3": {
       "title": "Skedarët",

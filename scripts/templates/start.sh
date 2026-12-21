@@ -23,7 +23,7 @@ if [ -z "$JAVA_CMD" ]; then
     echo "========================================================"
     echo "  [ERROR] Java 21+ (JDK 21) Runtime Not Found!"
     echo "========================================================"
-    echo "  FormosaBearV requires Java 21 or higher to run."
+    echo "  VBear requires Java 21 or higher to run."
     echo "  Please install and configure Java 21:"
     echo ""
     echo "  1. Download and install OpenJDK 21 or higher:"
@@ -38,7 +38,7 @@ fi
 # 2. Port Configuration
 PORT="${1:-8080}"
 STOP_PORT="18080"
-STOP_KEY="formosabearv"
+STOP_KEY="vbear"
 
 # Check port occupation
 if command -v lsof >/dev/null 2>&1; then
@@ -53,7 +53,7 @@ DOCS_HOME="${DOCS_HOME:-$DIR/data}"
 mkdir -p "$DOCS_HOME"
 
 echo "========================================================"
-echo "  FormosaBearV (v2.03) Portable Server"
+echo "  VBear (v2.03) Portable Server"
 echo "========================================================"
 echo "  Web URL:       http://localhost:$PORT/"
 echo "  Data Path:     $DOCS_HOME"

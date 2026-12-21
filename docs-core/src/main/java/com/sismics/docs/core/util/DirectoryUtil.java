@@ -34,9 +34,9 @@ public class DirectoryUtil {
             if (EnvironmentUtil.isUnix()) {
                 baseDataDir = Paths.get("/var/docs");
             } if (EnvironmentUtil.isWindows()) {
-                baseDataDir = Paths.get(EnvironmentUtil.getWindowsAppData() + "\\FormosaBearV\\Docs");
+                baseDataDir = Paths.get(EnvironmentUtil.getWindowsAppData() + "\\VBear\\Docs");
             } else if (EnvironmentUtil.isMacOs()) {
-                baseDataDir = Paths.get(EnvironmentUtil.getMacOsUserHome() + "/Library/FormosaBearV/Docs");
+                baseDataDir = Paths.get(EnvironmentUtil.getMacOsUserHome() + "/Library/VBear/Docs");
             }
         }
 

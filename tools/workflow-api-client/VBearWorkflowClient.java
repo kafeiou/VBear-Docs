@@ -20,9 +20,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Standalone Java 21 CLI & embeddable SDK for FormosaBearV External Workflow Trigger API.
+ * Standalone Java 21 CLI & embeddable SDK for VBear External Workflow Trigger API.
  * Zero external dependencies — run directly with:
- *   java tools/workflow-api-client/FormosaBearWorkflowClient.java --help
+ *   java tools/workflow-api-client/VBearWorkflowClient.java --help
  *
  * Capabilities:
  *  - --list-workflows [--initiator <user>]  : List API-enabled workflows (GET /api/routemodel?apiOnly=true)
@@ -31,12 +31,12 @@ import java.util.UUID;
  *  - --records [filters]                    : Query workflow records (GET /api/route/records)
  *  - --verify [--workflow <idOrSlug>]       : Automated E2E verification (positive + negative guardrails)
  */
-public class FormosaBearWorkflowClient {
+public class VBearWorkflowClient {
     private final String baseUrl;
     private final String bearerToken;
     private final HttpClient http;
 
-    public FormosaBearWorkflowClient(String baseUrl, String bearerToken) {
+    public VBearWorkflowClient(String baseUrl, String bearerToken) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.bearerToken = bearerToken;
         this.http = HttpClient.newBuilder()
@@ -99,7 +99,7 @@ public class FormosaBearWorkflowClient {
     }
 
     public ApiResult triggerMultipart(String idOrSlug, String payloadJson, List<Path> files) throws IOException, InterruptedException {
-        String boundary = "----FormosaBearVClient" + UUID.randomUUID().toString().replace("-", "");
+        String boundary = "----VBearClient" + UUID.randomUUID().toString().replace("-", "");
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
 
         writeStr(baos, "--" + boundary + "\r\n");
@@ -188,10 +188,10 @@ public class FormosaBearWorkflowClient {
         server.createContext("/webhook", exchange -> {
             byte[] bodyBytes = exchange.getRequestBody().readAllBytes();
             String rawBody = new String(bodyBytes, StandardCharsets.UTF_8);
-            String event = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Event");
-            String delivery = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Delivery");
-            String ts = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Timestamp");
-            String sig = exchange.getRequestHeaders().getFirst("X-FormosaBearV-Signature");
+            String event = exchange.getRequestHeaders().getFirst("X-VBear-Event");
+            String delivery = exchange.getRequestHeaders().getFirst("X-VBear-Delivery");
+            String ts = exchange.getRequestHeaders().getFirst("X-VBear-Timestamp");
+            String sig = exchange.getRequestHeaders().getFirst("X-VBear-Signature");
 
             String sigStatus = "(no secret configured)";
             if (secret != null && !secret.isBlank()) {
@@ -216,14 +216,14 @@ public class FormosaBearWorkflowClient {
             exchange.close();
         });
         server.start();
-        System.out.println("FormosaBearV Webhook Receiver listening on http://127.0.0.1:" + port + "/webhook");
+        System.out.println("VBear Webhook Receiver listening on http://127.0.0.1:" + port + "/webhook");
         System.out.println("Press Ctrl+C to stop.");
         Thread.currentThread().join();
     }
 
-    private static int runVerify(FormosaBearWorkflowClient client, String workflowSlug, String initiator) throws Exception {
+    private static int runVerify(VBearWorkflowClient client, String workflowSlug, String initiator) throws Exception {
         int pass = 0, fail = 0;
-        System.out.println("=== FormosaBearV Workflow Trigger API Verification ===");
+        System.out.println("=== VBear Workflow Trigger API Verification ===");
 
         // 1. Verify Bearer auth on GET /api/user
         ApiResult who = client.get("/api/user");
@@ -290,16 +290,17 @@ public class FormosaBearWorkflowClient {
 
     private static void printHelp() {
         System.out.println("""
-                FormosaBearV Standalone Workflow API Client (Java 21, Zero Dependencies)
+                VBear Standalone Workflow API Client (Java 21, Zero Dependencies)
 
                 Usage:
-                  java FormosaBearWorkflowClient.java --url <baseUrl> --api-key <fbv_...> <command> [options]
+                  java VBearWorkflowClient.java --url <baseUrl> --api-key <fbv_...> <command> [options]
 
                 Commands:
                   --list-workflows [--initiator <user>]       List all API-enabled workflows you can trigger
                   --inspect <idOrSlug> [--openapi]            Print live dynamic field schema (or OpenAPI 3.0 JSON)
                   --trigger <idOrSlug>                        Trigger a workflow (JSON or Multipart when --file is set)
-                      --title <title>                         Workflow subject / title (required)
+                      --payload-file <path>                   Read full trigger payload JSON from a UTF-8 file (recommended on Windows for multilingual titles)
+                      --title <title>                         Workflow subject / title (required unless --payload-file is set)
                       --description <text>                    Description (required if workflow has no custom fields)
                       --initiator <username>                  ADMIN/Workflow Manager only: initiate on behalf of user
                       --department <idOrName>                 Optional department ID or group code (e.g. QA_Dept)
@@ -348,14 +349,14 @@ public class FormosaBearWorkflowClient {
             return;
         }
 
-        String url = opts.getOrDefault("url", System.getenv().getOrDefault("FORMOSABEARV_URL", ""));
-        String apiKey = opts.getOrDefault("api-key", System.getenv().getOrDefault("FORMOSABEARV_API_KEY", ""));
+        String url = opts.getOrDefault("url", System.getenv().getOrDefault("VBEAR_URL", ""));
+        String apiKey = opts.getOrDefault("api-key", System.getenv().getOrDefault("VBEAR_API_KEY", ""));
         if (url.isBlank() || apiKey.isBlank()) {
-            System.err.println("Error: --url and --api-key (or FORMOSABEARV_URL / FORMOSABEARV_API_KEY env vars) are required.");
+            System.err.println("Error: --url and --api-key (or VBEAR_URL / VBEAR_API_KEY env vars) are required.");
             System.exit(2);
         }
 
-        FormosaBearWorkflowClient client = new FormosaBearWorkflowClient(url, apiKey);
+        VBearWorkflowClient client = new VBearWorkflowClient(url, apiKey);
 
         if (flagVerify) {
             System.exit(runVerify(client, opts.get("workflow"), opts.get("initiator")));
@@ -368,20 +369,28 @@ public class FormosaBearWorkflowClient {
             res = client.getApiSpec(opts.get("inspect"), flagOpenApi);
         } else if (opts.containsKey("trigger")) {
             String idOrSlug = opts.get("trigger");
-            String title = opts.get("title");
-            if (title == null || title.isBlank()) {
-                System.err.println("Error: --title is required for --trigger");
-                System.exit(2);
-            }
-            String formJson = opts.get("form-json");
-            if (opts.containsKey("form-file")) {
-                formJson = Files.readString(Path.of(opts.get("form-file")), StandardCharsets.UTF_8);
-                if (formJson.startsWith("\uFEFF")) {
-                    formJson = formJson.substring(1);
+            String payload;
+            if (opts.containsKey("payload-file")) {
+                payload = Files.readString(Path.of(opts.get("payload-file")), StandardCharsets.UTF_8);
+                if (payload.startsWith("\uFEFF")) {
+                    payload = payload.substring(1);
                 }
+            } else {
+                String title = opts.get("title");
+                if (title == null || title.isBlank()) {
+                    System.err.println("Error: --title (or --payload-file) is required for --trigger");
+                    System.exit(2);
+                }
+                String formJson = opts.get("form-json");
+                if (opts.containsKey("form-file")) {
+                    formJson = Files.readString(Path.of(opts.get("form-file")), StandardCharsets.UTF_8);
+                    if (formJson.startsWith("\uFEFF")) {
+                        formJson = formJson.substring(1);
+                    }
+                }
+                payload = buildPayloadJson(title, opts.get("description"), opts.get("initiator"),
+                        opts.get("department"), opts.get("external-ref"), formJson);
             }
-            String payload = buildPayloadJson(title, opts.get("description"), opts.get("initiator"),
-                    opts.get("department"), opts.get("external-ref"), formJson);
             res = files.isEmpty()
                     ? client.triggerJson(idOrSlug, payload)
                     : client.triggerMultipart(idOrSlug, payload, files);

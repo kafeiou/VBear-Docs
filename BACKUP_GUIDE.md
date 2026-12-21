@@ -1,6 +1,6 @@
 [ English ](BACKUP_GUIDE.md) | [ 繁體中文 ](BACKUP_GUIDE.zh-TW.md)
 
-# FormosaBearV / Teedy Dual-Layer Backup & Disaster Recovery Guide
+# VBear / Teedy Dual-Layer Backup & Disaster Recovery Guide
 
 This guide explains how to perform high-speed, reliable, and uninterrupted system backup and disaster recovery operations for massive datasets (ranging from dozens of gigabytes to hundreds of gigabytes and hundreds of thousands of documents) using a **Dual-Layer Decoupled Backup Architecture**.
 
@@ -14,7 +14,7 @@ Therefore, the system employs the industry best-practice **Dual-Layer Architectu
 
 ```mermaid
 flowchart TD
-    subgraph TeedyApp ["FormosaBearV / Teedy Application"]
+    subgraph TeedyApp ["VBear / Teedy Application"]
         direction TB
         AppDB[("Database (H2 / PostgreSQL)")]
         AppCfg["Security Config (T_CONFIG)"]
@@ -67,15 +67,15 @@ In Teedy's Docker image, the application configuration `docs.xml` sets `docs.hom
 When `-Ddocs.home` is not explicitly set in the JVM arguments, Teedy defaults to the Windows user's AppData directory:
 - **Base Data Directory**:
   ```text
-  %APPDATA%\FormosaBearV\Docs
+  %APPDATA%\VBear\Docs
   ```
 - **Typical Concrete Path**:
   ```text
-  C:\Users\<Username>\AppData\Roaming\FormosaBearV\Docs
+  C:\Users\<Username>\AppData\Roaming\VBear\Docs
   ```
 - **Physical File Directory**:
   ```text
-  C:\Users\<Username>\AppData\Roaming\FormosaBearV\Docs\storage
+  C:\Users\<Username>\AppData\Roaming\VBear\Docs\storage
   ```
 *(If `-Ddocs.home=D:\TeedyData` is configured in the startup script, the custom path takes precedence).*
 
@@ -88,7 +88,7 @@ When `-Ddocs.home` is not explicitly set in the JVM arguments, Teedy defaults to
 ## 3. Recommended Backup SOP
 
 ### 3.1 Step 1: Download Database & Configuration Backup via Web Admin
-1. Log in to FormosaBearV / Teedy as an **Admin**.
+1. Log in to VBear / Teedy as an **Admin**.
 2. Navigate to **Settings** ➔ **Backup & Restore**.
 3. Click the **"Download Database & Settings Backup ZIP"** button.
 4. The system streams a lightweight ZIP containing `dump.sql`, `config.json`, and `manifest.json` (typically under 5 MB), finishing within seconds.
@@ -99,7 +99,7 @@ When `-Ddocs.home` is not explicitly set in the JVM arguments, Teedy defaults to
 Using Windows built-in `robocopy` with multi-threading, mirroring, and automated retry on locked files (even with 100GB of files, subsequent runs only take seconds to minutes):
 ```powershell
 # Mirror physical storage to backup drive D:\Backup\Teedy\storage
-robocopy "$env:APPDATA\FormosaBearV\Docs\storage" "D:\Backup\Teedy\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\Teedy\backup.log"
+robocopy "$env:APPDATA\VBear\Docs\storage" "D:\Backup\Teedy\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\Teedy\backup.log"
 ```
 > **Parameters**:
 > - `/MIR`: Mirror directory tree (copies only modified files and prunes deleted files at destination).
@@ -128,7 +128,7 @@ sequenceDiagram
     autonumber
     actor Admin as System Administrator
     participant Host as Target Host Machine
-    participant Teedy as FormosaBearV Application
+    participant Teedy as VBear Application
     participant Lucene as Full-Text Search Module
 
     Admin->>Host: 1. Place physical files into storage directory (Windows AppData or Docker ./docs/data/storage)
@@ -142,7 +142,7 @@ sequenceDiagram
 ### Detailed Recovery Steps:
 1. **Restore Physical Files**:
    - **Docker**: Copy backup files into `./docs/data/storage/` on the host machine.
-   - **Windows**: Copy backup files into `%APPDATA%\FormosaBearV\Docs\storage`.
+   - **Windows**: Copy backup files into `%APPDATA%\VBear\Docs\storage`.
 2. **Start the Application**:
    - Start the Docker container or application server.
 3. **Restore Database & Settings**:

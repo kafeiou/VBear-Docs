@@ -2,7 +2,7 @@
 <html lang="${labels.htmlLang}">
 <head>
   <meta charset="UTF-8">
-  <title>FormosaBearV Docs</title>
+  <title>VBear-Docs</title>
   <style>
     * {
       box-sizing: border-box;

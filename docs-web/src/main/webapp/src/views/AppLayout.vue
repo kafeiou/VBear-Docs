@@ -31,7 +31,11 @@ const setupCompletedThisSession = ref(false)
 let unbindLocale: (() => void) | null = null
 
 const isDefaultBrand = computed(
-  () => themeStore.appName === 'FormosaBearV' || themeStore.appName === 'FormosaBear',
+  () =>
+    themeStore.appName === 'VBear'
+    || themeStore.appName === 'VBear-Docs'
+    || themeStore.appName === 'FormosaBearV'
+    || themeStore.appName === 'FormosaBear',
 )
 
 const impersonatorDisplay = computed(() => {
@@ -129,7 +133,7 @@ async function handleRevertImpersonation() {
         <RouterLink to="/tagadmin" class="nav-brand" data-testid="nav-brand">
           <img :src="'api/theme/image/logo?v=3.03'" alt="Logo" class="nav-logo" />
           <span v-if="isDefaultBrand" class="nav-brand-wordmark">
-            <span class="brand-formosa">Formosa</span><span class="brand-bear">Bear</span><span class="brand-v-badge">V</span>
+            <span class="brand-v-badge">V</span><span class="brand-bear">Bear</span>
           </span>
           <span v-else class="nav-brand-custom">{{ themeStore.appName }}</span>
         </RouterLink>

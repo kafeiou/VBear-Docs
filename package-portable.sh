@@ -11,7 +11,7 @@ if [ -z "$APP_VERSION" ]; then
 fi
 
 echo "=========================================================="
-echo "  FormosaBearV (v${APP_VERSION}) Portable Package Builder"
+echo "  VBear (v${APP_VERSION}) Portable Package Builder"
 echo "=========================================================="
 
 JETTY_DIR="$DIR/tools/jetty"
@@ -64,7 +64,7 @@ stop_lingering_target_jetty() {
             if command -v powershell.exe >/dev/null 2>&1; then
                 TARGET_WIN=$(cygpath -w "$DIR/target" 2>/dev/null || echo "$DIR/target")
                 TARGET_WIN_ENV="$TARGET_WIN" powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
-                    '$t = $env:TARGET_WIN_ENV; $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '\''java.exe'\'' -and $_.CommandLine -and $_.CommandLine -like '\''*jetty-home*start.jar*'\'' -and ($_.CommandLine -like ('\''*'\'' + $t + '\''*'\'') -or $_.CommandLine -like '\''*VBear-Docs-*-portable*'\'' -or $_.CommandLine -like '\''*FormosaBearV-docs-*-portable*'\'') }); if ($procs.Count -gt 0) { Write-Host ('\''[INFO] Stopping '\'' + $procs.Count + '\'' lingering Jetty process(es) locking target/...'\''); foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }' || true
+                    '$t = $env:TARGET_WIN_ENV; $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '\''java.exe'\'' -and $_.CommandLine -and $_.CommandLine -like '\''*jetty-home*start.jar*'\'' -and ($_.CommandLine -like ('\''*'\'' + $t + '\''*'\'') -or $_.CommandLine -like '\''*VBear-Docs-*-portable*'\'' -or $_.CommandLine -like '\''*VBear-docs-*-portable*'\'') }); if ($procs.Count -gt 0) { Write-Host ('\''[INFO] Stopping '\'' + $procs.Count + '\'' lingering Jetty process(es) locking target/...'\''); foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }' || true
             fi
             ;;
         *)

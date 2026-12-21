@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "確認永久鎖定檔案加密模式",
       "file_encrypt_confirm_message": "您即將把檔案加密模式設定為「<strong>{mode}</strong>」。<br/><span class='text-danger'>注意：一旦確認後此設定將永久鎖定，未來絕對無法再修改！</span>是否確定？",
       "first_time_encrypt_title": "首次使用系統初始化：請認定檔案儲存加密模式",
-      "first_time_encrypt_message": "歡迎使用 FormosaBearV！在開始上傳檔案前，請先認定系統的<strong>檔案儲存模式 (file.encrypt)</strong>：<br/><br/>1. <strong>不加密儲存（推薦）</strong>：檔案以原始格式依使用者與文件分層存放於硬碟，方便直接備份與維護。<br/>2. <strong>啟用 AES-256 加密儲存</strong>：所有上傳檔案皆以金鑰加密存放，直接從硬碟無法讀取。<br/><br/><strong class='text-danger'>⚠️ 注意：此設定在認定（或上傳第一個檔案）後即永久鎖定，之後絕對無法變更！</strong>",
+      "first_time_encrypt_message": "歡迎使用 VBear！在開始上傳檔案前，請先認定系統的<strong>檔案儲存模式 (file.encrypt)</strong>：<br/><br/>1. <strong>不加密儲存（推薦）</strong>：檔案以原始格式依使用者與文件分層存放於硬碟，方便直接備份與維護。<br/>2. <strong>啟用 AES-256 加密儲存</strong>：所有上傳檔案皆以金鑰加密存放，直接從硬碟無法讀取。<br/><br/><strong class='text-danger'>⚠️ 注意：此設定在認定（或上傳第一個檔案）後即永久鎖定，之後絕對無法變更！</strong>",
       "file_encrypt_processing": "正在套用儲存設定並匯入內建外掛，請稍候...",
       "title_file_delete": "刪除檔案時之磁碟處理模式 (file.delete)",
       "file_delete_permanent": "直接從磁碟永久刪除",
@@ -535,7 +535,7 @@
       "base_url": "基礎網址 (Base URL)",
       "base_url_help": "系統寄送重設密碼信件或外部通知時所使用的根網址，預設為 http://localhost:8080。",
       "smtp_from_name": "寄件者名稱 (Sender Name)",
-      "smtp_from_name_help": "郵件寄件者顯示名稱與信件主旨前綴（留空則自動採用系統名稱，預設為 FormosaBearV）。",
+      "smtp_from_name_help": "郵件寄件者顯示名稱與信件主旨前綴（留空則自動採用系統名稱，預設為 VBear）。",
       "smtp_security": "傳輸加密協定",
       "smtp_security_auto": "自動判定 (465: SSL / 587: STARTTLS / 其他: 未加密)",
       "smtp_security_none": "純平文 / 未加密 (None)",
@@ -1262,9 +1262,9 @@
   },
   "feedback": {
     "title": "歡迎提供回饋意見",
-    "message": "對FormosaBearV文件管理系統有任何建議或疑問？我們靜候您的回饋意見！",
+    "message": "對VBear文件管理系統有任何建議或疑問？我們靜候您的回饋意見！",
     "sent_title": "回饋已發送",
-    "sent_message": "感謝您的回饋意見！這將幫助我們進一步優化FormosaBearV文件管理系統以便更好的為您提供服務。"
+    "sent_message": "感謝您的回饋意見！這將幫助我們進一步優化VBear文件管理系統以便更好的為您提供服務。"
   },
   "import": {
     "title": "輸入",
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "首次造訪?",
-      "description": "如果這是您第一次使用 FormosaBearV，請按「下一步」按鈕，或取消本導覽。"
+      "description": "如果這是您第一次使用 VBear，請按「下一步」按鈕，或取消本導覽。"
     },
     "step2": {
       "title": "文件",
-      "description": "FormosaBearV 以文件的形式組成，每個文件含多個檔案。"
+      "description": "VBear 以文件的形式組成，每個文件含多個檔案。"
     },
     "step3": {
       "title": "檔案",

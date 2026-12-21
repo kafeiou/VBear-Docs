@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "Potwierdź trwałą blokadę trybu szyfrowania plików",
       "file_encrypt_confirm_message": "Zamierzasz ustawić tryb szyfrowania plików na '<strong>{mode}</strong>'.<br/><span class='text-danger'>Ostrzeżenie: po potwierdzeniu to ustawienie zostanie trwale zablokowane i nigdy nie będzie można go zmienić!</span> Kontynuować?",
       "first_time_encrypt_title": "Pierwsza konfiguracja: Wybierz tryb szyfrowania przechowywania plików",
-      "first_time_encrypt_message": "Witamy w FormosaBearV! Przed przesłaniem plików wybierz i zablokuj <strong>Tryb przechowywania plików (file.encrypt)</strong>:<br/><br/>1. <strong>Przechowywanie nieszyfrowane (Zalecane)</strong>: Pliki są przechowywane w oryginalnym formacie w folderach użytkowników i dokumentów, co ułatwia bezpośrednie kopie zapasowe i konserwację.<br/>2. <strong>Szyfrowane przechowywanie AES-256</strong>: Wszystkie przesyłane pliki są szyfrowane na dysku i nie można ich bezpośrednio odczytać z systemu plików.<br/><br/><strong class='text-danger'>⚠️ Ostrzeżenie: to ustawienie jest trwale blokowane po potwierdzeniu (lub po pierwszym przesłaniu pliku) i nie można go później zmienić!</strong>",
+      "first_time_encrypt_message": "Witamy w VBear! Przed przesłaniem plików wybierz i zablokuj <strong>Tryb przechowywania plików (file.encrypt)</strong>:<br/><br/>1. <strong>Przechowywanie nieszyfrowane (Zalecane)</strong>: Pliki są przechowywane w oryginalnym formacie w folderach użytkowników i dokumentów, co ułatwia bezpośrednie kopie zapasowe i konserwację.<br/>2. <strong>Szyfrowane przechowywanie AES-256</strong>: Wszystkie przesyłane pliki są szyfrowane na dysku i nie można ich bezpośrednio odczytać z systemu plików.<br/><br/><strong class='text-danger'>⚠️ Ostrzeżenie: to ustawienie jest trwale blokowane po potwierdzeniu (lub po pierwszym przesłaniu pliku) i nie można go później zmienić!</strong>",
       "file_encrypt_processing": "Stosowanie ustawień przechowywania i przygotowywanie wbudowanych wtyczek, proszę czekać...",
       "title_file_delete": "Tryb usuwania plików z dysku (file.delete)",
       "file_delete_permanent": "Usuń trwale z dysku",
@@ -535,7 +535,7 @@
       "base_url": "Bazowy URL",
       "base_url_help": "Główny adres URL używany przez system do linków w wiadomościach e-mail i powiadomieniach (domyślnie http://localhost:8080).",
       "smtp_from_name": "Nazwa nadawcy",
-      "smtp_from_name_help": "Wyświetlana nazwa nadawcy oraz prefiks tematu wiadomości e-mail (jeśli puste, używana jest nazwa aplikacji, domyślnie FormosaBearV).",
+      "smtp_from_name_help": "Wyświetlana nazwa nadawcy oraz prefiks tematu wiadomości e-mail (jeśli puste, używana jest nazwa aplikacji, domyślnie VBear).",
       "smtp_security": "Protokół bezpieczeństwa",
       "smtp_security_auto": "Automatyczne wykrywanie (465: SSL / 587: STARTTLS / Inne: Zwykły tekst)",
       "smtp_security_none": "Zwykły tekst / Nieszyfrowane (Brak)",
@@ -1262,9 +1262,9 @@
   },
   "feedback": {
     "title": "Przekaż nam swoją opinię",
-    "message": "Jakieś sugestie lub pytania dotyczące FormosaBearV? Słuchamy cię!",
+    "message": "Jakieś sugestie lub pytania dotyczące VBear? Słuchamy cię!",
     "sent_title": "Wysłano opinię`",
-    "sent_message": "Dziękujemy za twoją opinię! Pomoże nam to uczynić FormosaBearV jeszcze lepszym."
+    "sent_message": "Dziękujemy za twoją opinię! Pomoże nam to uczynić VBear jeszcze lepszym."
   },
   "import": {
     "title": "Importowanie",
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "Pierwszy raz?",
-      "description": "Jeśli to Twój pierwszy raz na FormosaBearV, kliknij przycisk Dalej, w przeciwnym razie możesz mnie zamknąć."
+      "description": "Jeśli to Twój pierwszy raz na VBear, kliknij przycisk Dalej, w przeciwnym razie możesz mnie zamknąć."
     },
     "step2": {
       "title": "Dokumenty",
-      "description": "FormosaBearV jest zorganizowany w dokumentach, a każdy dokument zawiera wiele plików."
+      "description": "VBear jest zorganizowany w dokumentach, a każdy dokument zawiera wiele plików."
     },
     "step3": {
       "title": "Pliki",

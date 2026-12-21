@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title FormosaBearV Portable Server
+title VBear Portable Server
 
 rem ----------------------------------------------------
 rem Set working directory
@@ -35,7 +35,7 @@ goto java_ok
 echo ========================================================
 echo   [ERROR] Java 21+ (JDK 21) Runtime Not Found!
 echo ========================================================
-echo   FormosaBearV requires Java 21 or higher to run.
+echo   VBear requires Java 21 or higher to run.
 echo   Please install and configure Java 21:
 echo.
 echo   1. Download and install OpenJDK 21 or higher:
@@ -56,7 +56,7 @@ rem ----------------------------------------------------
 set "PORT=8080"
 if not "%~1"=="" set "PORT=%~1"
 set "STOP_PORT=18080"
-set "STOP_KEY=formosabearv"
+set "STOP_KEY=vbear"
 
 rem ----------------------------------------------------
 rem 3. Storage Directory (Default to portable ./data)
@@ -65,7 +65,7 @@ if not defined DOCS_HOME set "DOCS_HOME=%BASE_DIR%data"
 if not exist "%DOCS_HOME%" mkdir "%DOCS_HOME%"
 
 echo ========================================================
-echo   FormosaBearV (v2.03) Portable Server
+echo   VBear (v2.03) Portable Server
 echo ========================================================
 echo   Web URL:       http://localhost:%PORT%/
 echo   Data Path:     %DOCS_HOME%

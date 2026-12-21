@@ -23,7 +23,7 @@ if [ -z "$JAVA_CMD" ]; then
     echo "========================================================"
     echo "  [ERROR] Java 21+ (JDK 21) Runtime Not Found!"
     echo "========================================================"
-    echo "  FormosaBearV requires Java 21 or higher to run."
+    echo "  VBear requires Java 21 or higher to run."
     exit 1
 fi
 
@@ -32,7 +32,7 @@ PORT="${1:-8080}"
 RESET_HOURS="${2:-24}"
 RESET_SECONDS="${RESET_SECONDS:-$((RESET_HOURS * 3600))}"
 STOP_PORT="18080"
-STOP_KEY="formosabearv"
+STOP_KEY="vbear"
 
 # 3. Storage & Backup Directory
 DOCS_HOME="${DOCS_HOME:-$DIR/data}"
@@ -80,7 +80,7 @@ stop_jetty() {
 
 cleanup() {
     echo ""
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Shutting down FormosaBearV Demo Server..."
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Shutting down VBear Demo Server..."
     stop_jetty
     exit 0
 }
@@ -88,7 +88,7 @@ cleanup() {
 trap cleanup INT TERM
 
 echo "========================================================"
-echo "  FormosaBearV Portable Demo Server (Auto-Reset)"
+echo "  VBear Portable Demo Server (Auto-Reset)"
 echo "========================================================"
 echo "  Web URL:        http://localhost:$PORT/"
 echo "  Data Path:      $DOCS_HOME"
@@ -105,7 +105,7 @@ while true; do
         if [ -z "$JETTY_PID" ] || ! kill -0 "$JETTY_PID" 2>/dev/null; then
             echo "          Starting server normally using 'data' (will check again at the next interval)..."
             mkdir -p "$DOCS_HOME"
-            echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting FormosaBearV Demo Server on port $PORT..."
+            echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting VBear Demo Server on port $PORT..."
             "$JAVA_CMD" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http &
             JETTY_PID=$!
         else
@@ -135,7 +135,7 @@ while true; do
     cp -a "$BACKUP_DIR" "$DOCS_HOME"
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Demo data restored successfully."
 
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting FormosaBearV Demo Server on port $PORT..."
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting VBear Demo Server on port $PORT..."
     "$JAVA_CMD" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http &
     JETTY_PID=$!
 

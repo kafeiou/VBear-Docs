@@ -7,7 +7,7 @@ steps like authentication and the second part is a full reference of every endpo
 
 ## API URL
 The base URL depends on your server. If your instance of VBear-Docs is accessible through
-`https://formosabearv.mycompany.com`, then the base API URL is `https://formosabearv.mycompany.com/api`.
+`https://vbear.mycompany.com`, then the base API URL is `https://vbear.mycompany.com/api`.
 
 ## Verbs and status codes
 The API uses RESTful verbs.
@@ -29,7 +29,7 @@ All dates are returned in UNIX timestamp format in milliseconds.
 
 A call to this endpoint will return a cookie header. Here is a CURL example:
 ```
-curl -i -X POST -d username=admin -d password=superSecure https://formosabearv.mycompany.com/api/user/login
+curl -i -X POST -d username=admin -d password=superSecure https://vbear.mycompany.com/api/user/login
 Set-Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4
 ```
 
@@ -37,7 +37,7 @@ Set-Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4
 
 All following API calls must have a cookie header supplying the given token. Here is a CURL example:
 ```
-curl -i -X GET -H "Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4" https://formosabearv.mycompany.com/api/document/list
+curl -i -X GET -H "Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4" https://vbear.mycompany.com/api/document/list
 {"total":12,"documents":[...]}
 ```
 
@@ -45,7 +45,7 @@ curl -i -X GET -H "Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4" http
 
 A call to this API with a given `auth_token` cookie will make it unusable for other calls.
 ```
-curl -i -X POST -H "Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4" https://formosabearv.mycompany.com/api/user/logout
+curl -i -X POST -H "Cookie: auth_token=64085630-2ae6-415c-9a92-4b22c107eaa4" https://vbear.mycompany.com/api/user/logout
 ```
 
 ## Document search syntax

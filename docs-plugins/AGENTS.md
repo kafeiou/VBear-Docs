@@ -1,4 +1,4 @@
-# FormosaBearV Docs — AI 外掛開發鐵律與實戰聖經 (`docs-plugins/AGENTS.md`)
+# VBear Docs — AI 外掛開發鐵律與實戰聖經 (`docs-plugins/AGENTS.md`)
 
 > **給 AI 代理 (AI Agents) 的首要指令**：
 > 當人類工程師要求你在 `VBear-Docs` 新增、修改、除錯或打包任何外掛（Plugin）時，**你必須在動手前完整讀完本檔案 (`docs-plugins/AGENTS.md`)**，並依需求參考同目錄下的：

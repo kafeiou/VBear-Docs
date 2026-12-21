@@ -518,7 +518,7 @@
       "file_encrypt_confirm_title": "Confirmer le verrouillage permanent du mode de chiffrement des fichiers",
       "file_encrypt_confirm_message": "Vous êtes sur le point de définir le mode de chiffrement des fichiers sur '<strong>{mode}</strong>'.<br/><span class='text-danger'>Avertissement : Une fois confirmé, ce paramètre sera verrouillé de façon permanente et ne pourra jamais être modifié !</span> Continuer ?",
       "first_time_encrypt_title": "Configuration initiale : Choisir le mode de chiffrement du stockage",
-      "first_time_encrypt_message": "Bienvenue dans FormosaBearV ! Avant de téléverser des fichiers, veuillez choisir et verrouiller le <strong>Mode de stockage des fichiers (file.encrypt)</strong> :<br/><br/>1. <strong>Stockage non chiffré (Recommandé)</strong> : Les fichiers sont stockés dans leur format d'origine organisés par dossiers d'utilisateur et de document, facilitant la sauvegarde directe et la maintenance.<br/>2. <strong>Stockage chiffré AES-256</strong> : Tous les fichiers téléversés sont chiffrés sur disque et ne peuvent pas être lus directement depuis le système de fichiers.<br/><br/><strong class='text-danger'>⚠️ Avertissement : Ce paramètre est verrouillé de façon permanente après confirmation (ou après le premier téléversement de fichier) et ne pourra plus être modifié par la suite !</strong>",
+      "first_time_encrypt_message": "Bienvenue dans VBear ! Avant de téléverser des fichiers, veuillez choisir et verrouiller le <strong>Mode de stockage des fichiers (file.encrypt)</strong> :<br/><br/>1. <strong>Stockage non chiffré (Recommandé)</strong> : Les fichiers sont stockés dans leur format d'origine organisés par dossiers d'utilisateur et de document, facilitant la sauvegarde directe et la maintenance.<br/>2. <strong>Stockage chiffré AES-256</strong> : Tous les fichiers téléversés sont chiffrés sur disque et ne peuvent pas être lus directement depuis le système de fichiers.<br/><br/><strong class='text-danger'>⚠️ Avertissement : Ce paramètre est verrouillé de façon permanente après confirmation (ou après le premier téléversement de fichier) et ne pourra plus être modifié par la suite !</strong>",
       "file_encrypt_processing": "Application du mode de stockage et préparation des extensions intégrées, veuillez patienter...",
       "title_file_delete": "Mode de suppression des fichiers sur disque (file.delete)",
       "file_delete_permanent": "Supprimer définitivement du disque",
@@ -535,7 +535,7 @@
       "base_url": "URL de base",
       "base_url_help": "L'URL racine utilisée par le système pour les liens d'e-mail et les notifications (par défaut http://localhost:8080).",
       "smtp_from_name": "Nom de l'expéditeur",
-      "smtp_from_name_help": "Nom affiché de l'expéditeur et préfixe d'objet d'e-mail (utilise le nom de l'application si vide, par défaut FormosaBearV).",
+      "smtp_from_name_help": "Nom affiché de l'expéditeur et préfixe d'objet d'e-mail (utilise le nom de l'application si vide, par défaut VBear).",
       "smtp_security": "Protocole de sécurité",
       "smtp_security_auto": "Détection automatique (465 : SSL / 587 : STARTTLS / Autre : Brut)",
       "smtp_security_none": "Texte brut / Non chiffré (Aucun)",
@@ -1262,9 +1262,9 @@
   },
   "feedback": {
     "title": "Donnez-nous votre avis",
-    "message": "Vous avez des suggestions ou des questions à propos de FormosaBearV ? Nous vous écoutons !",
+    "message": "Vous avez des suggestions ou des questions à propos de VBear ? Nous vous écoutons !",
     "sent_title": "Avis envoyé",
-    "sent_message": "Merci pour votre avis ! Cela nous aidera à améliorer FormosaBearV."
+    "sent_message": "Merci pour votre avis ! Cela nous aidera à améliorer VBear."
   },
   "import": {
     "title": "Import en cours",
@@ -1375,11 +1375,11 @@
   "onboarding": {
     "step1": {
       "title": "Première fois ici ?",
-      "description": "Si vous utilisez FormosaBearV pour la première fois, cliquez sur le bouton Suivant. Sinon, n'hésitez pas à me fermer."
+      "description": "Si vous utilisez VBear pour la première fois, cliquez sur le bouton Suivant. Sinon, n'hésitez pas à me fermer."
     },
     "step2": {
       "title": "Documents",
-      "description": "FormosaBearV est organisé en documents et chaque document contient plusieurs fichiers."
+      "description": "VBear est organisé en documents et chaque document contient plusieurs fichiers."
     },
     "step3": {
       "title": "Fichiers",

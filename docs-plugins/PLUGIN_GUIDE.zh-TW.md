@@ -1,16 +1,16 @@
-# FormosaBearV Docs 官方內建外掛開發指南 (`3.03-SNAPSHOT`)
+# VBear Docs 官方內建外掛開發指南 (`3.03-SNAPSHOT`)
 
-> **官方外掛政策**：FormosaBearV Docs **一律僅提供經官方審查合併的內建外掛**（已停用第三方 `.zip` 上傳）。若要開發新外掛或改進既有外掛，請透過 Pull Request 提交至官方 GitHub 專案：**https://github.com/kafeiou/VBear-Docs**，經官方審查後合併發佈。
+> **官方外掛政策**：VBear Docs **一律僅提供經官方審查合併的內建外掛**（已停用第三方 `.zip` 上傳）。若要開發新外掛或改進既有外掛，請透過 Pull Request 提交至官方 GitHub 專案：**https://github.com/kafeiou/VBear-Docs**，經官方審查後合併發佈。
 >
 > **AI 代理必讀提示**：若您是負責開發或維護外掛的 AI Agent，請務必同時閱讀 [docs-plugins/AGENTS.md](AGENTS.md)（收錄必守鐵律、升版規範與對照程式碼）以及 [online-exam/README.zh-TW.md](online-exam/README.zh-TW.md)（官方全端外掛完整拆解）。
 
-本指南說明如何為 **FormosaBearV Docs** 開發、多語系化、升版封裝與向官方 GitHub 提交官方內建外掛套件。
+本指南說明如何為 **VBear Docs** 開發、多語系化、升版封裝與向官方 GitHub 提交官方內建外掛套件。
 
 ---
 
 ## 1. 架構總覽與整合模式
 
-FormosaBearV Docs 提供兩種官方內建外掛整合模式（皆隨 WAR 封裝於 `docs-plugins/dist/plugin-<id>.zip`，並由管理員於 **設定 > 外掛程式** 直接啟用／停用／手動升版）：
+VBear Docs 提供兩種官方內建外掛整合模式（皆隨 WAR 封裝於 `docs-plugins/dist/plugin-<id>.zip`，並由管理員於 **設定 > 外掛程式** 直接啟用／停用／手動升版）：
 
 1. **純前端官方外掛 + 通用 JSON 資料儲存 (`T_PLUGIN_DATA`)**：
    - 隨系統內建 `plugin-<id>.zip`（含 `plugin.json`、靜態 HTML/CSS/JS 與 16 國語系 `locale/*.json`）。
@@ -159,7 +159,7 @@ public interface PluginHandler {
 
 ## 6. 隨系統語系即時切換之多語系 PDF 報表匯出架構（四棒接力模式）
 
-FormosaBearV Docs 外掛平台支援「當使用者於主系統切換任一語系（共 16 國語系）時，外掛內預覽與下載的 PDF 報表自動切換為該國語系」。未來 AI 開發新外掛的 PDF 匯出功能時，請遵循以下四棒接力架構：
+VBear Docs 外掛平台支援「當使用者於主系統切換任一語系（共 16 國語系）時，外掛內預覽與下載的 PDF 報表自動切換為該國語系」。未來 AI 開發新外掛的 PDF 匯出功能時，請遵循以下四棒接力架構：
 
 1. **第一棒（宿主框架 `PluginView.js` 自動注入 `?lang=`）**：
    宿主載入外掛 `iframe` 時會自動帶入 `?v=<version>&lang=<currentLang>`，並在主系統切換語系時自動刷新 `iframe`。

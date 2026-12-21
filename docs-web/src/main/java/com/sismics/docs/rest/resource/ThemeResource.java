@@ -82,9 +82,9 @@ public class ThemeResource extends BaseResource {
     public Response get() {
         JsonObject themeConfig = getThemeConfig();
         JsonObjectBuilder json = Json.createObjectBuilder();
-        String appName = themeConfig.getString("name", "FormosaBearV");
-        if ("Teedy".equals(appName) || "teedy-ng".equals(appName) || "FormosaBear".equals(appName)) {
-            appName = "FormosaBearV";
+        String appName = themeConfig.getString("name", "VBear");
+        if ("Teedy".equals(appName) || "teedy-ng".equals(appName) || "FormosaBear".equals(appName) || "FormosaBearV".equals(appName)) {
+            appName = "VBear";
         }
         json.add("name", appName);
         json.add("color", themeConfig.getString("color", "#ffffff"));

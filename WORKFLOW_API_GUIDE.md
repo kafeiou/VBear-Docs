@@ -447,13 +447,13 @@ Workflows can define `GRID` fields with 1–20 fixed columns (`TEXT`, `TEXTAREA`
 
 Run directly with JDK 21+ (zero external dependencies):
 ```bash
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_YOUR_API_KEY --list-workflows
 
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_YOUR_API_KEY --inspect leave-request
 
-java tools/workflow-api-client/FormosaBearWorkflowClient.java \
+java tools/workflow-api-client/VBearWorkflowClient.java \
   --url http://localhost:8080 --api-key fbv_YOUR_API_KEY \
   --verify --workflow leave-request
 ```
@@ -467,10 +467,10 @@ Configure a **Webhook Callback URL**, optional **HMAC-SHA256 Secret**, subscribe
 
 ### Signature Verification
 When `webhook_secret` is configured, every POST includes:
-- `X-FormosaBearV-Event`: Event name
-- `X-FormosaBearV-Delivery`: Delivery UUID
-- `X-FormosaBearV-Timestamp`: Epoch seconds
-- `X-FormosaBearV-Signature`: `sha256=<hex(HMAC_SHA256(secret, timestamp + "." + rawBody))>`
+- `X-VBear-Event`: Event name
+- `X-VBear-Delivery`: Delivery UUID
+- `X-VBear-Timestamp`: Epoch seconds
+- `X-VBear-Signature`: `sha256=<hex(HMAC_SHA256(secret, timestamp + "." + rawBody))>`
 
 ### Delivery Monitoring, Test & Retry Endpoints (Admin / Workflow Manager)
 - `POST /api/routemodel/{id}/webhook/test` — Immediately sends a `WEBHOOK_TEST` callback and returns HTTP status & error details.
@@ -484,8 +484,8 @@ When `webhook_secret` is configured, every POST includes:
 sequenceDiagram
     autonumber
     participant T1 as Terminal 1 - Local 9090 Receiver
-    participant UI as FormosaBearV Web UI
-    participant API as FormosaBearV Server 8080
+    participant UI as VBear Web UI
+    participant API as VBear Server 8080
     participant T2 as Terminal 2 - WorkflowClient CLI
 
     Note over UI,API: Step 1 - Enable Allow Loopback Workflow Webhooks in Settings -> Configuration
@@ -503,11 +503,11 @@ sequenceDiagram
 
 To test the complete end-to-end trigger + webhook callback loop locally without deploying an external ERP server:
 1. Enable **Allow Loopback Workflow Webhooks** in **Settings → Configuration** (disable it again when switching to production ERP URLs).
-2. In **Terminal 1**, start the zero-dependency built-in receiver (listens on `http://127.0.0.1:9090/webhook`, verifies `X-FormosaBearV-Signature`, prints every received event & full JSON snapshot, and replies `HTTP 200`):
+2. In **Terminal 1**, start the zero-dependency built-in receiver (listens on `http://127.0.0.1:9090/webhook`, verifies `X-VBear-Signature`, prints every received event & full JSON snapshot, and replies `HTTP 200`):
    ```bash
-   java tools/workflow-api-client/FormosaBearWorkflowClient.java --webhook-receiver --port 9090 --secret whsec_YOUR_SECRET
+   java tools/workflow-api-client/VBearWorkflowClient.java --webhook-receiver --port 9090 --secret whsec_YOUR_SECRET
    ```
 3. In **Workflow Management → Edit Workflow**, enable External API, enter `http://127.0.0.1:9090/webhook` and `whsec_YOUR_SECRET`, click **Test Webhook** to confirm `SUCCESS (HTTP 200)`, and click **Save**.
-4. In **Terminal 2**, trigger the workflow using `FormosaBearWorkflowClient.java --trigger ... --external-ref ERP-001 --form-file ...` (on Windows CMD, use `--form-file` to avoid quote-escaping issues), then approve it in the Web UI to observe `ROUTE_COMPLETED` + `Signature: VALID` in Terminal 1.
+4. In **Terminal 2**, trigger the workflow using `VBearWorkflowClient.java --trigger ... --external-ref ERP-001 --form-file ...` (on Windows CMD, use `--form-file` to avoid quote-escaping issues), then approve it in the Web UI to observe `ROUTE_COMPLETED` + `Signature: VALID` in Terminal 1.
 
-> **Production Notice**: The built-in `:9090` `--webhook-receiver` is **only a testing and verification stub** — it merely verifies signatures and prints payloads. In production, engineers **must build their own Webhook HTTP endpoint** in their ERP/HR/MES backend to verify `X-FormosaBearV-Signature`, map `external_ref` back to internal records, and execute actual business logic, then point the workflow's Webhook URL to that production service and disable Loopback Webhooks.
+> **Production Notice**: The built-in `:9090` `--webhook-receiver` is **only a testing and verification stub** — it merely verifies signatures and prints payloads. In production, engineers **must build their own Webhook HTTP endpoint** in their ERP/HR/MES backend to verify `X-VBear-Signature`, map `external_ref` back to internal records, and execute actual business logic, then point the workflow's Webhook URL to that production service and disable Loopback Webhooks.

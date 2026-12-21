@@ -423,7 +423,7 @@ public class TagZipExportService {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
         StringBuilder sb = new StringBuilder();
         sb.append("================================================================================\r\n");
-        sb.append("FormosaBearV Tag Hierarchy ZIP Export Manifest\r\n");
+        sb.append("VBear Tag Hierarchy ZIP Export Manifest\r\n");
         sb.append("================================================================================\r\n");
         sb.append("Root Tag       : ").append(plan.rootTagName).append("\r\n");
         sb.append("Exported By    : ").append(plan.exportedBy).append("\r\n");

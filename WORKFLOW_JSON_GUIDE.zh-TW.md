@@ -250,7 +250,7 @@
   "workflow": {
     "name": "資本支出請購申請單",
     "category": "採購",
-    "header": "FormosaBearV 股份有限公司 — 資本支出請購申請單 (QP-PUR-002 Rev.1)",
+    "header": "VBear 股份有限公司 — 資本支出請購申請單 (QP-PUR-002 Rev.1)",
     "footer": "機密文件・僅供內部核決與稽核留存使用",
     "require_files": false,
     "api_slug": "capex-purchase",
