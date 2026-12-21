@@ -136,7 +136,7 @@ docker build -t vbear-docs:4.0.0-SNAPSHOT .
   - `DOCS_ADMIN_EMAIL_INIT`：`admin` 帳號的初始電子信箱。
   - `DOCS_ADMIN_PASSWORD_INIT`：`admin` 帳號的初始 bcrypt 雜湊密碼（在 Docker Compose 中若有 `$` 請以 `$$` 轉義）。
 - **資料庫連線**
-  - `DATABASE_URL`：Hibernate JDBC 連線字串（例如 `jdbc:postgresql://db:5432/formosabearv`）。
+  - `DATABASE_URL`：Hibernate JDBC 連線字串（例如 `jdbc:postgresql://db:5432/vbear`）。
   - `DATABASE_USER`：資料庫連線使用者帳號。
   - `DATABASE_PASSWORD`：資料庫連線密碼。
   - `DATABASE_POOL_SIZE`：資料庫連線池大小（預設 `10`）。
@@ -171,10 +171,10 @@ services:
       DOCS_ADMIN_EMAIL_INIT: "admin@example.com"
       # 管理員初始密碼（本例密碼為: "superSecure"）
       DOCS_ADMIN_PASSWORD_INIT: "$$2a$$05$$PcMNUbJvsk7QHFSfEIDaIOjk1VI9/E7IPjTKx.jkjPxkx2EOKSoPS"
-      # 資料庫連線配置。"formosabearv-db" 為同網路的主機名稱
-      DATABASE_URL: "jdbc:postgresql://formosabearv-db:5432/formosabearv"
-      DATABASE_USER: "formosabearv_db_user"
-      DATABASE_PASSWORD: "formosabearv_db_password"
+      # 資料庫連線配置。"vbear-db" 為同網路的主機名稱
+      DATABASE_URL: "jdbc:postgresql://vbear-db:5432/vbear"
+      DATABASE_USER: "vbear_db_user"
+      DATABASE_PASSWORD: "vbear_db_password"
       DATABASE_POOL_SIZE: "10"
     volumes:
       - ./docs/data:/data
@@ -182,18 +182,18 @@ services:
       - docker-internal
       - internet
     depends_on:
-      - formosabearv-db
+      - vbear-db
 
-# FormosaBearV 專屬 PostgreSQL 資料庫
-  formosabearv-db:
+# VBear-Docs 專屬 PostgreSQL 資料庫
+  vbear-db:
     image: postgres:16-alpine
     restart: unless-stopped
     expose:
       - 5432
     environment:
-      POSTGRES_USER: "formosabearv_db_user"
-      POSTGRES_PASSWORD: "formosabearv_db_password"
-      POSTGRES_DB: "formosabearv"
+      POSTGRES_USER: "vbear_db_user"
+      POSTGRES_PASSWORD: "vbear_db_password"
+      POSTGRES_DB: "vbear"
     volumes:
       - ./docs/db:/var/lib/postgresql/data
     networks:

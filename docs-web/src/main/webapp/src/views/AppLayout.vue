@@ -27,6 +27,7 @@ const workspaceStore = useWorkspaceStore()
 const activeLocale = ref(getActiveLocale())
 const revertingImpersonation = ref(false)
 const setupCompletedThisSession = ref(false)
+const setupReloadKey = ref(0)
 
 let unbindLocale: (() => void) | null = null
 
@@ -101,6 +102,7 @@ async function handleSetupCompleted() {
     workspaceStore.refreshWorkflowBadge(),
     workspaceStore.refreshEnabledPlugins(),
   ])
+  setupReloadKey.value += 1
   toast.add({
     severity: 'success',
     summary: t('ok'),
@@ -269,7 +271,7 @@ async function handleRevertImpersonation() {
 
     <!-- Main View Content -->
     <main class="app-main">
-      <RouterView />
+      <RouterView :key="setupReloadKey" />
     </main>
 
     <!-- Footer (Quota Warning + 16-Language Switcher + Version) -->
