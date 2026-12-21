@@ -32,6 +32,8 @@ import { TAG_ADMIN_CONTEXT_KEY } from '@/composables/useTagAdminContext'
 import TagParentPicker from '@/components/TagParentPicker.vue'
 import TagColorPicker from '@/components/TagColorPicker.vue'
 import AclEdit from '@/components/AclEdit.vue'
+import EmailNotifyDialog from '@/components/EmailNotifyDialog.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -39,6 +41,8 @@ const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
 const directory = useDirectoryStore()
+const authStore = useAuthStore()
+const notifyDialogOpen = ref(false)
 const tagCtx = inject(TAG_ADMIN_CONTEXT_KEY, null)
 
 const tagId = computed(() => String(route.params.id || ''))
@@ -332,6 +336,18 @@ onMounted(() => {
           </div>
 
           <Button
+            v-if="authStore.isAuthenticated && authStore.user?.username !== 'guest'"
+            type="button"
+            size="small"
+            severity="secondary"
+            outlined
+            icon="pi pi-envelope"
+            :label="t('notify.button')"
+            data-testid="tag-notify-btn"
+            @click="notifyDialogOpen = true"
+          />
+
+          <Button
             v-if="tag.writable"
             type="button"
             size="small"
@@ -558,6 +574,14 @@ onMounted(() => {
         />
       </div>
     </template>
+
+    <EmailNotifyDialog
+      v-if="tag"
+      v-model:visible="notifyDialogOpen"
+      target-type="TAG"
+      :target-id="tag.id"
+      :target-name="tag.name"
+    />
   </div>
 </template>
 

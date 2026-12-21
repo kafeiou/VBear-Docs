@@ -1789,5 +1789,24 @@
     "docx_ph_header": "流程表头 (Header)",
     "docx_ph_footer": "流程表尾 (Footer)",
     "share_options_updated": "已更新公开分享设置（链接不变，立即生效）"
+  },
+  "notify": {
+    "button": "Email 通知",
+    "title": "发送 Email 通知",
+    "recipients": "收件账号（仅限个人账号）",
+    "fill_authorized": "一键带入已授权账号",
+    "search_placeholder": "搜索姓名、账号或邮箱...",
+    "message_label": "附言（选填）",
+    "message_placeholder": "可输入要提醒对方的补充说明...",
+    "login_required_hint": "收件人点击邮件链接后仍需登录，并保持原有读取权限控制。",
+    "send_btn": "发送通知",
+    "recipients_required": "请至少选择一个收件账号。",
+    "no_authorized_found": "未找到直接或继承授权的个人账号。",
+    "recipients_unauthorized": "以下账号当前无读取权限，已阻止发送：{users}",
+    "smtp_not_configured": "尚未配置 SMTP 邮件服务器，请先联系管理员完成邮件设置。",
+    "send_failed": "Email 通知发送失败。",
+    "sent_summary": "已发送通知给 {count} 个账号。",
+    "skipped_no_email": "已跳过 {count} 个无邮箱账号。",
+    "skipped_disabled": "已跳过 {count} 个停用账号。"
   }
 }

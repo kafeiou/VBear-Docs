@@ -1789,5 +1789,24 @@
     "docx_ph_header": "Đầu trang (Header)",
     "docx_ph_footer": "Chân trang (Footer)",
     "share_options_updated": "Đã cập nhật cài đặt chia sẻ công khai (liên kết giữ nguyên, áp dụng ngay)"
+  },
+  "notify": {
+    "button": "Gửi Email",
+    "title": "Gửi thông báo Email",
+    "recipients": "Người nhận (chỉ tài khoản cá nhân)",
+    "fill_authorized": "Tải người dùng có quyền",
+    "search_placeholder": "Tìm theo tên, tài khoản hoặc email...",
+    "message_label": "Ghi chú (tùy chọn)",
+    "message_placeholder": "Nhập ghi chú bổ sung...",
+    "login_required_hint": "Người nhận vẫn phải đăng nhập và tuân theo quyền truy cập hiện tại.",
+    "send_btn": "Gửi thông báo",
+    "recipients_required": "Vui lòng chọn ít nhất một người nhận.",
+    "no_authorized_found": "Không tìm thấy người dùng cá nhân nào có quyền.",
+    "recipients_unauthorized": "Các tài khoản sau không có quyền đọc: {users}",
+    "smtp_not_configured": "Chưa cấu hình máy chủ SMTP.",
+    "send_failed": "Gửi email thông báo thất bại.",
+    "sent_summary": "Đã gửi tới {count} người dùng.",
+    "skipped_no_email": "Bỏ qua {count} không có email.",
+    "skipped_disabled": "Bỏ qua {count} tài khoản bị khóa."
   }
 }

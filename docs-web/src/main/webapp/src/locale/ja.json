@@ -1789,5 +1789,24 @@
     "docx_ph_header": "ヘッダー (Header)",
     "docx_ph_footer": "フッター (Footer)",
     "share_options_updated": "公開共有設定を更新しました（URLは変わらず即座に反映されます）"
+  },
+  "notify": {
+    "button": "メール通知",
+    "title": "メール通知を送信",
+    "recipients": "宛先（個人アカウントのみ）",
+    "fill_authorized": "権限保有ユーザーを一括読込",
+    "search_placeholder": "氏名・ユーザー名・メールで検索...",
+    "message_label": "メッセージ（任意）",
+    "message_placeholder": "補足メッセージを入力...",
+    "login_required_hint": "受信者はリンクから閲覧する際にログインが必要で、既存の閲覧権限が適用されます。",
+    "send_btn": "通知を送信",
+    "recipients_required": "宛先を1件以上選択してください。",
+    "no_authorized_found": "直接または継承権限を持つ個人ユーザーが見つかりません。",
+    "recipients_unauthorized": "次のユーザーには閲覧権限がありません：{users}",
+    "smtp_not_configured": "SMTPサーバーが未設定です。管理者にメール設定を依頼してください。",
+    "send_failed": "メール通知の送信に失敗しました。",
+    "sent_summary": "{count} 人に送信しました。",
+    "skipped_no_email": "メール未登録の {count} 人をスキップしました。",
+    "skipped_disabled": "無効な {count} 人をスキップしました。"
   }
 }

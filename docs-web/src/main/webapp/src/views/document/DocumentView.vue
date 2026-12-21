@@ -16,6 +16,7 @@ import DocumentViewWorkflow from './DocumentViewWorkflow.vue'
 import DocumentViewPermissions from './DocumentViewPermissions.vue'
 import DocumentViewActivity from './DocumentViewActivity.vue'
 import DocumentReviewerCard from '@/components/workflow/DocumentReviewerCard.vue'
+import EmailNotifyDialog from '@/components/EmailNotifyDialog.vue'
 import type { ActiveRouteStep } from '@/api/workflow'
 import {
   buildDocumentPdfUrl,
@@ -43,6 +44,7 @@ const confirm = useConfirm()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const directory = useDirectoryStore()
+const notifyDialogOpen = ref(false)
 const refreshList = inject<(() => void) | null>('documentListRefresh', null)
 const tagCtx = inject(TAG_ADMIN_CONTEXT_KEY, null)
 const isTagAdminContext = computed(() => String(route.name || '').startsWith('tagadmin-'))
@@ -464,6 +466,16 @@ function confirmDeleteComment(c: CommentItem) {
               @click="pdfDialogOpen = true"
             />
             <Button
+              v-if="authStore.isAuthenticated && authStore.user?.username !== 'guest'"
+              :label="t('notify.button')"
+              icon="pi pi-envelope"
+              severity="secondary"
+              outlined
+              size="small"
+              data-testid="doc-notify-btn"
+              @click="notifyDialogOpen = true"
+            />
+            <Button
               v-if="doc.writable"
               :label="t('share')"
               icon="pi pi-share-alt"
@@ -700,6 +712,14 @@ function confirmDeleteComment(c: CommentItem) {
         </div>
       </div>
     </Dialog>
+
+    <EmailNotifyDialog
+      v-if="doc"
+      v-model:visible="notifyDialogOpen"
+      target-type="DOCUMENT"
+      :target-id="doc.id"
+      :target-name="doc.title"
+    />
   </div>
 </template>
 

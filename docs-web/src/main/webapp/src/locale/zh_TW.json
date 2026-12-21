@@ -1789,5 +1789,24 @@
     "docx_ph_header": "流程表頭 (Header)",
     "docx_ph_footer": "流程表尾 (Footer)",
     "share_options_updated": "已更新公開分享設定（連結不變，立即生效）"
+  },
+  "notify": {
+    "button": "Email 通知",
+    "title": "發送 Email 通知",
+    "recipients": "收件帳號（僅限個人帳號）",
+    "fill_authorized": "一鍵帶入已授權帳號",
+    "search_placeholder": "搜尋姓名、帳號或信箱...",
+    "message_label": "附言（選填）",
+    "message_placeholder": "可輸入要提醒對方的補充說明...",
+    "login_required_hint": "收件人點擊信中連結後仍須登入，並維持原有讀取權限控管。",
+    "send_btn": "寄出通知",
+    "recipients_required": "請至少選擇一個收件帳號。",
+    "no_authorized_found": "找不到直接或繼承授權的個人帳號。",
+    "recipients_unauthorized": "以下帳號目前無讀取權限，已阻擋寄送：{users}",
+    "smtp_not_configured": "尚未設定 SMTP 郵件伺服器，請先請管理員於系統設定完成郵件配置。",
+    "send_failed": "Email 通知寄送失敗。",
+    "sent_summary": "已寄出通知給 {count} 位帳號。",
+    "skipped_no_email": "已略過 {count} 位無信箱帳號。",
+    "skipped_disabled": "已略過 {count} 位停用帳號。"
   }
 }

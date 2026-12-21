@@ -1789,5 +1789,24 @@
     "docx_ph_header": "Workflow Header",
     "docx_ph_footer": "Workflow Footer",
     "share_options_updated": "Public share settings updated (same link, effective immediately)"
+  },
+  "notify": {
+    "button": "Email Notify",
+    "title": "Send Email Notification",
+    "recipients": "Recipients (Users Only)",
+    "fill_authorized": "Load Authorized Users",
+    "search_placeholder": "Search user by name, username, or email...",
+    "message_label": "Optional Note",
+    "message_placeholder": "Add an optional message for recipients...",
+    "login_required_hint": "Recipients must sign in to view the resource; existing access permissions still apply.",
+    "send_btn": "Send Notification",
+    "recipients_required": "Please select at least one recipient.",
+    "no_authorized_found": "No directly or inherited authorized individual users found.",
+    "recipients_unauthorized": "The following users do not have READ permission: {users}",
+    "smtp_not_configured": "SMTP server is not configured. Please ask an administrator to configure Email Settings first.",
+    "send_failed": "Failed to send email notification.",
+    "sent_summary": "Sent to {count} user(s).",
+    "skipped_no_email": "Skipped {count} without email.",
+    "skipped_disabled": "Skipped {count} disabled user(s)."
   }
 }

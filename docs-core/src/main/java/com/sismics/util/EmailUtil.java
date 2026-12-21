@@ -364,6 +364,29 @@ public class EmailUtil {
     }
 
     /**
+     * Checks whether SMTP hostname is configured via environment variable or database config.
+     */
+    public static boolean isSmtpConfigured() {
+        String envHostname = System.getenv(Constants.SMTP_HOSTNAME_ENV);
+        if (!Strings.isNullOrEmpty(envHostname)) {
+            return true;
+        }
+        try {
+            String hostname = ConfigUtil.getConfigStringValue(ConfigType.SMTP_HOSTNAME);
+            return !Strings.isNullOrEmpty(hostname);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Sends an email using a FreeMarker template with an explicit subject line.
+     */
+    public static void sendEmailWithSubject(String templateName, UserDto recipientUser, String subject, Map<String, Object> paramMap) {
+        sendEmail(templateName, recipientUser, subject, paramMap);
+    }
+
+    /**
      * Parse an email content to be imported.
      *
      * @param part Email part
