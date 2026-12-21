@@ -2,11 +2,11 @@
 
 Demo https://vbear.kafeiou.pw/    
 account : admin    
-password : superSecure  
+password : Demo@2026  
 
 # VBear-Docs (4.0.0-SNAPSHOT)
 
-**VBear-Docs** *(a.k.a. **V熊文管**)* 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
+**VBear-Docs** *(a.k.a. **V熊文管系統**)* 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
@@ -18,8 +18,8 @@ password : superSecure
 | 語系 | 簡稱 | 語系 | 簡稱 |
 |---|---|---|---|
 | English (`en`) | **VBear-Docs** *(a.k.a. VBear)* | Italiano (`it`) | **VBear-Docs** *(a.k.a. VOrso Docs)* |
-| 繁體中文 (`zh_TW`) | **VBear-Docs** *(a.k.a. V熊文管)* | Português (`pt`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
-| 简体中文 (`zh_CN`) | **VBear-Docs** *(a.k.a. V熊文管)* | Português BR (`pt_BR`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
+| 繁體中文 (`zh_TW`) | **VBear-Docs** *(a.k.a. V熊文管系統)* | Português (`pt`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
+| 简体中文 (`zh_CN`) | **VBear-Docs** *(a.k.a. V熊文管系统)* | Português BR (`pt_BR`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
 | 日本語 (`ja`) | **VBear-Docs** *(a.k.a. Vクマ文書)* | Polski (`pl`) | **VBear-Docs** *(a.k.a. VMiś Docs)* |
 | Tiếng Việt (`vi`) | **VBear-Docs** *(a.k.a. VBear Hồ sơ)* | Русский (`ru`) | **VBear-Docs** *(a.k.a. VBear Докс)* |
 | Deutsch (`de`) | **VBear-Docs** *(a.k.a. VBär Doku)* | Ελληνικά (`el`) | **VBear-Docs** *(a.k.a. VBear Έγγραφα)* |
