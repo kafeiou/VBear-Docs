@@ -36,6 +36,7 @@ export async function sendEmailNotification(payload: {
   id: string
   targets: { type: 'USER'; name: string }[]
   message?: string
+  locale?: string
 }): Promise<SendNotifyResponse> {
   const { data } = await http.post<SendNotifyResponse>(
     '/notify/send',
@@ -44,6 +45,7 @@ export async function sendEmailNotification(payload: {
       id: payload.id,
       targets: JSON.stringify(payload.targets),
       message: payload.message ?? '',
+      locale: payload.locale ?? '',
     }),
   )
   return data

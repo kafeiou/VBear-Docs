@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { getActiveLocale } from '@/i18n'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Chip from 'primevue/chip'
@@ -124,6 +125,7 @@ async function handleSend() {
       id: props.targetId,
       targets: recipients.value.map((r) => ({ type: 'USER' as const, name: r.name })),
       message: customMessage.value.trim(),
+      locale: getActiveLocale(),
     })
     const parts: string[] = [t('notify.sent_summary', { count: res.sent_count })]
     if (res.skipped_no_email > 0) {

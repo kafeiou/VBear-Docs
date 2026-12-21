@@ -144,6 +144,10 @@ public class EmailUtil {
      * @param paramMap Email parameters
      */
     private static void sendEmail(String templateName, UserDto recipientUser, String subject, Map<String, Object> paramMap) {
+        sendEmail(templateName, recipientUser, subject, paramMap, null);
+    }
+
+    private static void sendEmail(String templateName, UserDto recipientUser, String subject, Map<String, Object> paramMap, java.util.Locale localeOverride) {
         if (log.isInfoEnabled()) {
             log.info("Sending email from template=" + templateName + " to user " + recipientUser);
         }
@@ -202,7 +206,7 @@ public class EmailUtil {
             email.addTo(recipientUser.getEmail(), recipientUser.getUsername());
 
             // Locale
-            java.util.Locale userLocale = resolveLocale();
+            java.util.Locale userLocale = localeOverride != null ? localeOverride : resolveLocale();
 
             // Subject and content
             email.setSubject(appName + " - " + subject);
@@ -334,7 +338,7 @@ public class EmailUtil {
      *
      * @return Resolved Locale
      */
-    private static java.util.Locale resolveLocale() {
+    public static java.util.Locale resolveLocale() {
         String lang = null;
         try {
             ConfigDao configDao = new ConfigDao();
@@ -383,7 +387,14 @@ public class EmailUtil {
      * Sends an email using a FreeMarker template with an explicit subject line.
      */
     public static void sendEmailWithSubject(String templateName, UserDto recipientUser, String subject, Map<String, Object> paramMap) {
-        sendEmail(templateName, recipientUser, subject, paramMap);
+        sendEmail(templateName, recipientUser, subject, paramMap, null);
+    }
+
+    /**
+     * Sends an email using a FreeMarker template with an explicit subject line and locale.
+     */
+    public static void sendEmailWithSubject(String templateName, UserDto recipientUser, String subject, Map<String, Object> paramMap, java.util.Locale locale) {
+        sendEmail(templateName, recipientUser, subject, paramMap, locale);
     }
 
     /**

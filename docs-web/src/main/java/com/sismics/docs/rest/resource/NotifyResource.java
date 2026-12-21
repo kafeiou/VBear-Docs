@@ -33,6 +33,7 @@ import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
 import com.sismics.rest.util.ValidationUtil;
 import com.sismics.util.EmailUtil;
+import com.sismics.util.MessageUtil;
 import com.sismics.util.context.ThreadLocalContext;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -58,6 +59,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -141,7 +143,8 @@ public class NotifyResource extends BaseResource {
             @FormParam("type") String type,
             @FormParam("id") String id,
             @FormParam("targets") String targetsJson,
-            @FormParam("message") String customMessage) {
+            @FormParam("message") String customMessage,
+            @FormParam("locale") String localeParam) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -244,6 +247,9 @@ public class NotifyResource extends BaseResource {
             throw new ClientException("ValidationError", "None of the selected recipients have an email address");
         }
 
+        // Resolve email locale from sender UI locale param (or fall back to system default)
+        final Locale emailLocale = resolveNotifyLocale(localeParam);
+
         // Build full summary payload
         String baseUrl = ConfigUtil.getBaseUrl();
         String itemTitle;
@@ -263,7 +269,7 @@ public class NotifyResource extends BaseResource {
             itemDescription = Strings.nullToEmpty(doc.getDescription());
             List<File> files = new FileDao().getByDocumentId(principal.getId(), doc.getId());
             if (files.isEmpty()) {
-                itemMeta = "0 files";
+                itemMeta = MessageUtil.getMessage(emailLocale, "email.template.item_notify.file_count", 0);
             } else {
                 String names = files.stream()
                         .limit(20)
@@ -273,13 +279,13 @@ public class NotifyResource extends BaseResource {
                 if (files.size() > 20) {
                     names += "\n... (+" + (files.size() - 20) + ")";
                 }
-                itemMeta = files.size() + " file(s)\n" + names;
+                itemMeta = MessageUtil.getMessage(emailLocale, "email.template.item_notify.file_count", files.size()) + "\n" + names;
             }
             itemUrl = baseUrl + "/#/document/view/" + doc.getId() + "/content";
-            heading = "Document Notification";
+            heading = MessageUtil.getMessage(emailLocale, "email.template.item_notify.doc_heading");
             subject = heading + ": " + itemTitle;
-            labelTitle = "Document";
-            labelMeta = "Attachments";
+            labelTitle = MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_document");
+            labelMeta = MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_attachments");
         } else {
             Tag tag = (Tag) entity;
             loggable = tag;
@@ -292,12 +298,12 @@ public class NotifyResource extends BaseResource {
                     Long.class)
                     .setParameter("tagId", tag.getId())
                     .getSingleResult();
-            itemMeta = (docCount != null ? docCount : 0L) + " document(s)";
+            itemMeta = MessageUtil.getMessage(emailLocale, "email.template.item_notify.doc_count", docCount != null ? docCount : 0L);
             itemUrl = baseUrl + "/#/tagadmin/" + tag.getId();
-            heading = "Tag Notification";
+            heading = MessageUtil.getMessage(emailLocale, "email.template.item_notify.tag_heading");
             subject = heading + ": " + itemTitle;
-            labelTitle = "Tag";
-            labelMeta = "Documents";
+            labelTitle = MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_tag");
+            labelMeta = MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_documents");
         }
 
         User senderUser = userDao.getById(principal.getId());
@@ -341,22 +347,28 @@ public class NotifyResource extends BaseResource {
                             : recipient.getUsername();
                     Map<String, Object> params = new HashMap<>();
                     params.put("heading", finalHeading);
-                    params.put("greeting", "Hello " + recipientDisplay + ",");
-                    params.put("intro", finalSenderDisplay + " sent you a notification about the following " +
-                            (TYPE_DOCUMENT.equals(finalNormType) ? "document" : "tag") + ":");
+                    params.put("greeting", MessageUtil.getMessage(emailLocale, "email.template.item_notify.greeting", recipientDisplay));
+                    params.put("intro", MessageUtil.getMessage(emailLocale,
+                            TYPE_DOCUMENT.equals(finalNormType)
+                                    ? "email.template.item_notify.doc_intro"
+                                    : "email.template.item_notify.tag_intro",
+                            finalSenderDisplay));
                     params.put("custom_message", finalCustomMessage);
                     params.put("label_title", finalLabelTitle);
                     params.put("item_title", finalItemTitle);
-                    params.put("label_description", "Description");
+                    params.put("label_description", MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_description"));
                     params.put("item_description", finalItemDesc);
                     params.put("label_meta", finalLabelMeta);
                     params.put("item_meta", finalItemMeta);
-                    params.put("label_sender", "Sent by");
+                    params.put("label_sender", MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_sender"));
                     params.put("sender_display", finalSenderDisplay);
-                    params.put("label_open_link", TYPE_DOCUMENT.equals(finalNormType) ? "Open Document" : "Open Tag");
+                    params.put("label_open_link", MessageUtil.getMessage(emailLocale,
+                            TYPE_DOCUMENT.equals(finalNormType)
+                                    ? "email.template.item_notify.open_document"
+                                    : "email.template.item_notify.open_tag"));
                     params.put("item_url", finalItemUrl);
-                    params.put("login_required_note", "For security, sign in is required to view this resource and your existing access permissions still apply.");
-                    EmailUtil.sendEmailWithSubject("item_notify", recipient, finalSubject, params);
+                    params.put("login_required_note", MessageUtil.getMessage(emailLocale, "email.template.item_notify.login_required_note"));
+                    EmailUtil.sendEmailWithSubject("item_notify", recipient, finalSubject, params, emailLocale);
                 } catch (Exception e) {
                     log.error("Failed to send notification email to " + recipient.getUsername(), e);
                 }
@@ -371,6 +383,19 @@ public class NotifyResource extends BaseResource {
                 .add("skipped_no_email", skippedNoEmail)
                 .add("skipped_disabled", skippedDisabled)
                 .build()).build();
+    }
+
+    private Locale resolveNotifyLocale(String localeParam) {
+        if (!Strings.isNullOrEmpty(localeParam)) {
+            String normalized = localeParam.trim().replace('-', '_');
+            String[] parts = normalized.split("_");
+            if (parts.length == 1 && !parts[0].isEmpty()) {
+                return Locale.of(parts[0].toLowerCase());
+            } else if (parts.length >= 2 && !parts[0].isEmpty() && !parts[1].isEmpty()) {
+                return Locale.of(parts[0].toLowerCase(), parts[1].toUpperCase());
+            }
+        }
+        return EmailUtil.resolveLocale();
     }
 
     private String normalizeType(String type) {
