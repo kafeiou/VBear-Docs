@@ -1,12 +1,12 @@
 [ English ](README.md) | [ 繁體中文 ](README.zh-TW.md)
 
-Demo https://formosabearv.kafeiou.pw/    
+Demo https://vbear.kafeiou.pw/    
 account : admin    
 password : superSecure  
 
 # VBear-Docs (4.0.0-SNAPSHOT)
 
-**VBear-Docs** *(a.k.a. **V熊文管**，原 **FormosaBearV**)* 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
+**VBear-Docs** *(a.k.a. **V熊文管**)* 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
