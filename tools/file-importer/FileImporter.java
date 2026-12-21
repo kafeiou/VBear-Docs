@@ -35,9 +35,9 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * FormosaBearV-Docs Folder Importer CLI (zero external dependencies, JDK 21+).
+ * VBear-Docs Folder Importer CLI (zero external dependencies, JDK 21+).
  *
- * <p>Imports a local directory tree into FormosaBearV-Docs via its existing REST API:
+ * <p>Imports a local directory tree into VBear-Docs via its existing REST API:
  * <ul>
  *   <li>Auto-detects OS/JVM locale across 16 languages (via {@code i18n/messages_<locale>.properties}),
  *       falling back to built-in English ({@code en}) when unsupported or run standalone.</li>
@@ -1220,7 +1220,7 @@ public class FileImporter implements AutoCloseable {
 
         private static Map<String, String> builtInEnglish() {
             Map<String, String> m = new LinkedHashMap<>();
-            m.put("banner.title", "FormosaBearV-Docs Folder Batch Importer (FileImporter)");
+            m.put("banner.title", "VBear-Docs Folder Batch Importer (FileImporter)");
             m.put("banner.log_file", "Log File       : {0}");
             m.put("banner.source_dir", "Source Dir     : {0}");
             m.put("banner.mode", "Mode           : {0}");
@@ -1331,11 +1331,11 @@ public class FileImporter implements AutoCloseable {
             m.put("summary.conclusion_not_importable", "Conclusion: NOT IMPORTABLE (found {0} violation(s); fix the listed paths or add --sanitize-tags)");
             m.put("summary.conclusion_success", "Conclusion: IMPORT SUCCEEDED ({0} tags created, {1} documents & files created, {2} duplicate tags added)");
             m.put("summary.conclusion_failed", "Conclusion: IMPORT FAILED (automatic rollback completed; see error details above)");
-            m.put("usage.header", "FormosaBearV-Docs Folder Batch Importer (FileImporter)");
+            m.put("usage.header", "VBear-Docs Folder Batch Importer (FileImporter)");
             m.put("usage.synopsis_title", "Usage:");
             m.put("usage.synopsis", "  java FileImporter.java --url <URL> --user <username> --dir <local-dir> [options]");
             m.put("usage.required_title", "Required arguments:");
-            m.put("usage.opt_url", "  --url <URL>             FormosaBearV-Docs server URL (e.g. http://localhost:8080)");
+            m.put("usage.opt_url", "  --url <URL>             VBear-Docs server URL (e.g. http://localhost:8080)");
             m.put("usage.opt_user", "  --user, -u <username>   Account with tag_editor or administrators permission");
             m.put("usage.opt_dir", "  --dir, -d <path>        Local directory to import (directory & subdirs become tag hierarchy)");
             m.put("usage.optional_title", "Optional arguments:");

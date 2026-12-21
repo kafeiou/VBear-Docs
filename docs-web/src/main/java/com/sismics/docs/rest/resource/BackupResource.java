@@ -71,7 +71,7 @@ public class BackupResource extends BaseResource {
         }
         checkBaseFunction(BaseFunction.ADMIN);
 
-        String filename = "FormosaBearV-docs_backup_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date()) + ".zip";
+        String filename = "VBear-Docs_backup_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date()) + ".zip";
 
         StreamingOutput streamingOutput = output -> {
             try {

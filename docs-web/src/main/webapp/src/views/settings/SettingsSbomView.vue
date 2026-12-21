@@ -109,7 +109,7 @@ onMounted(() => {
         <div class="env-grid">
           <div class="env-item">
             <strong>{{ t('settings.sbom.env_app') }}:</strong>
-            <code>FormosaBearV-Docs {{ sbom.environment.app_version }}</code>
+            <code>VBear-Docs {{ sbom.environment.app_version }}</code>
           </div>
           <div class="env-item">
             <strong>{{ t('settings.sbom.env_server') }}:</strong>

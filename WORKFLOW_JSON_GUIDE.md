@@ -1,8 +1,8 @@
-# FormosaBearV-Docs Workflow JSON Authoring Guide (For AI & Administrators)
+# VBear-Docs Workflow JSON Authoring Guide (For AI & Administrators)
 
 > **Language**: English | [繁體中文](./WORKFLOW_JSON_GUIDE.zh-TW.md) | **Runtime API / SQL / Webhook:** [Workflow API Guide](./WORKFLOW_API_GUIDE.md)
 
-This reference defines the exact JSON schema, validation rules, all 13 dynamic form components, 9 step target modes, conditional routing rules, transition actions, and Word (`.docx`) template placeholders supported by **FormosaBearV-Docs (v4.0.0)**.
+This reference defines the exact JSON schema, validation rules, all 13 dynamic form components, 9 step target modes, conditional routing rules, transition actions, and Word (`.docx`) template placeholders supported by **VBear-Docs (v4.0.0)**.
 
 Feed this document to any AI assistant to generate ready-to-import workflow JSON files (**Workflow Management → Import JSON**).
 

@@ -1165,7 +1165,7 @@ public class OpenProjectPluginHandler implements PluginHandler {
             client.updateProject(baseUrl, adminAuth, projectId, archiveName, null, null);
         }
 
-        // Update target user's user_config.projects if bound to a FormosaBearV-Docs user
+        // Update target user's user_config.projects if bound to a VBear-Docs user
         if (!targetUserId.isEmpty()) {
             JsonObject userCfg = loadUserConfig(targetUserId);
             JsonArrayBuilder updatedProjs = Json.createArrayBuilder();

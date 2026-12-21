@@ -1,6 +1,6 @@
 # FormosaBearV Docs Official Built-in Plugin Development Guide (`3.03-SNAPSHOT`)
 
-> **Official Plugin Policy**: FormosaBearV Docs **only provides officially reviewed built-in plugins** (third-party `.zip` uploads are disabled). To propose a new plugin or enhance an existing one, please submit a Pull Request to the official GitHub repository: **https://github.com/kafeiou/FormosaBearV-Docs**.
+> **Official Plugin Policy**: FormosaBearV Docs **only provides officially reviewed built-in plugins** (third-party `.zip` uploads are disabled). To propose a new plugin or enhance an existing one, please submit a Pull Request to the official GitHub repository: **https://github.com/kafeiou/VBear-Docs**.
 >
 > **Important Note for AI Agents**: If you are an AI Agent tasked with creating, modifying, or debugging a plugin, you **MUST** first read [docs-plugins/AGENTS.md](AGENTS.md) (which contains the mandatory rules, versioning/upgrade policy, and `❌ FORBIDDEN vs ✅ REQUIRED` code patterns) as well as [online-exam/README.md](online-exam/README.md) (the full-stack reference implementation walkthrough).
 

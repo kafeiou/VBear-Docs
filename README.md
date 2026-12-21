@@ -5,13 +5,29 @@ account : admin
 password : Demo@2026     
 • All demo accounts use the same password: Demo@2026
 
-# FormosaBearV (4.0.0-SNAPSHOT)
+# VBear-Docs (4.0.0-SNAPSHOT)
+
+**VBear-Docs** *(a.k.a. **VBear**)* — formerly **FormosaBearV** — is an open-source, lightweight document management system for individuals and businesses.
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
-**FormosaBearV** is an open-source, lightweight document management system for individuals and businesses.
-
 > **Fork Notice**: This repository is forked from [https://github.com/sismics/docs](https://github.com/sismics/docs) (version `1.12`), modernized and maintained independently starting from version **`2.01`**.
+
+<details>
+<summary><strong>Multilingual Short Names (16 Languages)</strong></summary>
+
+| Language | Short Name | Language | Short Name |
+|---|---|---|---|
+| English (`en`) | **VBear-Docs** *(a.k.a. VBear)* | Italiano (`it`) | **VBear-Docs** *(a.k.a. VOrso Docs)* |
+| 繁體中文 (`zh_TW`) | **VBear-Docs** *(a.k.a. V熊文管)* | Português (`pt`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
+| 简体中文 (`zh_CN`) | **VBear-Docs** *(a.k.a. V熊文管)* | Português BR (`pt_BR`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
+| 日本語 (`ja`) | **VBear-Docs** *(a.k.a. Vクマ文書)* | Polski (`pl`) | **VBear-Docs** *(a.k.a. VMiś Docs)* |
+| Tiếng Việt (`vi`) | **VBear-Docs** *(a.k.a. VBear Hồ sơ)* | Русский (`ru`) | **VBear-Docs** *(a.k.a. VBear Докс)* |
+| Deutsch (`de`) | **VBear-Docs** *(a.k.a. VBär Doku)* | Ελληνικά (`el`) | **VBear-Docs** *(a.k.a. VBear Έγγραφα)* |
+| Français (`fr`) | **VBear-Docs** *(a.k.a. VBear Doc)* | Shqip (`sq_AL`) | **VBear-Docs** *(a.k.a. VBear Dok)* |
+| Español (`es`) | **VBear-Docs** *(a.k.a. VOso Docs)* | Српски (`sr`) | **VBear-Docs** *(a.k.a. VBear Докс)* |
+
+</details>
 
 ![FormosaBearV Login](docs-web/src/main/resources/image/login.png)
 
@@ -26,7 +42,7 @@ password : Demo@2026
 - **Full System Backup, Restore & Migration**: Streaming full-system ZIP backup and restore with cross-database migration support between H2 and PostgreSQL.
 - **Document Lifecycle, Trash & Collaboration**: File versioning with custom version labels, Trash / Recycle Bin recovery, Dublin Core and custom metadata, document review workflows, comments, audit logs, per-user storage quotas (including unlimited quota support), and URL sharing.
 - **Automated Import & Integration**: EML email import, automated IMAP inbox scanning, customizable SMTP notifications, RESTful Web API, and outgoing Webhooks.
-- **Official Built-in Plugin Platform**: Provides only officially reviewed built-in plugins (third-party ZIP uploads are disabled; new plugins must be submitted via Pull Request to the [official GitHub repository](https://github.com/kafeiou/FormosaBearV-Docs) for official integration), featuring lazy registration on first enable, zero-restart enable/disable and manual version upgrade lifecycle, sandboxed UI containers, protected tag governance, 16-language plugin i18n standard, and Java `PluginHandler` SPI (including the built-in **Online Exam** official plugin; see [Plugin Development Guide](docs-plugins/PLUGIN_GUIDE.md) and [AI Plugin Rules](docs-plugins/AGENTS.md)).
+- **Official Built-in Plugin Platform**: Provides only officially reviewed built-in plugins (third-party ZIP uploads are disabled; new plugins must be submitted via Pull Request to the [official GitHub repository](https://github.com/kafeiou/VBear-Docs) for official integration), featuring lazy registration on first enable, zero-restart enable/disable and manual version upgrade lifecycle, sandboxed UI containers, protected tag governance, 16-language plugin i18n standard, and Java `PluginHandler` SPI (including the built-in **Online Exam** official plugin; see [Plugin Development Guide](docs-plugins/PLUGIN_GUIDE.md) and [AI Plugin Rules](docs-plugins/AGENTS.md)).
 - **Runtime SBOM & System Monitoring**: Admin-only Software Bill of Materials (SBOM) inventory with CycloneDX 1.5 JSON and CSV export, real-time index rebuild progress tracking with optional OCR reprocessing, and server log monitoring.
 - **Multilingual User Interface & Built-in Manuals**: Comprehensive internationalization covering 16 languages (English, French, German, Spanish, Italian, Portuguese, Brazilian Portuguese, Polish, Russian, Greek, Albanian, Serbian, Japanese, Vietnamese, Traditional Chinese, and Simplified Chinese), with built-in multi-language PDF user manuals available in [`docs-manuals/dist/`](docs-manuals/dist/).
 
@@ -76,7 +92,7 @@ chmod +x package-portable.sh && ./package-portable.sh
 This automatically downloads the base Jetty 12 ZIP into `tools/jetty/` if absent, compiles the WAR, assembles all modules, and outputs:
 
 ```text
-target/FormosaBearV-docs-4.0.0-SNAPSHOT-portable.zip
+target/VBear-Docs-4.0.0-SNAPSHOT-portable.zip
 ```
 
 Simply unzip this package on any computer with Java 21 and run `start.bat` or `./start.sh`!
@@ -100,7 +116,7 @@ mvn jetty:run
 mvn clean package -DskipTests
 
 # Step 2: Build the Docker image (or use docker compose)
-docker build -t formosabearv-docs:4.0.0-SNAPSHOT .
+docker build -t vbear-docs:4.0.0-SNAPSHOT .
 ```
 
 A `Dockerfile` is included to build a self-contained container image with OpenJDK 21, Jetty 12.1 (`ee10`), Tesseract OCR, `ffmpeg`, and `mediainfo`, listening on port `8080`.
@@ -142,9 +158,9 @@ In the following examples some passwords are exposed in cleartext. This was done
 ```yaml
 version: '3'
 services:
-# FormosaBearV Application
-  formosabearv-docs:
-    image: kafeiou/formosabearv-docs:latest
+# VBear-Docs Application
+  vbear-docs:
+    image: kafeiou/vbear-docs:latest
     restart: unless-stopped
     ports:
       # Map internal port to host
@@ -201,9 +217,9 @@ networks:
 ```yaml
 version: '3'
 services:
-# FormosaBearV Application
-  formosabearv-docs:
-    image: kafeiou/formosabearv-docs:latest
+# VBear-Docs Application
+  vbear-docs:
+    image: kafeiou/vbear-docs:latest
     restart: unless-stopped
     ports:
       # Map internal port to host

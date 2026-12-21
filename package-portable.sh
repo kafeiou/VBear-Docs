@@ -17,9 +17,9 @@ echo "=========================================================="
 JETTY_DIR="$DIR/tools/jetty"
 WAR_FILE="$DIR/docs-web/target/docs-web-${APP_VERSION}.war"
 OUTPUT_DIR="$DIR/target"
-OUTPUT_ZIP="$OUTPUT_DIR/FormosaBearV-docs-${APP_VERSION}-portable.zip"
+OUTPUT_ZIP="$OUTPUT_DIR/VBear-Docs-${APP_VERSION}-portable.zip"
 STAGING_ROOT="$OUTPUT_DIR/portable-staging"
-BUNDLE_DIR="$STAGING_ROOT/FormosaBearV-docs-${APP_VERSION}-portable"
+BUNDLE_DIR="$STAGING_ROOT/VBear-Docs-${APP_VERSION}-portable"
 
 # 1. Resolve highest-version local Jetty ZIP or download latest from jetty.org / Maven Central
 mkdir -p "$JETTY_DIR"
@@ -64,7 +64,7 @@ stop_lingering_target_jetty() {
             if command -v powershell.exe >/dev/null 2>&1; then
                 TARGET_WIN=$(cygpath -w "$DIR/target" 2>/dev/null || echo "$DIR/target")
                 TARGET_WIN_ENV="$TARGET_WIN" powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
-                    '$t = $env:TARGET_WIN_ENV; $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '\''java.exe'\'' -and $_.CommandLine -and $_.CommandLine -like '\''*jetty-home*start.jar*'\'' -and ($_.CommandLine -like ('\''*'\'' + $t + '\''*'\'') -or $_.CommandLine -like '\''*FormosaBearV-docs-*-portable*'\'') }); if ($procs.Count -gt 0) { Write-Host ('\''[INFO] Stopping '\'' + $procs.Count + '\'' lingering Jetty process(es) locking target/...'\''); foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }' || true
+                    '$t = $env:TARGET_WIN_ENV; $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '\''java.exe'\'' -and $_.CommandLine -and $_.CommandLine -like '\''*jetty-home*start.jar*'\'' -and ($_.CommandLine -like ('\''*'\'' + $t + '\''*'\'') -or $_.CommandLine -like '\''*VBear-Docs-*-portable*'\'' -or $_.CommandLine -like '\''*FormosaBearV-docs-*-portable*'\'') }); if ($procs.Count -gt 0) { Write-Host ('\''[INFO] Stopping '\'' + $procs.Count + '\'' lingering Jetty process(es) locking target/...'\''); foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }' || true
             fi
             ;;
         *)
@@ -163,7 +163,7 @@ rm -f "$OUTPUT_ZIP"
 )
 
 # Also sync to unzipped directory in output directory for immediate local use
-UNZIPPED_TARGET="$OUTPUT_DIR/FormosaBearV-docs-${APP_VERSION}-portable"
+UNZIPPED_TARGET="$OUTPUT_DIR/VBear-Docs-${APP_VERSION}-portable"
 rm -rf "$UNZIPPED_TARGET"
 mkdir -p "$UNZIPPED_TARGET"
 cp -r "$BUNDLE_DIR"/* "$UNZIPPED_TARGET"/

@@ -19,7 +19,7 @@ if ([string]::IsNullOrWhiteSpace($WarFilePath)) {
     $WarFilePath = "$ProjectRoot\docs-web\target\docs-web-$AppVersion.war"
 }
 if ([string]::IsNullOrWhiteSpace($OutputZipName)) {
-    $OutputZipName = "FormosaBearV-docs-$AppVersion-portable.zip"
+    $OutputZipName = "VBear-Docs-$AppVersion-portable.zip"
 }
 
 $WarFile = (Resolve-Path $WarFilePath -ErrorAction SilentlyContinue)
@@ -140,7 +140,7 @@ if (-not (Test-Path $WarFile)) {
 
 # 3. Assemble Portable Staging Directory
 $StagingRoot = "$OutputDirectory\portable-staging"
-$BundleDir = "$StagingRoot\FormosaBearV-docs-$AppVersion-portable"
+$BundleDir = "$StagingRoot\VBear-Docs-$AppVersion-portable"
 
 if (Test-Path $StagingRoot) {
     Remove-Item -Path $StagingRoot -Recurse -Force
@@ -255,7 +255,7 @@ if (Test-Path $FinalZip) {
 Compress-Archive -Path "$BundleDir\*" -DestinationPath $FinalZip -Force
 
 # Also sync to unzipped directory in output directory for immediate local use
-$UnzippedTarget = "$OutputDirectory\FormosaBearV-docs-$AppVersion-portable"
+$UnzippedTarget = "$OutputDirectory\VBear-Docs-$AppVersion-portable"
 Write-Host "       Updating extracted folder: $UnzippedTarget..." -ForegroundColor Gray
 if (Test-Path $UnzippedTarget) {
     Remove-Item -Path $UnzippedTarget -Recurse -Force -ErrorAction SilentlyContinue

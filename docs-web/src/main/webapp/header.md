@@ -1,4 +1,4 @@
-The web client and Android application for **FormosaBearV-docs** are only examples
+The web client and Android application for **VBear-Docs** are only examples
 of what is possible with the provided REST API. Everything you see in those apps are
 accessible using the API.
 
@@ -6,7 +6,7 @@ This documentation is divided in two parts. The first will get you started on es
 steps like authentication and the second part is a full reference of every endpoints.
 
 ## API URL
-The base URL depends on your server. If your instance of FormosaBearV-docs is accessible through
+The base URL depends on your server. If your instance of VBear-Docs is accessible through
 `https://formosabearv.mycompany.com`, then the base API URL is `https://formosabearv.mycompany.com/api`.
 
 ## Verbs and status codes

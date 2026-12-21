@@ -15,7 +15,7 @@ If you discover a security vulnerability in **FormosaBearV**, please **do not** 
 
 - **GitHub Private Vulnerability Reporting (Preferred)**:  
   Open a private advisory at:  
-  `https://github.com/kafeiou/FormosaBearV-Docs/security/advisories/new`
+  `https://github.com/kafeiou/VBear-Docs/security/advisories/new`
 
 ### What to Include / 回報建議內容
 - Affected version(s) and deployment type (WAR, Portable, Docker, H2/PostgreSQL)

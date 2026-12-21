@@ -1,6 +1,6 @@
 # OpenProject Routine Task Scheduler (`openproject-scheduler`)
 
-Official built-in plugin for **FormosaBearV-Docs** that connects with **OpenProject** via OAuth2 (PKCE) + Admin API Token to automatically provision native 4-column open-only Boards and daily background recurring Work Packages (Weekly / Monthly / Quarterly / Yearly).
+Official built-in plugin for **VBear-Docs** that connects with **OpenProject** via OAuth2 (PKCE) + Admin API Token to automatically provision native 4-column open-only Boards and daily background recurring Work Packages (Weekly / Monthly / Quarterly / Yearly).
 
 > [繁體中文版說明請見 README.zh-TW.md](README.zh-TW.md)
 
@@ -20,7 +20,7 @@ Official built-in plugin for **FormosaBearV-Docs** that connects with **OpenProj
 
 In OpenProject, go to **Administration → Authentication → OAuth applications → + Application**:
 
-1. **Name**: e.g. `FormosaBearV-Docs`
+1. **Name**: e.g. `VBear-Docs`
 2. **Redirect URI**: Copy the exact URL shown in the plugin's Admin tab:
    ```text
    https://<your-docs-host>/api/plugin/openproject-scheduler/action/oauth_callback
@@ -28,7 +28,7 @@ In OpenProject, go to **Administration → Authentication → OAuth applications
 3. **Scopes**: Check **`api_v3` (Full API v3 access)**.
 4. **Confidentiality Mode — Choose Option A or Option B**:
 
-| Mode | OpenProject Setting | FormosaBearV-Docs Plugin Setting | Notes |
+| Mode | OpenProject Setting | VBear-Docs Plugin Setting | Notes |
 | :--- | :--- | :--- | :--- |
 | **Option A (Recommended): Public Client + PKCE (S256)** | **Uncheck** `Confidential` | Enter **`Client ID`** only; leave `Client Secret` **blank** | This plugin always uses OAuth2 Authorization Code + **PKCE (S256)**, so a Public Client works securely without managing a Client Secret. |
 | **Option B: Confidential Client + PKCE (S256)** | **Check** `Confidential` | Enter both **`Client ID`** and **`Client Secret`** (encrypted with AES-256-GCM) | OpenProject displays `Client Secret` **only once** upon creation. Copy it immediately; if lost, delete and recreate the OAuth application or switch to Option A. |
@@ -61,4 +61,4 @@ In OpenProject, go to **Administration → Authentication → OAuth applications
 - **Project Archive & Clean Renewal (User & Admin)**:
   - Authorized users (for their own private projects) and administrators (on behalf of any bound user) can archive a project by renaming it to `archive_{year}_{projectName}` (customizable) while keeping it **active and browsable** (`active = true`) so past history, comments, and attachments remain accessible anytime.
   - When **Keep original project for continued use** is checked, the plugin uses OpenProject's native `POST /api/v3/projects/{id}/copy` to create a brand-new clean project with the original name & identifier (preserving members, optionally keeping work package titles without any comments/journals, and clearing all attachments/boards/queries/wiki/forums), provisions fresh yearly Boards & `opened`/`closed` views, and seamlessly switches the user's scheduler target to the new project.
-- **Clean-Slate Disable Policy (`purge_on_disable: true`)**: Disabling the plugin removes all plugin configuration/logs in `T_PLUGIN_DATA` and deletes the `OpenProjectUsers` group in FormosaBearV-Docs while leaving all projects, boards, and work packages in OpenProject untouched.
+- **Clean-Slate Disable Policy (`purge_on_disable: true`)**: Disabling the plugin removes all plugin configuration/logs in `T_PLUGIN_DATA` and deletes the `OpenProjectUsers` group in VBear-Docs while leaving all projects, boards, and work packages in OpenProject untouched.

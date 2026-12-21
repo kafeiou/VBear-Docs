@@ -1,8 +1,8 @@
 [ English ](README.md) | [ 繁體中文 ](README.zh-TW.md)
 
-# FormosaBearV-Docs Batch Folder Importer (`FileImporter.java`)
+# VBear-Docs Batch Folder Importer (`FileImporter.java`)
 
-Zero-dependency single-file Java 21 CLI tool that calls the FormosaBearV-Docs REST API to batch-import a local directory hierarchy into **Tag Hierarchy + Documents + Files**.
+Zero-dependency single-file Java 21 CLI tool that calls the VBear-Docs REST API to batch-import a local directory hierarchy into **Tag Hierarchy + Documents + Files**.
 
 ## Features
 

@@ -62,7 +62,7 @@ onUnmounted(() => {
         @change="onLocaleChangeSelect"
       />
       <a
-        href="https://github.com/kafeiou/FormosaBearV-Docs"
+        href="https://github.com/kafeiou/VBear-Docs"
         target="_blank"
         rel="noopener noreferrer"
         class="fbv-version-link"

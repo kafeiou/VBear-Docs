@@ -4,13 +4,29 @@ Demo https://formosabearv.kafeiou.pw/
 account : admin    
 password : superSecure  
 
-# FormosaBearV (4.0.0-SNAPSHOT)
+# VBear-Docs (4.0.0-SNAPSHOT)
+
+**VBear-Docs** *(a.k.a. **V熊文管**，原 **FormosaBearV**)* 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
-**FormosaBearV** 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
-
 > **分支說明 (Fork Notice)**：本專案分支出自 [https://github.com/sismics/docs](https://github.com/sismics/docs) (版本 `1.12`)，自 **`2.01`** 起進行全面現代化架構重構與獨立維護。
+
+<details>
+<summary><strong>16 國語系簡稱對照表 (Multilingual Short Names)</strong></summary>
+
+| 語系 | 簡稱 | 語系 | 簡稱 |
+|---|---|---|---|
+| English (`en`) | **VBear-Docs** *(a.k.a. VBear)* | Italiano (`it`) | **VBear-Docs** *(a.k.a. VOrso Docs)* |
+| 繁體中文 (`zh_TW`) | **VBear-Docs** *(a.k.a. V熊文管)* | Português (`pt`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
+| 简体中文 (`zh_CN`) | **VBear-Docs** *(a.k.a. V熊文管)* | Português BR (`pt_BR`) | **VBear-Docs** *(a.k.a. VUrso Docs)* |
+| 日本語 (`ja`) | **VBear-Docs** *(a.k.a. Vクマ文書)* | Polski (`pl`) | **VBear-Docs** *(a.k.a. VMiś Docs)* |
+| Tiếng Việt (`vi`) | **VBear-Docs** *(a.k.a. VBear Hồ sơ)* | Русский (`ru`) | **VBear-Docs** *(a.k.a. VBear Докс)* |
+| Deutsch (`de`) | **VBear-Docs** *(a.k.a. VBär Doku)* | Ελληνικά (`el`) | **VBear-Docs** *(a.k.a. VBear Έγγραφα)* |
+| Français (`fr`) | **VBear-Docs** *(a.k.a. VBear Doc)* | Shqip (`sq_AL`) | **VBear-Docs** *(a.k.a. VBear Dok)* |
+| Español (`es`) | **VBear-Docs** *(a.k.a. VOso Docs)* | Српски (`sr`) | **VBear-Docs** *(a.k.a. VBear Докс)* |
+
+</details>
 
 ![FormosaBearV 登入畫面](docs-web/src/main/resources/image/login.png)
 
@@ -25,7 +41,7 @@ password : superSecure
 - **完整系統備份、還原與跨庫遷移**：支援後台一鍵串流匯出完整系統 ZIP 備份與還原，並支援 H2 與 PostgreSQL 跨資料庫無縫遷移。
 - **文件生命週期、垃圾桶與協作工作流**：支援檔案多版本控制與自訂版本標記、垃圾桶還原與永久清理、Dublin Core 與自訂中繼資料、審核簽核流程 (Review Workflow)、留言討論、操作稽核日誌、個人儲存配額管理（含無上限配額）與安全外部連結分享。
 - **自動化匯入與系統整合**：支援 EML 郵件匯入、IMAP 收件匣自動掃描、SMTP 郵件通知、RESTful Web API 與 Webhooks 事件推播。
-- **官方內建外掛平台**：一律僅提供經官方審查合併的內建外掛（不開放第三方 ZIP 上傳；新外掛須透過 Pull Request 提交至[官方 GitHub 專案](https://github.com/kafeiou/FormosaBearV-Docs)由官方整合發佈），支援於系統設定一鍵啟用／停用／手動升版、首次啟用延遲註冊、免重啟生命週期、沙箱化容器介面、保護標籤管控、16 國語系外掛標準規範及 Java `PluginHandler` SPI（內建 **線上考試系統** 官方外掛，詳見[外掛開發指南](docs-plugins/PLUGIN_GUIDE.zh-TW.md)與 [AI 外掛開發鐵律](docs-plugins/AGENTS.md)）。
+- **官方內建外掛平台**：一律僅提供經官方審查合併的內建外掛（不開放第三方 ZIP 上傳；新外掛須透過 Pull Request 提交至[官方 GitHub 專案](https://github.com/kafeiou/VBear-Docs)由官方整合發佈），支援於系統設定一鍵啟用／停用／手動升版、首次啟用延遲註冊、免重啟生命週期、沙箱化容器介面、保護標籤管控、16 國語系外掛標準規範及 Java `PluginHandler` SPI（內建 **線上考試系統** 官方外掛，詳見[外掛開發指南](docs-plugins/PLUGIN_GUIDE.zh-TW.md)與 [AI 外掛開發鐵律](docs-plugins/AGENTS.md)）。
 - **執行期軟體組成清單 (SBOM) 與系統監控**：提供限管理員存取的軟體組成清單（支援 CycloneDX 1.5 JSON 與 CSV 匯出）、跨頁即時索引重建進度與補跑 OCR 機制，以及伺服器日誌監控。
 - **多國語系介面與內建使用手冊**：支援 16 種國際語言完整在地化（英文、法文、德文、西班牙文、義大利文、葡萄牙文、巴西葡萄牙文、波蘭文、俄文、希臘文、阿爾巴尼亞文、塞爾維亞文、日文、越南文、繁體中文與簡體中文），並提供 16 國語言 PDF 使用手冊（置於 [`docs-manuals/dist/`](docs-manuals/dist/)）。
 
@@ -75,7 +91,7 @@ chmod +x package-portable.sh && ./package-portable.sh
 此腳本會自動讀取 `tools/jetty/` 專案基底 Jetty 12 ZIP（缺少時自動從 Maven 中央倉庫下載），自動編譯 WAR 並組裝所有模組與腳本，最終產出：
 
 ```text
-target/FormosaBearV-docs-4.0.0-SNAPSHOT-portable.zip
+target/VBear-Docs-4.0.0-SNAPSHOT-portable.zip
 ```
 
 解壓後只要電腦有安裝 Java 21，雙擊 `start.bat`（或執行 `./start.sh`）即可直接秒速啟動！
@@ -99,7 +115,7 @@ mvn jetty:run
 mvn clean package -DskipTests
 
 # 第二步：建置 Docker 映像檔（或直接使用 docker compose）
-docker build -t formosabearv-docs:4.0.0-SNAPSHOT .
+docker build -t vbear-docs:4.0.0-SNAPSHOT .
 ```
 
 專案內建 `Dockerfile`，包含 OpenJDK 21、Jetty 12.1 (`ee10`)、Tesseract OCR、`ffmpeg` 與 `mediainfo`，預設接聽 `8080` 連接埠。
@@ -141,9 +157,9 @@ docker build -t formosabearv-docs:4.0.0-SNAPSHOT .
 ```yaml
 version: '3'
 services:
-# FormosaBearV 應用程式
-  formosabearv-docs:
-    image: kafeiou/formosabearv-docs:latest
+# VBear-Docs 應用程式
+  vbear-docs:
+    image: kafeiou/vbear-docs:latest
     restart: unless-stopped
     ports:
       # 將內部連接埠對應至宿主機
@@ -197,9 +213,9 @@ networks:
 ```yaml
 version: '3'
 services:
-# FormosaBearV 應用程式
-  formosabearv-docs:
-    image: kafeiou/formosabearv-docs:latest
+# VBear-Docs 應用程式
+  vbear-docs:
+    image: kafeiou/vbear-docs:latest
     restart: unless-stopped
     ports:
       - "8080:8080"

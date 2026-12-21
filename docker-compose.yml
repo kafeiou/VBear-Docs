@@ -1,8 +1,8 @@
 version: '3'
 services:
-# FormosaBearV 應用程式
-  formosabearv-docs:
-    image: kafeiou/formosabearv-docs:latest
+# VBear-Docs 應用程式
+  vbear-docs:
+    image: kafeiou/vbear-docs:latest
     restart: unless-stopped
     ports:
       - "8080:8080"

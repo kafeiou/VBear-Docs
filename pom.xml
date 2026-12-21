@@ -116,7 +116,7 @@
                   <arg value="-ExecutionPolicy"/>
                   <arg value="Bypass"/>
                   <arg value="-Command"/>
-                  <arg value="$t = $env:MAVEN_TARGET_DIR; $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'java.exe' -and $_.CommandLine -and $_.CommandLine -like '*jetty-home*start.jar*' -and ($_.CommandLine -like ('*' + $t + '*') -or $_.CommandLine -like '*FormosaBearV-docs-*-portable*') }); if ($procs.Count -gt 0) { Write-Host ('[INFO] Stopping ' + $procs.Count + ' lingering Jetty process(es) locking target/...'); foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }"/>
+                  <arg value="$t = $env:MAVEN_TARGET_DIR; $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'java.exe' -and $_.CommandLine -and $_.CommandLine -like '*jetty-home*start.jar*' -and ($_.CommandLine -like ('*' + $t + '*') -or $_.CommandLine -like '*VBear-Docs-*-portable*' -or $_.CommandLine -like '*FormosaBearV-docs-*-portable*') }); if ($procs.Count -gt 0) { Write-Host ('[INFO] Stopping ' + $procs.Count + ' lingering Jetty process(es) locking target/...'); foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }"/>
                 </exec>
                 <exec executable="sh" osfamily="unix" failonerror="false">
                   <env key="MAVEN_TARGET_DIR" value="${project.build.directory}"/>

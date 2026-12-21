@@ -1,6 +1,6 @@
 # FormosaBearV Docs 官方內建外掛開發指南 (`3.03-SNAPSHOT`)
 
-> **官方外掛政策**：FormosaBearV Docs **一律僅提供經官方審查合併的內建外掛**（已停用第三方 `.zip` 上傳）。若要開發新外掛或改進既有外掛，請透過 Pull Request 提交至官方 GitHub 專案：**https://github.com/kafeiou/FormosaBearV-Docs**，經官方審查後合併發佈。
+> **官方外掛政策**：FormosaBearV Docs **一律僅提供經官方審查合併的內建外掛**（已停用第三方 `.zip` 上傳）。若要開發新外掛或改進既有外掛，請透過 Pull Request 提交至官方 GitHub 專案：**https://github.com/kafeiou/VBear-Docs**，經官方審查後合併發佈。
 >
 > **AI 代理必讀提示**：若您是負責開發或維護外掛的 AI Agent，請務必同時閱讀 [docs-plugins/AGENTS.md](AGENTS.md)（收錄必守鐵律、升版規範與對照程式碼）以及 [online-exam/README.zh-TW.md](online-exam/README.zh-TW.md)（官方全端外掛完整拆解）。
 

@@ -1,6 +1,6 @@
 # OpenProject 例行任務排程外掛（`openproject-scheduler`）
 
-**FormosaBearV-Docs** 官方內建外掛，透過 **OpenProject OAuth2 (PKCE)** 與 **Admin API Token** 整合，自動建立 OpenProject 原生 4 欄未完成看板，並依萬年曆週期（每週 / 每月 / 每季 / 每年）每日於背景自動刷入當期例行任務（Work Packages）。
+**VBear-Docs** 官方內建外掛，透過 **OpenProject OAuth2 (PKCE)** 與 **Admin API Token** 整合，自動建立 OpenProject 原生 4 欄未完成看板，並依萬年曆週期（每週 / 每月 / 每季 / 每年）每日於背景自動刷入當期例行任務（Work Packages）。
 
 > [For the English version, see README.md](README.md)
 
@@ -20,7 +20,7 @@
 
 請登入 OpenProject 後台，前往 **系統管理 → 身份驗證 → OAuth 應用程式 → ＋ 應用程式**：
 
-1. **名稱**：例如 `FormosaBearV-Docs`
+1. **名稱**：例如 `VBear-Docs`
 2. **轉址 URI（Redirect URI）**：請完整複製本外掛「管理員設定與授權」頁面顯示的網址：
    ```text
    https://<your-docs-host>/api/plugin/openproject-scheduler/action/oauth_callback
@@ -28,7 +28,7 @@
 3. **範圍（Scopes）**：勾選 **`完整 API v3 存取（api_v3）`**。
 4. **機密模式（Confidential）— 請選擇做法 A 或做法 B**：
 
-| 模式 | OpenProject 後台設定 | FormosaBearV-Docs 外掛設定 | 注意事項 |
+| 模式 | OpenProject 後台設定 | VBear-Docs 外掛設定 | 注意事項 |
 | :--- | :--- | :--- | :--- |
 | **做法 A（推薦）：Public Client + PKCE (S256)** | **取消勾選**「機密的 (Confidential)」 | 僅填入 **`OAuth2 Client ID`**，`OAuth2 Client Secret` **留空** | 本外掛全程採 OAuth2 Authorization Code + **PKCE (S256)** 安全換發 Token，無須維護 Secret 即可安全完成登入。 |
 | **做法 B：Confidential Client + PKCE (S256)** | **勾選**「機密的 (Confidential)」 | 同時填入 **`OAuth2 Client ID`** 與 **`OAuth2 Client Secret`**（以 AES-256-GCM 加密儲存） | OpenProject 僅於建立應用程式當下顯示**一次** `Client Secret`，請務必立即複製保存；若未記下，須刪除重建應用程式或改採做法 A。 |

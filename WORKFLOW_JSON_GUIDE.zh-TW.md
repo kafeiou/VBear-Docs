@@ -1,8 +1,8 @@
-# FormosaBearV-Docs 工作流程 JSON 設計完整規格書（AI 製作專用）
+# VBear-Docs 工作流程 JSON 設計完整規格書（AI 製作專用）
 
 > **語言**：[English](./WORKFLOW_JSON_GUIDE.md) | 繁體中文 | **執行期 API／SQL／Webhook：**[工作流程資料存取指南](./WORKFLOW_API_GUIDE.zh-TW.md)
 
-本文件整理 **FormosaBearV-Docs（v4.0.0）** 工作流程的完整 JSON 結構、13 種動態表單元件、9 種簽核對象模式、條件路由、關卡動作與 Word (`.docx`) 套印佔位符。
+本文件整理 **VBear-Docs（v4.0.0）** 工作流程的完整 JSON 結構、13 種動態表單元件、9 種簽核對象模式、條件路由、關卡動作與 Word (`.docx`) 套印佔位符。
 將本文件提供給任何 AI，即可直接協助產出**可一鍵匯入本系統（工作流程管理 → 匯入 JSON）**的合法工作流程 JSON 檔。
 
 ---

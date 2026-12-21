@@ -223,7 +223,7 @@ public final class SbomService {
                         .add("timestamp", generatedAt)
                         .add("component", Json.createObjectBuilder()
                                 .add("type", "application")
-                                .add("name", "FormosaBearV-Docs")
+                                .add("name", "VBear-Docs")
                                 .add("version", env.getString("app_version", "unknown"))))
                 .add("components", components)
                 .build();
@@ -241,7 +241,7 @@ public final class SbomService {
         StringBuilder sb = new StringBuilder("\uFEFF");
         sb.append("Category,Group,Name,Version,Status\n");
 
-        appendCsvRow(sb, "Environment", "application", "FormosaBearV-Docs", env.getString("app_version", ""), "ACTIVE");
+        appendCsvRow(sb, "Environment", "application", "VBear-Docs", env.getString("app_version", ""), "ACTIVE");
         appendCsvRow(sb, "Environment", "os", env.getString("os_name", "") + " (" + env.getString("os_arch", "") + ")", env.getString("os_version", ""), "ACTIVE");
         appendCsvRow(sb, "Environment", "java", env.getString("jvm_name", "JVM"), env.getString("java_version", ""), env.getString("java_vendor", ""));
         appendCsvRow(sb, "Environment", "server", env.getString("server_info", ""), env.getString("server_version", ""), "ACTIVE");

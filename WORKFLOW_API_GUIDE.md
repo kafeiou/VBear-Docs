@@ -8,7 +8,7 @@ Using the built-in English **`Leave Request` (`default-leave-request`)** workflo
 
 ## 1. Built-in Example Workflow (`default-leave-request`)
 
-Starting in DB v50, FormosaBearV-Docs seeds a ready-to-use **`Leave Request`** workflow model (with default `READ` access for all authenticated users; admins can customize assignees or permissions in **Settings → Workflows**):
+Starting in DB v50, VBear-Docs seeds a ready-to-use **`Leave Request`** workflow model (with default `READ` access for all authenticated users; admins can customize assignees or permissions in **Settings → Workflows**):
 
 - **Model ID (`routeModelId`)**: `default-leave-request`
 - **Model Name (`route_name`)**: `Leave Request`
