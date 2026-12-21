@@ -641,7 +641,7 @@ onUnmounted(() => {
 .preview-body {
   position: relative;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   overflow: auto;
   max-height: 74vh;
 }
@@ -650,6 +650,8 @@ onUnmounted(() => {
 .web-img-wrap {
   position: relative;
   display: inline-block;
+  margin: 0 auto;
+  flex-shrink: 0;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
   background: #fff;
 }
