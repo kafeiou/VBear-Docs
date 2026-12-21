@@ -53,6 +53,7 @@ const currentIndex = ref(0)
 const loading = ref(false)
 const loadError = ref('')
 const webImgError = ref(false)
+const imageScale = ref(1.0)
 
 // Text / Markdown / HTML / OCR state
 const textContent = ref('')
@@ -270,6 +271,7 @@ async function loadActiveFile() {
   await cleanupPdf()
   loadError.value = ''
   webImgError.value = false
+  imageScale.value = 1.0
   textContent.value = ''
   showRawSource.value = false
   showOcrText.value = false
@@ -297,6 +299,14 @@ function changePdfPage(delta: number) {
     pdfPageNum.value = next
     void renderPdfPage(next)
   }
+}
+
+function changeImageZoom(delta: number) {
+  imageScale.value = Math.min(3.0, Math.max(0.5, Number((imageScale.value + delta).toFixed(2))))
+}
+
+function resetImageZoom() {
+  imageScale.value = 1.0
 }
 
 function changePdfZoom(delta: number) {
@@ -466,6 +476,13 @@ onUnmounted(() => {
         <Button icon="pi pi-refresh" size="small" severity="secondary" outlined :title="t('file.view.rotate')" @click="rotatePdf" />
       </div>
 
+      <!-- Web Preview Image / Office Toolbar -->
+      <div v-if="isWebPreview && !webImgError && !isPdfDoc && !showTextPanel && !isVideo && !isAudio" class="preview-toolbar" data-testid="image-toolbar">
+        <Button icon="pi pi-search-minus" size="small" severity="secondary" outlined :disabled="imageScale <= 0.5" :title="t('file.view.zoom_out')" @click="changeImageZoom(-0.25)" />
+        <Button :label="`${Math.round(imageScale * 100)}%`" size="small" severity="secondary" outlined :title="t('file.view.fit_width')" @click="resetImageZoom" />
+        <Button icon="pi pi-search-plus" size="small" severity="secondary" outlined :disabled="imageScale >= 3.0" :title="t('file.view.zoom_in')" @click="changeImageZoom(0.25)" />
+      </div>
+
       <!-- Text / Markdown / HTML / OCR Toolbar -->
       <div v-if="showTextPanel" class="preview-toolbar" data-testid="text-toolbar">
         <template v-if="textTotalPages > 1">
@@ -530,11 +547,12 @@ onUnmounted(() => {
         />
 
         <!-- Default 1280px Web Preview Image (Images + Office/Excel/Other with server preview) -->
-        <div v-else-if="isWebPreview && !webImgError" class="web-img-wrap">
+        <div v-else-if="isWebPreview && !webImgError" class="web-img-wrap" :style="imageScale !== 1 ? { width: `${Math.round(imageScale * 100)}%` } : undefined">
           <img
             :src="webUrl"
             :alt="currentFile?.name"
             class="preview-img"
+            :class="{ 'preview-img-zoomed': imageScale !== 1 }"
             draggable="false"
             data-testid="web-preview-img"
             @error="webImgError = true"
@@ -645,6 +663,13 @@ onUnmounted(() => {
   max-height: 72vh;
   object-fit: contain;
   display: block;
+}
+
+.preview-img-zoomed {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  height: auto;
 }
 
 .text-reader-frame {

@@ -51,6 +51,7 @@ export function isPdfConvertible(mime?: string | null, name?: string | null): bo
   return (
     m === 'application/pdf'
     || m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    || m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     || m === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     || m === 'application/vnd.oasis.opendocument.text'
     || m === 'application/msword'
@@ -114,6 +115,7 @@ export function hasNativeThumbnail(mime?: string | null): boolean {
     || m.startsWith('image/')
     || m.startsWith('video/')
     || m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    || m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     || m === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     || m === 'application/vnd.oasis.opendocument.text'
     || m === 'text/plain'

@@ -81,6 +81,7 @@ describe('file type helpers & renderSafeMarkdown', () => {
 
   it('detects all 7 backend FormatHandler thumbnail MIME types', () => {
     expect(hasNativeThumbnail('application/pdf')).toBe(true)
+    expect(hasNativeThumbnail('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')).toBe(true)
     expect(hasNativeThumbnail('image/png')).toBe(true)
     expect(hasNativeThumbnail('video/mp4')).toBe(true)
     expect(hasNativeThumbnail('text/plain')).toBe(true)
