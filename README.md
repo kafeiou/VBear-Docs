@@ -7,7 +7,7 @@ password : Demo@2026
 
 # VBear-Docs (4.0.0-SNAPSHOT)
 
-**VBear-Docs** *(a.k.a. **VBear**)* — formerly **VBear** — is an open-source, lightweight document management system for individuals and businesses.
+**VBear-Docs** *(a.k.a. **VBear**)* — is an open-source, lightweight document management system for individuals and businesses.
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
