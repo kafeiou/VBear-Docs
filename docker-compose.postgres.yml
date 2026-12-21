@@ -1,0 +1,54 @@
+version: '3'
+services:
+  # VBear-Docs Application
+  vbear-docs:
+    image: kafeiou/vbear-docs:latest
+    restart: unless-stopped
+    ports:
+      # Map internal port to host
+      - "8080:8080"
+    environment:
+      # Base URL to be used
+      DOCS_BASE_URL: "https://docs.example.com"
+      # Set the admin email
+      DOCS_ADMIN_EMAIL_INIT: "admin@example.com"
+      # Set the admin password (in this example: "superSecure")
+      DOCS_ADMIN_PASSWORD_INIT: "$$2a$$05$$PcMNUbJvsk7QHFSfEIDaIOjk1VI9/E7IPjTKx.jkjPxkx2EOKSoPS"
+      # Setup the database connection. "vbear-db" is the hostname
+      # and "vbear" is the name of the database the application
+      # will connect to.
+      DATABASE_URL: "jdbc:postgresql://vbear-db:5432/vbear"
+      DATABASE_USER: "vbear_db_user"
+      DATABASE_PASSWORD: "vbear_db_password"
+      DATABASE_POOL_SIZE: "10"
+    volumes:
+      - ./docs/data:/data
+    networks:
+      - docker-internal
+      - internet
+    depends_on:
+      - vbear-db
+
+  # PostgreSQL DB for VBear-Docs
+  vbear-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    expose:
+      - 5432
+    environment:
+      POSTGRES_USER: "vbear_db_user"
+      POSTGRES_PASSWORD: "vbear_db_password"
+      POSTGRES_DB: "vbear"
+    volumes:
+      - ./docs/db:/var/lib/postgresql/data
+    networks:
+      - docker-internal
+
+networks:
+  # Network without internet access. The db does not need
+  # access to the host network.
+  docker-internal:
+    driver: bridge
+    internal: true
+  internet:
+    driver: bridge
