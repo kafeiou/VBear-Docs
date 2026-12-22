@@ -6,6 +6,7 @@ import Dialog from 'primevue/dialog'
 import { formatCompactDateTime, formatDateTime } from '@/utils/format'
 import { formatStepComment } from '@/utils/workflowForm'
 import { useDirectoryStore } from '@/stores/directory'
+import { useThemeStore } from '@/stores/theme'
 import type { NotifyReadStats } from '@/api/workflow'
 
 export interface FlowDiagramStep {
@@ -39,6 +40,7 @@ const props = withDefaults(
 
 const { t } = useI18n()
 const directory = useDirectoryStore()
+const themeStore = useThemeStore()
 
 const selectedStep = ref<FlowDiagramStep | null>(null)
 const detailOpen = ref(false)
@@ -159,7 +161,7 @@ function renderComment(comment?: string): string {
 </script>
 
 <template>
-  <div class="fd-wrapper" data-testid="workflow-flow-diagram">
+  <div class="fd-wrapper" :class="{ 'fd-dark': themeStore.isDark }" data-testid="workflow-flow-diagram">
     <div v-if="steps.length === 0" class="fd-empty">
       {{ t('workflow_flow.empty') }}
     </div>
@@ -249,7 +251,7 @@ function renderComment(comment?: string): string {
       :style="{ width: '440px', maxWidth: '94vw' }"
       :header="selectedStep ? `${selectedStep.name} (${t(`workflow_type.${selectedStep.type}`)})` : ''"
     >
-      <div v-if="selectedStep" class="fd-detail">
+      <div v-if="selectedStep" class="fd-detail" :class="{ 'fd-dark': themeStore.isDark }">
         <div class="fd-detail-row">
           <span class="fd-detail-label">{{ t('workflow_center.detail_target') }}</span>
           <span>{{ targetLabel(selectedStep) }}</span>
@@ -314,9 +316,9 @@ function renderComment(comment?: string): string {
   background: var(--p-surface-50, #f8fafc);
 }
 
-:global(.dark) .fd-wrapper,
-:global(.app-dark) .fd-wrapper {
-  background: var(--p-surface-900, #0f172a);
+:global(html.dark-mode) .fd-wrapper {
+  background: #0f172a;
+  border-color: #334155;
 }
 
 .fd-empty {
@@ -555,113 +557,139 @@ function renderComment(comment?: string): string {
   font-size: 0.78rem;
 }
 
-/* High-contrast Dark Mode Overrides */
-:global(html.dark) .fd-wrapper,
-:global(.dark) .fd-wrapper,
-:global(.app-dark) .fd-wrapper {
+/* High-contrast Dark Mode (reactive class .fd-dark AND html.dark-mode fallback) */
+.fd-wrapper.fd-dark,
+:global(html.dark-mode) .fd-wrapper {
   background: #0f172a;
   border-color: #334155;
 }
 
-:global(html.dark) .fd-arrow,
-:global(.dark) .fd-arrow {
+.fd-wrapper.fd-dark .fd-empty,
+:global(html.dark-mode) .fd-wrapper .fd-empty {
+  color: #cbd5e1;
+}
+
+.fd-wrapper.fd-dark .fd-arrow,
+:global(html.dark-mode) .fd-wrapper .fd-arrow {
   color: #94a3b8;
 }
 
-:global(html.dark) .fd-col-parallel,
-:global(.dark) .fd-col-parallel {
+.fd-wrapper.fd-dark .fd-col-parallel,
+:global(html.dark-mode) .fd-wrapper .fd-col-parallel {
   border-color: #60a5fa;
   background: rgba(59, 130, 246, 0.14);
 }
 
-:global(html.dark) .fd-parallel-badge,
-:global(.dark) .fd-parallel-badge {
+.fd-wrapper.fd-dark .fd-parallel-badge,
+:global(html.dark-mode) .fd-wrapper .fd-parallel-badge {
   color: #93c5fd;
 }
 
-:global(html.dark) .fd-node,
-:global(.dark) .fd-node {
+.fd-wrapper.fd-dark .fd-node,
+:global(html.dark-mode) .fd-wrapper .fd-node {
   background: #1e293b;
   border-color: #475569;
   color: #f1f5f9;
 }
 
-:global(html.dark) .fd-node-name,
-:global(.dark) .fd-node-name {
+.fd-wrapper.fd-dark .fd-node-name,
+:global(html.dark-mode) .fd-wrapper .fd-node-name {
   color: #f8fafc;
 }
 
-:global(html.dark) .fd-node-head,
-:global(.dark) .fd-node-head,
-:global(html.dark) .fd-node-actor,
-:global(.dark) .fd-node-actor,
-:global(html.dark) .fd-node-date,
-:global(.dark) .fd-node-date,
-:global(html.dark) .fd-node-meta,
-:global(.dark) .fd-node-meta {
+.fd-wrapper.fd-dark .fd-node-head,
+.fd-wrapper.fd-dark .fd-node-actor,
+.fd-wrapper.fd-dark .fd-node-date,
+.fd-wrapper.fd-dark .fd-node-meta,
+:global(html.dark-mode) .fd-wrapper .fd-node-head,
+:global(html.dark-mode) .fd-wrapper .fd-node-actor,
+:global(html.dark-mode) .fd-wrapper .fd-node-date,
+:global(html.dark-mode) .fd-wrapper .fd-node-meta {
   color: #cbd5e1;
 }
 
-:global(html.dark) .fd-node-initiator,
-:global(.dark) .fd-node-initiator {
+.fd-wrapper.fd-dark .fd-node-initiator,
+:global(html.dark-mode) .fd-wrapper .fd-node-initiator {
   background: #1e293b;
   border-color: #94a3b8;
 }
 
-:global(html.dark) .fd-node-done,
-:global(.dark) .fd-node-done {
-  background: rgba(22, 163, 74, 0.22);
+.fd-wrapper.fd-dark .fd-node-done,
+:global(html.dark-mode) .fd-wrapper .fd-node-done {
+  background: #143326;
   border-color: #4ade80;
 }
 
-:global(html.dark) .fd-node-notified,
-:global(.dark) .fd-node-notified,
-:global(html.dark) .fd-node-notify-design,
-:global(.dark) .fd-node-notify-design {
-  background: rgba(2, 132, 199, 0.22);
+.fd-wrapper.fd-dark .fd-node-notified,
+.fd-wrapper.fd-dark .fd-node-notify-design,
+:global(html.dark-mode) .fd-wrapper .fd-node-notified,
+:global(html.dark-mode) .fd-wrapper .fd-node-notify-design {
+  background: #0c2e45;
   border-color: #38bdf8;
 }
 
-:global(html.dark) .fd-node-current,
-:global(.dark) .fd-node-current {
-  background: rgba(245, 158, 11, 0.24);
+.fd-wrapper.fd-dark .fd-node-current,
+:global(html.dark-mode) .fd-wrapper .fd-node-current {
+  background: #3d2809;
   border-color: #fbbf24;
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
 }
 
-:global(html.dark) .fd-node-rejected,
-:global(.dark) .fd-node-rejected {
-  background: rgba(220, 38, 38, 0.24);
+.fd-wrapper.fd-dark .fd-node-rejected,
+:global(html.dark-mode) .fd-wrapper .fd-node-rejected {
+  background: #3f1515;
   border-color: #f87171;
 }
 
-:global(html.dark) .fd-node-muted,
-:global(.dark) .fd-node-muted {
+.fd-wrapper.fd-dark .fd-node-muted,
+:global(html.dark-mode) .fd-wrapper .fd-node-muted {
   background: #1e293b;
   border-color: #64748b;
   opacity: 0.85;
 }
 
-:global(html.dark) .fd-detail-comment,
-:global(.dark) .fd-detail-comment,
-:global(html.dark) .fd-receipts-list li,
-:global(.dark) .fd-receipts-list li {
+/* Also ensure light mode explicitly keeps crisp dark text */
+.fd-wrapper:not(.fd-dark) {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.fd-wrapper:not(.fd-dark) .fd-node {
+  color: #1e293b;
+}
+
+.fd-wrapper:not(.fd-dark) .fd-node-name {
+  color: #0f172a;
+}
+
+.fd-wrapper:not(.fd-dark) .fd-node-head,
+.fd-wrapper:not(.fd-dark) .fd-node-actor,
+.fd-wrapper:not(.fd-dark) .fd-node-date,
+.fd-wrapper:not(.fd-dark) .fd-node-meta {
+  color: #475569;
+}
+
+/* Node detail dialog dark mode */
+.fd-detail.fd-dark .fd-detail-comment,
+.fd-detail.fd-dark .fd-receipts-list li,
+:global(html.dark-mode) .fd-detail .fd-detail-comment,
+:global(html.dark-mode) .fd-detail .fd-receipts-list li {
   background: #1e293b;
   color: #f1f5f9;
 }
 
-:global(html.dark) .fd-receipts,
-:global(.dark) .fd-receipts {
+.fd-detail.fd-dark .fd-receipts,
+:global(html.dark-mode) .fd-detail .fd-receipts {
   border-top-color: #334155;
 }
 
-:global(html.dark) .fd-rec-read,
-:global(.dark) .fd-rec-read {
+.fd-detail.fd-dark .fd-rec-read,
+:global(html.dark-mode) .fd-detail .fd-rec-read {
   color: #4ade80;
 }
 
-:global(html.dark) .fd-rec-unread,
-:global(.dark) .fd-rec-unread {
+.fd-detail.fd-dark .fd-rec-unread,
+:global(html.dark-mode) .fd-detail .fd-rec-unread {
   color: #fbbf24;
 }
 </style>
