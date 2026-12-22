@@ -254,6 +254,11 @@ public class WorkflowPdfExportService {
                 }
             }
 
+            // Smart page break before approval history table if remaining space is tight
+            if (writer.getVerticalPosition(true) < 180f) {
+                pdfDoc.newPage();
+            }
+
             PdfPTable stepsTable = new PdfPTable(new float[]{0.6f, 2.0f, 1.1f, 1.5f, 1.5f, 1.2f, 1.7f, 2.9f});
             stepsTable.setWidthPercentage(100f);
             stepsTable.setSpacingAfter(10f);
@@ -298,9 +303,16 @@ public class WorkflowPdfExportService {
                 String endText = step.getEndDateTimestamp() == null ? "-" : sdf.format(new Date(step.getEndDateTimestamp()));
                 addCell(stepsTable, endText, tdFont, Element.ALIGN_LEFT);
 
-                // Combine step comment + any submitted step form fields
+                // Combine step comment + NOTIFY read progress + any submitted step form fields
                 StringBuilder commentAndForm = new StringBuilder();
+                if (step.getType() == RouteStepType.NOTIFY && step.getEndDateTimestamp() != null) {
+                    String readSummary = formatNotifyReadSummary(step.getId(), l);
+                    if (!readSummary.isEmpty()) {
+                        commentAndForm.append(readSummary);
+                    }
+                }
                 if (!Strings.isNullOrEmpty(step.getComment())) {
+                    if (commentAndForm.length() > 0) commentAndForm.append("\n");
                     if ("AUTO_SKIPPED_SAME_REVIEWER".equals(step.getComment())) {
                         commentAndForm.append(l.get("auto_skipped_note"));
                     } else if ("AUTO_SKIPPED_NO_TARGET".equals(step.getComment())) {
@@ -384,6 +396,15 @@ public class WorkflowPdfExportService {
                 addCell(stepsTable, commentAndForm.length() == 0 ? "-" : commentAndForm.toString(), tdFont, Element.ALIGN_LEFT);
             }
             pdfDoc.add(stepsTable);
+        }
+
+        // Append Landscape Flowchart page at the end using the latest round
+        if (!rounds.isEmpty()) {
+            RoundRecord lastRec = rounds.get(rounds.size() - 1);
+            String initDisplay = formatUserWithTitle(lastRec.route.getCreatorName(), lastRec.route.getCreatorUsername(), userDao, userJobTitleCache);
+            String initDate = sdf.format(new Date(lastRec.route.getCreateTimestamp()));
+            addLandscapeFlowchartPage(pdfDoc, writer, tdFont.getBaseFont(), l, lang, initDisplay, initDate, lastRec.steps,
+                    userDao, userJobTitleCache, groupDao, localizedGroupCache);
         }
 
         pdfDoc.close();
@@ -596,6 +617,12 @@ public class WorkflowPdfExportService {
             addCell(stepsTable, commentAndForm.length() == 0 ? "-" : commentAndForm.toString(), tdFont, Element.ALIGN_LEFT);
         }
         pdfDoc.add(stepsTable);
+        if (rec.steps != null && !rec.steps.isEmpty()) {
+            String initDisplay = formatUserWithTitle(rec.route.getCreatorName(), rec.route.getCreatorUsername(), userDao, userJobTitleCache);
+            String initDate = sdf.format(new Date(rec.route.getCreateTimestamp()));
+            addLandscapeFlowchartPage(pdfDoc, writer, tdFont.getBaseFont(), l, lang, initDisplay, initDate, rec.steps,
+                    userDao, userJobTitleCache, groupDao, localizedGroupCache);
+        }
         pdfDoc.close();
     }
 
@@ -809,6 +836,7 @@ public class WorkflowPdfExportService {
     private static String translateStepType(Map<String, String> l, RouteStepType type) {
         if (type == RouteStepType.APPROVE) return l.get("type_approve");
         if (type == RouteStepType.VALIDATE) return l.get("type_validate");
+        if (type == RouteStepType.NOTIFY) return l.getOrDefault("type_notify", "Notify");
         return type == null ? "-" : type.name();
     }
 
@@ -818,7 +846,199 @@ public class WorkflowPdfExportService {
         if ("VALIDATED".equalsIgnoreCase(transition)) return l.get("tr_validated");
         if ("CANCELLED".equalsIgnoreCase(transition)) return l.get("tr_cancelled");
         if ("SKIPPED".equalsIgnoreCase(transition)) return l.get("tr_skipped");
+        if ("NOTIFIED".equalsIgnoreCase(transition)) return l.getOrDefault("tr_notified", "Notified");
         return transition;
+    }
+
+    private static String formatNotifyReadSummary(String routeStepId, Map<String, String> l) {
+        try {
+            List<Object[]> recs = new com.sismics.docs.core.dao.RouteStepReadDao().findRecipientsByStepId(routeStepId);
+            int read = 0;
+            for (Object[] r : recs) {
+                if (r[3] != null) read++;
+            }
+            return l.getOrDefault("flow_read_progress", "Read %d/%d").formatted(read, recs.size());
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Appends a Landscape A4 page rendering a vector flowchart of the workflow steps.
+     */
+    private static void addLandscapeFlowchartPage(
+            com.lowagie.text.Document pdfDoc,
+            PdfWriter writer,
+            BaseFont baseFont,
+            Map<String, String> l,
+            String lang,
+            String initiatorDisplay,
+            String initiatorDate,
+            List<RouteStepDto> steps,
+            com.sismics.docs.core.dao.UserDao userDao,
+            Map<String, String> userJobTitleCache,
+            com.sismics.docs.core.dao.GroupDao groupDao,
+            Map<String, String> localizedGroupCache) {
+        if (steps == null || steps.isEmpty()) return;
+        pdfDoc.setPageSize(PageSize.A4.rotate());
+        pdfDoc.newPage();
+
+        Font headingFont = new Font(baseFont, 13f, Font.BOLD, new Color(15, 23, 42));
+        Font typeFont = new Font(baseFont, 7.5f, Font.BOLD, new Color(71, 85, 105));
+        Font nameFont = new Font(baseFont, 9f, Font.BOLD, new Color(15, 23, 42));
+        Font metaFont = new Font(baseFont, 7.5f, Font.NORMAL, new Color(71, 85, 105));
+
+        float pageW = pdfDoc.getPageSize().getWidth();
+        float pageH = pdfDoc.getPageSize().getHeight();
+        float marginX = 34f;
+        float topY = pageH - 58f;
+
+        PdfContentByte cb = writer.getDirectContent();
+        ColumnText.showTextAligned(cb, Element.ALIGN_LEFT,
+                new Phrase(l.getOrDefault("flow_title", "Workflow Flowchart"), headingFont),
+                marginX, topY + 18f, 0);
+
+        List<List<RouteStepDto>> cols = new ArrayList<>();
+        cols.add(null); // leading initiator node
+        for (RouteStepDto s : steps) {
+            if (!Strings.isNullOrEmpty(s.getParallelGroup()) && !cols.isEmpty() && cols.get(cols.size() - 1) != null) {
+                List<RouteStepDto> prevCol = cols.get(cols.size() - 1);
+                if (!prevCol.isEmpty() && s.getParallelGroup().equals(prevCol.get(0).getParallelGroup())) {
+                    prevCol.add(s);
+                    continue;
+                }
+            }
+            List<RouteStepDto> c = new ArrayList<>();
+            c.add(s);
+            cols.add(c);
+        }
+
+        float boxW = 148f;
+        float boxH = 66f;
+        float arrowW = 26f;
+        float rowGap = 28f;
+        float colStepGap = 10f;
+        int maxPerRow = Math.max(1, (int) ((pageW - marginX * 2 + arrowW) / (boxW + arrowW)));
+        SimpleDateFormat shortSdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+
+        float curX = marginX;
+        float rowTopY = topY - 12f;
+        float maxRowHeight = boxH;
+        int colInRow = 0;
+
+        for (int ci = 0; ci < cols.size(); ci++) {
+            List<RouteStepDto> col = cols.get(ci);
+            int nodeCount = col == null ? 1 : col.size();
+            float colH = nodeCount * boxH + (nodeCount - 1) * colStepGap;
+
+            if (colInRow >= maxPerRow) {
+                curX = marginX;
+                rowTopY -= (maxRowHeight + rowGap);
+                maxRowHeight = boxH;
+                colInRow = 0;
+                if (rowTopY - colH < 48f) {
+                    pdfDoc.newPage();
+                    rowTopY = pageH - 64f;
+                }
+            }
+            if (colH > maxRowHeight) maxRowHeight = colH;
+
+            float centerY = rowTopY - maxRowHeight / 2f;
+            float startY = centerY + colH / 2f;
+
+            if (col == null) {
+                drawFlowNodeBox(cb, curX, startY - boxH, boxW, boxH,
+                        new Color(241, 245, 249), new Color(100, 116, 139), false,
+                        l.getOrDefault("initiator", "Initiator"),
+                        truncateText(initiatorDisplay, 22),
+                        initiatorDate, "", typeFont, nameFont, metaFont);
+            } else {
+                for (int si = 0; si < col.size(); si++) {
+                    RouteStepDto st = col.get(si);
+                    float ny = startY - (si + 1) * boxH - si * colStepGap;
+                    Color fill = new Color(255, 255, 255);
+                    Color stroke = new Color(148, 163, 184);
+                    boolean dashed = false;
+                    String tr = Strings.nullToEmpty(st.getTransition());
+                    if ("APPROVED".equalsIgnoreCase(tr) || "VALIDATED".equalsIgnoreCase(tr)) {
+                        fill = new Color(240, 253, 244);
+                        stroke = new Color(22, 163, 74);
+                    } else if ("NOTIFIED".equalsIgnoreCase(tr) || st.getType() == RouteStepType.NOTIFY) {
+                        fill = new Color(240, 249, 255);
+                        stroke = new Color(2, 132, 199);
+                        dashed = true;
+                    } else if ("REJECTED".equalsIgnoreCase(tr)) {
+                        fill = new Color(254, 242, 242);
+                        stroke = new Color(220, 38, 38);
+                    } else if (st.getEndDateTimestamp() == null) {
+                        fill = new Color(255, 251, 235);
+                        stroke = new Color(217, 119, 6);
+                    }
+
+                    String actor = st.getType() == RouteStepType.NOTIFY
+                            ? formatNotifyReadSummary(st.getId(), l)
+                            : (!Strings.isNullOrEmpty(st.getValidatorUserName())
+                                    ? formatUserWithTitle(null, st.getValidatorUserName(), userDao, userJobTitleCache)
+                                    : ("GROUP".equalsIgnoreCase(st.getTargetType())
+                                            ? resolveLocalizedGroupName(st.getTargetName(), lang, groupDao, localizedGroupCache)
+                                            : formatUserWithTitle(null, st.getTargetName(), userDao, userJobTitleCache)));
+                    String statusStr = Strings.isNullOrEmpty(tr) ? l.get("status_pending") : translateTransition(l, tr);
+                    String dateStr = st.getEndDateTimestamp() == null ? "" : shortSdf.format(new Date(st.getEndDateTimestamp()));
+                    drawFlowNodeBox(cb, curX, ny, boxW, boxH, fill, stroke, dashed,
+                            translateStepType(l, st.getType()),
+                            truncateText(Strings.nullToEmpty(st.getName()), 18),
+                            truncateText(Strings.nullToEmpty(actor), 20),
+                            statusStr + (dateStr.isEmpty() ? "" : "  " + dateStr),
+                            typeFont, nameFont, metaFont);
+                }
+            }
+
+            if (ci < cols.size() - 1 && colInRow < maxPerRow - 1) {
+                float ax1 = curX + boxW + 2f;
+                float ax2 = curX + boxW + arrowW - 3f;
+                float ay = centerY;
+                cb.saveState();
+                cb.setColorStroke(new Color(148, 163, 184));
+                cb.setLineWidth(1.4f);
+                cb.moveTo(ax1, ay);
+                cb.lineTo(ax2, ay);
+                cb.moveTo(ax2 - 5f, ay + 4f);
+                cb.lineTo(ax2, ay);
+                cb.lineTo(ax2 - 5f, ay - 4f);
+                cb.stroke();
+                cb.restoreState();
+            }
+
+            curX += (boxW + arrowW);
+            colInRow++;
+        }
+    }
+
+    private static void drawFlowNodeBox(
+            PdfContentByte cb, float x, float y, float w, float h,
+            Color fill, Color stroke, boolean dashed,
+            String typeText, String nameText, String actorText, String statusText,
+            Font typeFont, Font nameFont, Font metaFont) {
+        cb.saveState();
+        cb.setColorFill(fill);
+        cb.setColorStroke(stroke);
+        cb.setLineWidth(1.4f);
+        if (dashed) {
+            cb.setLineDash(4f, 3f);
+        }
+        cb.roundRectangle(x, y, w, h, 6f);
+        cb.fillStroke();
+        cb.restoreState();
+
+        ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase(typeText, typeFont), x + 8f, y + h - 13f, 0);
+        ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase(nameText, nameFont), x + 8f, y + h - 29f, 0);
+        ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase(actorText, metaFont), x + 8f, y + h - 44f, 0);
+        ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase(statusText, metaFont), x + 8f, y + 7f, 0);
+    }
+
+    private static String truncateText(String s, int maxLen) {
+        if (s == null) return "";
+        return s.length() > maxLen ? s.substring(0, maxLen - 1) + "…" : s;
     }
 
     private static String translateStatus(Map<String, String> l, String status) {
@@ -892,11 +1112,15 @@ public class WorkflowPdfExportService {
             m.put("col_comment", "签核留言");
             m.put("type_approve", "核准");
             m.put("type_validate", "验证");
+            m.put("type_notify", "通知");
             m.put("tr_approved", "已核准");
             m.put("tr_rejected", "已驳回");
             m.put("tr_validated", "已验证");
             m.put("tr_cancelled", "已取消");
             m.put("tr_skipped", "已略过");
+            m.put("tr_notified", "已通知");
+            m.put("flow_title", "签核流程图");
+            m.put("flow_read_progress", "已读 %d/%d");
             m.put("department", "申请部门");
             m.put("unassigned", "待指派");
             m.put("proxy_label", "代签");
@@ -928,11 +1152,15 @@ public class WorkflowPdfExportService {
             m.put("col_comment", "簽核留言");
             m.put("type_approve", "核准");
             m.put("type_validate", "驗證");
+            m.put("type_notify", "通知");
             m.put("tr_approved", "已核准");
             m.put("tr_rejected", "已駁回");
             m.put("tr_validated", "已驗證");
             m.put("tr_cancelled", "已取消");
             m.put("tr_skipped", "已略過");
+            m.put("tr_notified", "已通知");
+            m.put("flow_title", "簽核流程圖");
+            m.put("flow_read_progress", "已讀 %d/%d");
             m.put("department", "申請部門");
             m.put("unassigned", "待指派");
             m.put("proxy_label", "代簽");
@@ -963,11 +1191,15 @@ public class WorkflowPdfExportService {
             m.put("col_comment", "コメント");
             m.put("type_approve", "承認");
             m.put("type_validate", "確認");
+            m.put("type_notify", "通知");
             m.put("tr_approved", "承認済");
             m.put("tr_rejected", "却下");
             m.put("tr_validated", "確認済");
             m.put("tr_cancelled", "キャンセル");
             m.put("tr_skipped", "スキップ");
+            m.put("tr_notified", "通知済");
+            m.put("flow_title", "承認フロー図");
+            m.put("flow_read_progress", "既読 %d/%d");
             m.put("department", "申請部署");
             m.put("unassigned", "未割当");
             m.put("proxy_label", "代理承認");
@@ -999,11 +1231,15 @@ public class WorkflowPdfExportService {
             m.put("col_comment", "Comment");
             m.put("type_approve", "Approve");
             m.put("type_validate", "Validate");
+            m.put("type_notify", "Notify");
             m.put("tr_approved", "Approved");
             m.put("tr_rejected", "Rejected");
             m.put("tr_validated", "Validated");
             m.put("tr_cancelled", "Cancelled");
             m.put("tr_skipped", "Skipped");
+            m.put("tr_notified", "Notified");
+            m.put("flow_title", "Workflow Flowchart");
+            m.put("flow_read_progress", "Read %d/%d");
             m.put("department", "Department");
             m.put("unassigned", "Unassigned");
             m.put("proxy_label", "Proxy");

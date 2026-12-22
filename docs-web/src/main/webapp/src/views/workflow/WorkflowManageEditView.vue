@@ -816,6 +816,12 @@ async function handleSave() {
     }
   } catch (err) {
     errorMsg.value = extractApiError(err).message
+    toast.add({
+      severity: 'error',
+      summary: t('save'),
+      detail: errorMsg.value,
+      life: 5000,
+    })
   } finally {
     saving.value = false
   }
@@ -1840,6 +1846,13 @@ onMounted(() => {
           severity="success"
           icon="pi pi-check"
           :value="t('settings.workflow.edit.saved')"
+        />
+        <Tag
+          v-if="errorMsg"
+          severity="danger"
+          icon="pi pi-exclamation-circle"
+          :value="errorMsg"
+          data-testid="wf-edit-save-error-tag"
         />
       </div>
     </div>

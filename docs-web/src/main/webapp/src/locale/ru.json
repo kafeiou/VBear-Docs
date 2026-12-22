@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Прочитанные",
     "notified_mark_all_read": "Отметить всё прочитанным",
     "notified_empty": "Уведомлений пока нет",
-    "status_notified": "Уведомлено"
+    "status_notified": "Уведомлено",
+    "btn_delete_route": "Удалить процесс",
+    "delete_route_confirm_title": "Удалить этот процесс?",
+    "delete_route_confirm_message": "Процесс и история согласования будут удалены (исходный документ сохранится). Продолжить?",
+    "delete_route_success": "Процесс удалён"
   },
   "workflow_form": {
     "init_fields_title": "Поля стартовой формы (необязательно)",

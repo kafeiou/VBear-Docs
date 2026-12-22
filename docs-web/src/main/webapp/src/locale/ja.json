@@ -1563,7 +1563,11 @@
     "notified_filter_read": "既読",
     "notified_mark_all_read": "すべて既読にする",
     "notified_empty": "通知はありません",
-    "status_notified": "通知済み"
+    "status_notified": "通知済み",
+    "btn_delete_route": "ワークフロー削除",
+    "delete_route_confirm_title": "このワークフローを削除しますか？",
+    "delete_route_confirm_message": "この操作によりワークフローと承認履歴が削除されます（元の文書は保持されます）。続行しますか？",
+    "delete_route_success": "ワークフローを削除しました"
   },
   "workflow_form": {
     "init_fields_title": "開始フォーム項目（任意）",

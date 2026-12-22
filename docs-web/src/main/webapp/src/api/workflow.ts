@@ -807,6 +807,10 @@ export async function validateRouteStep(payload: {
   return data
 }
 
+export async function deleteRouteInstance(routeId: string): Promise<void> {
+  await api.delete(`/route/${encodeURIComponent(routeId)}`)
+}
+
 export async function cancelRoute(documentId: string, comment?: string): Promise<void> {
   const params: Record<string, string> = { documentId }
   if (comment && comment.trim()) params.comment = comment.trim()

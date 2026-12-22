@@ -3348,6 +3348,67 @@ public class RouteResource extends BaseResource {
     }
 
     /**
+     * Soft-delete an initiated workflow route instance (direct ADMIN only).
+     * Preserves the underlying document and writes an AuditLogType.DELETE record.
+     */
+    @DELETE
+    @Path("{routeId: [a-z0-9\\-]+}")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response deleteById(@PathParam("routeId") String routeId) {
+        if (!authenticate() || !hasBaseFunction(BaseFunction.ADMIN) || isApiKeyAuth()) {
+            throw new ForbiddenClientException();
+        }
+        // Block deletion while impersonating another user
+        String authTokenVal = null;
+        if (request.getCookies() != null) {
+            for (jakarta.servlet.http.Cookie c : request.getCookies()) {
+                if (com.sismics.util.filter.TokenBasedSecurityFilter.COOKIE_NAME.equals(c.getName())
+                        && !Strings.isNullOrEmpty(c.getValue())) {
+                    authTokenVal = c.getValue();
+                    break;
+                }
+            }
+        }
+        if (authTokenVal != null) {
+            com.sismics.docs.core.model.jpa.AuthenticationToken tok =
+                    new com.sismics.docs.core.dao.AuthenticationTokenDao().get(authTokenVal);
+            if (tok != null && !Strings.isNullOrEmpty(tok.getImpersonatorUserId())) {
+                throw new ForbiddenClientException();
+            }
+        }
+
+        RouteDao routeDao = new RouteDao();
+        Map<String, Object> header = routeDao.findRouteHeaderById(routeId);
+        if (header == null) {
+            throw new NotFoundException();
+        }
+        String documentId = String.valueOf(header.get("document_id"));
+
+        // Clear any temporary routing ACLs held by currently active steps
+        RouteStepDao routeStepDao = new RouteStepDao();
+        List<RouteStepDto> currentSteps = routeStepDao.getCurrentSteps(documentId);
+        if (!currentSteps.isEmpty()) {
+            List<RouteStepDto> toClear = new ArrayList<>();
+            for (RouteStepDto s : currentSteps) {
+                if (routeId.equals(s.getRouteId())) {
+                    toClear.add(s);
+                }
+            }
+            if (!toClear.isEmpty()) {
+                RoutingUtil.updateAclBatch(documentId, java.util.Collections.emptyList(), toClear, principal.getId());
+            }
+        }
+
+        // Remove NOTIFY read receipts so no ghost unread counts remain
+        new com.sismics.docs.core.dao.RouteStepReadDao().deleteByRouteId(routeId);
+
+        // Soft-delete T_ROUTE and T_ROUTE_STEP and record DELETE audit log
+        routeDao.deleteRoute(routeId, principal.getId());
+
+        return Response.ok(Json.createObjectBuilder().add("status", "ok").build()).build();
+    }
+
+    /**
      * Cancel a route.
      *
      * @api {delete} /route Cancel a route

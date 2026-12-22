@@ -779,6 +779,11 @@ public final class WorkflowFormUtil {
                 }
                 return "-";
             }
+            case "USER_PICKER": {
+                String raw = readStringValue(val).trim();
+                if (raw.isEmpty()) return "-";
+                return resolveUserDisplayName(raw);
+            }
             case "TARGET_PICKER": {
                 if (val.getValueType() == JsonValue.ValueType.ARRAY) {
                     JsonArray arr = (JsonArray) val;
@@ -786,9 +791,14 @@ public final class WorkflowFormUtil {
                     for (int i = 0; i < arr.size(); i++) {
                         if (arr.get(i).getValueType() == JsonValue.ValueType.OBJECT) {
                             JsonObject obj = arr.getJsonObject(i);
+                            String tType = obj.getString("type", "USER").trim().toUpperCase(Locale.ROOT);
                             String tName = obj.getString("name", "").trim();
                             if (!tName.isEmpty()) {
-                                items.add(tName);
+                                if ("GROUP".equals(tType)) {
+                                    items.add(resolveGroupDisplayName(tName, lang));
+                                } else {
+                                    items.add(resolveUserDisplayName(tName));
+                                }
                             }
                         }
                     }
@@ -910,6 +920,50 @@ public final class WorkflowFormUtil {
             count++;
         }
         return arr.build();
+    }
+
+    private static String resolveUserDisplayName(String username) {
+        try {
+            com.sismics.util.context.ThreadLocalContext ctx = com.sismics.util.context.ThreadLocalContext.get();
+            if (ctx != null && ctx.getEntityManager() != null) {
+                com.sismics.docs.core.model.jpa.User u = new com.sismics.docs.core.dao.UserDao().getActiveByUsername(username);
+                if (u != null && u.getName() != null && !u.getName().trim().isEmpty()) {
+                    return u.getName().trim();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return username;
+    }
+
+    private static String resolveGroupDisplayName(String groupName, String lang) {
+        try {
+            com.sismics.util.context.ThreadLocalContext ctx = com.sismics.util.context.ThreadLocalContext.get();
+            if (ctx != null && ctx.getEntityManager() != null) {
+                com.sismics.docs.core.model.jpa.Group g = new com.sismics.docs.core.dao.GroupDao().getActiveByName(groupName);
+                if (g != null && g.getDisplayNames() != null && !g.getDisplayNames().trim().isEmpty()) {
+                    JsonObject dn = parseObjectOrEmpty(g.getDisplayNames());
+                    if (lang != null && !lang.isEmpty()) {
+                        String exact = dn.getString(lang, "").trim();
+                        if (!exact.isEmpty()) return exact;
+                        String norm = lang.replace('-', '_');
+                        String byNorm = dn.getString(norm, "").trim();
+                        if (!byNorm.isEmpty()) return byNorm;
+                        String prefix = norm.contains("_") ? norm.substring(0, norm.indexOf('_')) : norm;
+                        for (String k : dn.keySet()) {
+                            if (k.equalsIgnoreCase(prefix) || k.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT))) {
+                                String v = dn.getString(k, "").trim();
+                                if (!v.isEmpty()) return v;
+                            }
+                        }
+                    }
+                    String en = dn.getString("en", "").trim();
+                    if (!en.isEmpty()) return en;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return groupName;
     }
 
     private static JsonArray normalizeStageTokenArray(JsonObject field, String propName, boolean isVisibleProp) {

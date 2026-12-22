@@ -1563,7 +1563,11 @@
     "notified_filter_read": "已讀",
     "notified_mark_all_read": "全部標記已讀",
     "notified_empty": "目前沒有通知紀錄",
-    "status_notified": "已通知"
+    "status_notified": "已通知",
+    "btn_delete_route": "刪除流程",
+    "delete_route_confirm_title": "確定要刪除此工作流程？",
+    "delete_route_confirm_message": "此操作將永久移除該筆工作流程與簽核紀錄（原文件會完整保留），確定要繼續嗎？",
+    "delete_route_success": "已刪除工作流程"
   },
   "workflow_form": {
     "init_fields_title": "發起表單元件（選填）",

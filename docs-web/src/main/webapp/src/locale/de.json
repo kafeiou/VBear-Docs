@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Gelesen",
     "notified_mark_all_read": "Alle als gelesen markieren",
     "notified_empty": "Keine Benachrichtigungen",
-    "status_notified": "Benachrichtigt"
+    "status_notified": "Benachrichtigt",
+    "btn_delete_route": "Workflow löschen",
+    "delete_route_confirm_title": "Diesen Workflow löschen?",
+    "delete_route_confirm_message": "Dadurch werden der Workflow und sein Freigabeverlauf entfernt (das Originaldokument bleibt erhalten). Fortfahren?",
+    "delete_route_success": "Workflow gelöscht"
   },
   "workflow_form": {
     "init_fields_title": "Start-Formularfelder (optional)",

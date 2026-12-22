@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Đã đọc",
     "notified_mark_all_read": "Đánh dấu tất cả đã đọc",
     "notified_empty": "Chưa có thông báo nào",
-    "status_notified": "Đã thông báo"
+    "status_notified": "Đã thông báo",
+    "btn_delete_route": "Xóa quy trình",
+    "delete_route_confirm_title": "Xóa quy trình này?",
+    "delete_route_confirm_message": "Thao tác này sẽ xóa quy trình và lịch sử duyệt (tài liệu gốc vẫn được giữ nguyên). Tiếp tục?",
+    "delete_route_success": "Đã xóa quy trình"
   },
   "workflow_form": {
     "init_fields_title": "Trường biểu mẫu khởi tạo (tùy chọn)",

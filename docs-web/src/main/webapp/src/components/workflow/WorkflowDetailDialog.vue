@@ -7,6 +7,7 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
+import { useConfirm } from 'primevue/useconfirm'
 import Textarea from 'primevue/textarea'
 import Checkbox from 'primevue/checkbox'
 import Tag from 'primevue/tag'
@@ -14,6 +15,7 @@ import Message from 'primevue/message'
 import {
   buildRouteSharePdfUrl,
   cancelRoute,
+  deleteRouteInstance,
   getRouteDetail,
   markRouteNotifiedRead,
   reassignRouteStep,
@@ -24,6 +26,7 @@ import {
 import { extractApiError } from '@/api/client'
 import { formatCompactDateTime, formatDateTime } from '@/utils/format'
 import { formatStepComment, translateWorkflowError } from '@/utils/workflowForm'
+import { useAuthStore } from '@/stores/auth'
 import { useDirectoryStore } from '@/stores/directory'
 import { useWorkspaceStore } from '@/stores/workspace'
 import UserTargetPicker, { type SelectedTarget } from '@/components/UserTargetPicker.vue'
@@ -44,7 +47,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const toast = useToast()
+const confirm = useConfirm()
 const router = useRouter()
+const authStore = useAuthStore()
 const directory = useDirectoryStore()
 const workspaceStore = useWorkspaceStore()
 
@@ -136,6 +141,40 @@ async function loadDetail() {
   } finally {
     loading.value = false
   }
+}
+
+function confirmDeleteRoute() {
+  const id = detail.value?.route_id || detail.value?.id || props.routeId
+  if (!id || !authStore.isDirectAdmin) return
+  confirm.require({
+    header: t('workflow_center.delete_route_confirm_title'),
+    message: t('workflow_center.delete_route_confirm_message'),
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: t('delete'),
+    rejectLabel: t('cancel'),
+    acceptClass: 'p-button-danger',
+    accept: async () => {
+      try {
+        await deleteRouteInstance(id)
+        toast.add({
+          severity: 'success',
+          summary: t('delete'),
+          detail: t('workflow_center.delete_route_success'),
+          life: 3000,
+        })
+        await workspaceStore.refreshWorkflowBadge()
+        emit('updated')
+        dialogVisible.value = false
+      } catch (err) {
+        toast.add({
+          severity: 'error',
+          summary: t('delete'),
+          detail: extractApiError(err).message,
+          life: 5000,
+        })
+      }
+    },
+  })
 }
 
 function startReassign(step: RouteStepDetail) {
@@ -579,6 +618,16 @@ watch(
             size="small"
             data-testid="wf-detail-cancel-btn"
             @click="openCancelDialog"
+          />
+          <Button
+            v-if="detail && authStore.isDirectAdmin"
+            type="button"
+            :label="t('workflow_center.btn_delete_route')"
+            icon="pi pi-trash"
+            severity="danger"
+            size="small"
+            data-testid="wf-detail-delete-btn"
+            @click="confirmDeleteRoute"
           />
         </div>
         <div class="dt-footer-right">

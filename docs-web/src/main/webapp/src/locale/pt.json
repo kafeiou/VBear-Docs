@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Lidos",
     "notified_mark_all_read": "Marcar tudo lido",
     "notified_empty": "Sem notificações",
-    "status_notified": "Notificado"
+    "status_notified": "Notificado",
+    "btn_delete_route": "Eliminar fluxo",
+    "delete_route_confirm_title": "Eliminar este fluxo?",
+    "delete_route_confirm_message": "O fluxo e o histórico de aprovação serão removidos (o documento original será mantido). Continuar?",
+    "delete_route_success": "Fluxo eliminado"
   },
   "workflow_form": {
     "init_fields_title": "Campos do formulário inicial (opcional)",

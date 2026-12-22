@@ -1563,7 +1563,11 @@
     "notified_filter_read": "已读",
     "notified_mark_all_read": "全部标为已读",
     "notified_empty": "目前没有通知记录",
-    "status_notified": "已通知"
+    "status_notified": "已通知",
+    "btn_delete_route": "删除流程",
+    "delete_route_confirm_title": "确定要删除此工作流？",
+    "delete_route_confirm_message": "此操作将永久移除该笔工作流与签核记录（原文件会完整保留），确定要继续吗？",
+    "delete_route_success": "已删除工作流"
   },
   "workflow_form": {
     "init_fields_title": "发起表单组件（选填）",

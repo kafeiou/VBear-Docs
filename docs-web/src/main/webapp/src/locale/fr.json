@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Lus",
     "notified_mark_all_read": "Tout marquer lu",
     "notified_empty": "Aucune notification",
-    "status_notified": "Notifié"
+    "status_notified": "Notifié",
+    "btn_delete_route": "Supprimer le flux",
+    "delete_route_confirm_title": "Supprimer ce flux ?",
+    "delete_route_confirm_message": "Cela supprimera le flux et son historique de validation (le document original sera conservé). Continuer ?",
+    "delete_route_success": "Flux supprimé"
   },
   "workflow_form": {
     "init_fields_title": "Champs du formulaire d'initiation (facultatif)",

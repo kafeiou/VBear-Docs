@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Αναγνωσμένα",
     "notified_mark_all_read": "Σήμανση όλων αναγνωσμένων",
     "notified_empty": "Δεν υπάρχουν ειδοποιήσεις",
-    "status_notified": "Ειδοποιήθηκε"
+    "status_notified": "Ειδοποιήθηκε",
+    "btn_delete_route": "Διαγραφή ροής",
+    "delete_route_confirm_title": "Διαγραφή αυτής της ροής;",
+    "delete_route_confirm_message": "Θα αφαιρεθεί η ροή και το ιστορικό έγκρισης (το αρχικό έγγραφο θα διατηρηθεί). Συνέχεια;",
+    "delete_route_success": "Η ροή διαγράφηκε"
   },
   "workflow_form": {
     "init_fields_title": "Πεδία φόρμας έναρξης (προαιρετικό)",

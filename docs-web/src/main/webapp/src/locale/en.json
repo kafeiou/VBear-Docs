@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Read",
     "notified_mark_all_read": "Mark all read",
     "notified_empty": "No notifications yet",
-    "status_notified": "Notified"
+    "status_notified": "Notified",
+    "btn_delete_route": "Delete workflow",
+    "delete_route_confirm_title": "Delete this workflow instance?",
+    "delete_route_confirm_message": "This will remove the workflow and its approval history (the original document will be preserved). Continue?",
+    "delete_route_success": "Workflow deleted"
   },
   "workflow_form": {
     "init_fields_title": "Initiation Form Fields (optional)",

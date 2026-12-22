@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Të lexuara",
     "notified_mark_all_read": "Shëno të gjitha si të lexuara",
     "notified_empty": "Nuk ka njoftime",
-    "status_notified": "U njoftua"
+    "status_notified": "U njoftua",
+    "btn_delete_route": "Fshi fluksin",
+    "delete_route_confirm_title": "Ta fshini këtë fluks?",
+    "delete_route_confirm_message": "Fluksi dhe historiku i miratimit do të hiqen (dokumenti origjinal ruhet). Të vazhdohet?",
+    "delete_route_success": "Fluksi u fshi"
   },
   "workflow_form": {
     "init_fields_title": "Fushat e formularit fillestar (opsionale)",

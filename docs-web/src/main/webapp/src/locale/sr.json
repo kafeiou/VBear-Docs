@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Прочитано",
     "notified_mark_all_read": "Означи све прочитаним",
     "notified_empty": "Нема обавештења",
-    "status_notified": "Обавештено"
+    "status_notified": "Обавештено",
+    "btn_delete_route": "Обриши ток",
+    "delete_route_confirm_title": "Обрисати овај ток посла?",
+    "delete_route_confirm_message": "Ток и историја одобрења биће уклоњени (оригинални документ остаје сачуван). Наставити?",
+    "delete_route_success": "Ток посла је обрисан"
   },
   "workflow_form": {
     "init_fields_title": "Поља почетног обрасца (опционо)",

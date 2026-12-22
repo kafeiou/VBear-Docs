@@ -103,6 +103,20 @@ public class RouteStepReadDao {
     }
 
     /**
+     * Removes all read receipts associated with a route (used when an ADMIN deletes a route).
+     */
+    public int deleteByRouteId(String routeId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createNativeQuery(
+                "delete from T_ROUTE_STEP_READ "
+                        + "where RSR_IDROUTESTEP_C in ("
+                        + "  select rs.RTP_ID_C from T_ROUTE_STEP rs where rs.RTP_IDROUTE_C = :routeId"
+                        + ")");
+        q.setParameter("routeId", routeId);
+        return q.executeUpdate();
+    }
+
+    /**
      * Lists routes where the user has at least one executed NOTIFY receipt.
      * Returns rows: [routeId, documentId, documentTitle, modelName, initiatorUsername, initiatorName,
      *                lastNotifiedAt, unreadStepCount, totalStepCount, routeCreatedAt, stepNamesCsv].

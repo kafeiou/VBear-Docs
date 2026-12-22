@@ -1563,7 +1563,11 @@
     "notified_filter_read": "Przeczytane",
     "notified_mark_all_read": "Oznacz wszystkie przeczytane",
     "notified_empty": "Brak powiadomień",
-    "status_notified": "Powiadomiono"
+    "status_notified": "Powiadomiono",
+    "btn_delete_route": "Usuń obieg",
+    "delete_route_confirm_title": "Usunąć ten obieg?",
+    "delete_route_confirm_message": "Spowoduje to usunięcie obiegu i historii akceptacji (oryginalny dokument zostanie zachowany). Kontynuować?",
+    "delete_route_success": "Obieg usunięty"
   },
   "workflow_form": {
     "init_fields_title": "Pola formularza startowego (opcjonalne)",
