@@ -38,15 +38,17 @@ const lostSubmitting = ref(false)
 const lostError = ref('')
 
 const showReindexBanner = computed(
-  () => appStore.isReindexing && !appStore.isStartupMaintenance,
+  () => appStore.isReindexing && !appStore.isStartupMaintenance && !appStore.isRestoring && !appStore.isBackingUp,
 )
+const showRestoreBanner = computed(() => appStore.isRestoring)
+const showBackupBanner = computed(() => appStore.isBackingUp && !appStore.isRestoring)
 
 onMounted(() => {
   void appStore.refresh()
 })
 
 async function handleLogin() {
-  if (!username.value.trim() || submitting.value) return
+  if (!username.value.trim() || submitting.value || appStore.isRestoring) return
   submitting.value = true
   errorMsg.value = ''
   try {
@@ -65,6 +67,15 @@ async function handleLogin() {
     const apiErr = extractApiError(err)
     if (apiErr.type === 'ValidationCodeRequired') {
       codeRequired.value = true
+    } else if (apiErr.type === 'SystemRestoring') {
+      appStore.setRestoring(true)
+      errorMsg.value = t('maintenance.restore_login_blocked')
+    } else if (apiErr.type === 'SystemBackingUp') {
+      appStore.setBackingUp(true)
+      errorMsg.value = t('maintenance.backup_login_blocked')
+    } else if (apiErr.status === 503) {
+      void appStore.refresh()
+      errorMsg.value = t('maintenance.restore_login_blocked')
     } else if (apiErr.type === 'ReindexingInProgress') {
       if (apiErr.data?.reindexing) {
         appStore.setReindexingStatus(apiErr.data.reindexing as ReindexingStatus)
@@ -141,6 +152,16 @@ async function handlePasswordLost() {
             <img :src="'img/title.png'" alt="VBear" class="login-title-img" />
           </div>
 
+          <Message v-if="showRestoreBanner" severity="warn" :closable="false" style="margin-bottom: 14px;" data-testid="login-restore-maintenance-banner">
+            <div><strong>{{ t('maintenance.restore_title') }}</strong></div>
+            <div style="font-size: 0.85rem; margin-top: 4px;">{{ t('maintenance.restore_message') }}</div>
+          </Message>
+
+          <Message v-if="showBackupBanner" severity="warn" :closable="false" style="margin-bottom: 14px;" data-testid="login-backup-maintenance-banner">
+            <div><strong>{{ t('maintenance.backup_title') }}</strong></div>
+            <div style="font-size: 0.85rem; margin-top: 4px;">{{ t('maintenance.backup_admin_only') }}</div>
+          </Message>
+
           <Message v-if="showReindexBanner" severity="warn" :closable="false" style="margin-bottom: 14px;">
             <div><strong>{{ t('maintenance.reindex_title') }}</strong></div>
             <div style="font-size: 0.85rem; margin-top: 4px;">{{ t('maintenance.reindex_admin_only') }}</div>
@@ -161,7 +182,7 @@ async function handlePasswordLost() {
                 autofocus
                 fluid
                 :placeholder="t('login.username')"
-                :disabled="submitting"
+                :disabled="submitting || showRestoreBanner"
               />
             </div>
 
@@ -175,7 +196,7 @@ async function handlePasswordLost() {
                 fluid
                 :placeholder="t('login.password')"
                 :input-props="{ name: 'password', autocomplete: 'current-password' }"
-                :disabled="submitting"
+                :disabled="submitting || showRestoreBanner"
               />
             </div>
 
@@ -187,13 +208,13 @@ async function handlePasswordLost() {
                 name="code"
                 autocomplete="one-time-code"
                 fluid
-                :disabled="submitting"
+                :disabled="submitting || showRestoreBanner"
               />
             </div>
 
             <div style="display: flex; align-items: center; justify-content: space-between; margin: 2px 0 6px;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: var(--fbv-text-muted);">
-                <Checkbox v-model="remember" binary input-id="login-remember" />
+                <Checkbox v-model="remember" binary input-id="login-remember" :disabled="showRestoreBanner" />
                 <span>{{ t('login.remember_me') }}</span>
               </label>
               <Button
@@ -202,6 +223,7 @@ async function handlePasswordLost() {
                 :label="t('login.password_lost_btn')"
                 link
                 size="small"
+                :disabled="showRestoreBanner"
                 @click="openLostDialog"
               />
             </div>
@@ -212,7 +234,7 @@ async function handlePasswordLost() {
               icon="pi pi-check"
               fluid
               :loading="submitting"
-              :disabled="!username.trim()"
+              :disabled="!username.trim() || showRestoreBanner"
               data-testid="login-submit"
             />
           </form>

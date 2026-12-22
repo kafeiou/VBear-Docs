@@ -441,6 +441,19 @@ public class UserResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
+        // During full Restic backup maintenance, block non-admin logins while allowing administrators (including group-inherited admins)
+        if (com.sismics.docs.core.service.SystemRestoreState.isBackingUp()) {
+            Set<String> effectiveFunctions = getEffectiveBaseFunctions(user);
+            if (effectiveFunctions == null || !effectiveFunctions.contains(BaseFunction.ADMIN.name())) {
+                return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "SystemBackingUp")
+                                .add("message", "System backup is currently in progress. Only administrators can sign in.")
+                                .build())
+                        .build();
+            }
+        }
+
         // During manual index rebuild, block non-admin users while allowing administrators to monitor progress
         if (com.sismics.docs.core.util.indexing.ReindexProgress.isRunning()) {
             Set<String> userFunctions = new com.sismics.docs.core.dao.RoleBaseFunctionDao()

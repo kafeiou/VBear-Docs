@@ -28,6 +28,26 @@ import java.util.zip.ZipOutputStream;
  */
 public class BackupService {
     private static final Logger log = LoggerFactory.getLogger(BackupService.class);
+    public static final int MAX_BACKUP_NOTE_LENGTH = 200;
+
+    /**
+     * Normalizes a backup note (collapses newlines/tabs to spaces, trims) and enforces max length.
+     *
+     * @param rawNote Optional raw note string.
+     * @return Normalized note string (empty if null/blank).
+     * @throws IllegalArgumentException If the normalized note exceeds {@link #MAX_BACKUP_NOTE_LENGTH}.
+     */
+    public static String normalizeAndValidateNote(String rawNote) {
+        if (rawNote == null) {
+            return "";
+        }
+        String normalized = rawNote.replaceAll("[\\r\\n\\t]+", " ").trim();
+        if (normalized.length() > MAX_BACKUP_NOTE_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Backup note must be at most " + MAX_BACKUP_NOTE_LENGTH + " characters");
+        }
+        return normalized;
+    }
 
     private static final List<String> PREFERRED_TABLE_ORDER = Arrays.asList(
             "T_LOCALE",
@@ -141,6 +161,19 @@ public class BackupService {
      * @throws Exception If an export error occurs.
      */
     public void exportBackup(OutputStream outputStream) throws Exception {
+        exportBackup(outputStream, null);
+    }
+
+    /**
+     * Exports full system backup as a streaming ZIP archive with an optional backup note
+     * written into {@code manifest.json}.
+     *
+     * @param outputStream Output stream to write ZIP archive to.
+     * @param note Optional single-line note (max 200 chars).
+     * @throws Exception If an export error occurs.
+     */
+    public void exportBackup(OutputStream outputStream, String note) throws Exception {
+        String safeNote = normalizeAndValidateNote(note);
         Connection conn = null;
         try {
             conn = EMF.obtainConnection();
@@ -149,12 +182,15 @@ public class BackupService {
             try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(outputStream), StandardCharsets.UTF_8)) {
                 // 1. Export manifest.json
                 zos.putNextEntry(new ZipEntry("manifest.json"));
-                JsonObject manifestJson = Json.createObjectBuilder()
+                JsonObjectBuilder manifestBuilder = Json.createObjectBuilder()
                         .add("app", "VBear-Docs")
                         .add("version", "2.03")
                         .add("exportDate", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ").format(new Date()))
-                        .add("databaseDriver", EMF.getDriver())
-                        .build();
+                        .add("databaseDriver", EMF.getDriver());
+                if (!safeNote.isEmpty()) {
+                    manifestBuilder.add("note", safeNote);
+                }
+                JsonObject manifestJson = manifestBuilder.build();
                 zos.write(manifestJson.toString().getBytes(StandardCharsets.UTF_8));
                 zos.closeEntry();
 
@@ -335,14 +371,21 @@ public class BackupService {
             Connection conn = null;
             try {
                 conn = EMF.obtainConnection();
+
+                // Disable foreign keys BEFORE starting the transaction (H2's SET REFERENTIAL_INTEGRITY
+                // triggers an implicit commit, so running it inside the tx breaks rollback!)
+                conn.setAutoCommit(true);
+                try (Statement preStmt = conn.createStatement()) {
+                    if (EMF.isDriverH2()) {
+                        preStmt.execute("SET REFERENTIAL_INTEGRITY FALSE");
+                    }
+                }
+
                 conn.setAutoCommit(false);
 
                 try (Statement stmt = conn.createStatement()) {
-                    // Temporarily disable foreign keys
-                    if (EMF.isDriverH2()) {
-                        stmt.execute("SET REFERENTIAL_INTEGRITY FALSE");
-                    } else if (EMF.isDriverPostgresql()) {
-                        stmt.execute("SET session_replication_role = 'replica'");
+                    if (EMF.isDriverPostgresql()) {
+                        stmt.execute("SET LOCAL session_replication_role = 'replica'");
                     }
 
                     // Clean all existing tables in reverse preferred order
@@ -356,46 +399,52 @@ public class BackupService {
                         }
                     }
 
-                    // Execute dump.sql statement by statement
+                    // Execute dump.sql using a string-literal-aware statement reader
+                    // so embedded newlines, semicolons, quotes, or "--" inside CLOB text never split SQL!
                     try (BufferedReader reader = Files.newBufferedReader(dumpSqlFile, StandardCharsets.UTF_8)) {
-                        StringBuilder currentStmt = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            String trimmed = line.trim();
-                            if (trimmed.isEmpty() || trimmed.startsWith("--")) {
-                                continue;
-                            }
-
-                            String transformed = DialectUtil.transform(trimmed);
+                        String rawSql;
+                        while ((rawSql = readNextSqlStatement(reader)) != null) {
+                            String transformed = DialectUtil.transform(rawSql);
                             if (transformed == null) {
                                 continue;
                             }
-
-                            currentStmt.append(" ").append(transformed);
-                            if (transformed.endsWith(";")) {
-                                String sql = currentStmt.toString().trim();
-                                if (sql.endsWith(";")) {
-                                    sql = sql.substring(0, sql.length() - 1);
-                                }
-                                if (!sql.isEmpty()) {
-                                    stmt.execute(sql);
-                                }
-                                currentStmt.setLength(0);
+                            String trimmed = transformed.trim();
+                            if (trimmed.isEmpty()) {
+                                continue;
                             }
+                            String upper = trimmed.toUpperCase(Locale.ROOT);
+                            // Skip redundant FK toggle statements embedded in dump.sql so H2 never auto-commits mid-tx
+                            if (upper.startsWith("SET REFERENTIAL_INTEGRITY")
+                                    || upper.startsWith("SET SESSION_REPLICATION_ROLE")) {
+                                continue;
+                            }
+                            stmt.execute(trimmed);
                         }
                     }
 
-                    // Re-enable foreign keys
-                    if (EMF.isDriverH2()) {
-                        stmt.execute("SET REFERENTIAL_INTEGRITY TRUE");
-                    } else if (EMF.isDriverPostgresql()) {
-                        stmt.execute("SET session_replication_role = 'DEFAULT'");
+                    if (EMF.isDriverPostgresql()) {
+                        stmt.execute("SET LOCAL session_replication_role = 'DEFAULT'");
                     }
 
                     conn.commit();
                 } catch (Exception e) {
-                    conn.rollback();
+                    try {
+                        conn.rollback();
+                    } catch (Exception rbEx) {
+                        log.warn("Rollback after failed restore threw: " + rbEx.getMessage());
+                    }
                     throw new RuntimeException("Database restore failed: " + e.getMessage(), e);
+                } finally {
+                    try {
+                        conn.setAutoCommit(true);
+                        if (EMF.isDriverH2()) {
+                            try (Statement postStmt = conn.createStatement()) {
+                                postStmt.execute("SET REFERENTIAL_INTEGRITY TRUE");
+                            }
+                        }
+                    } catch (Exception reEx) {
+                        log.warn("Could not re-enable referential integrity: " + reEx.getMessage());
+                    }
                 }
             } finally {
                 if (conn != null) {
@@ -449,6 +498,9 @@ public class BackupService {
             }
             ConfigUtil.resetCache();
 
+            // Invalidate all sessions (including any stale tokens restored from dump.sql)
+            SystemRestoreState.clearAllAuthenticationTokens();
+
             // Step 4: Restore storage/ and delete/ directories if present in backup archive
             Path baseDir = DirectoryUtil.getBaseDataDirectory();
             Path targetStorage = baseDir.resolve("storage");
@@ -480,6 +532,70 @@ public class BackupService {
             // Clean up temporary extracted folder
             deleteDirectoryIfExists(tempDir);
         }
+    }
+
+    /**
+     * Reads the next complete SQL statement from a UTF-8 dump reader, tracking single-quoted
+     * string literals (including escaped {@code ''}) so embedded newlines, semicolons, and
+     * {@code --} sequences inside CLOB values never split or corrupt SQL statements.
+     *
+     * @return Next SQL statement without its trailing semicolon, or {@code null} at EOF.
+     */
+    private static String readNextSqlStatement(BufferedReader reader) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        boolean inSingleQuote = false;
+        int ch;
+        while ((ch = reader.read()) != -1) {
+            char c = (char) ch;
+            if (!inSingleQuote) {
+                // Skip leading whitespace before a statement starts
+                if (sb.length() == 0 && Character.isWhitespace(c)) {
+                    continue;
+                }
+                // Skip single-line SQL comments (-- ...) outside quotes
+                if (c == '-') {
+                    reader.mark(1);
+                    int next = reader.read();
+                    if (next == '-') {
+                        while ((next = reader.read()) != -1 && next != '\n') {
+                            // consume comment line
+                        }
+                        continue;
+                    } else if (next != -1) {
+                        reader.reset();
+                    }
+                }
+                if (c == ';') {
+                    String stmt = sb.toString().trim();
+                    if (!stmt.isEmpty()) {
+                        return stmt;
+                    }
+                    sb.setLength(0);
+                    continue;
+                }
+                if (c == '\'') {
+                    inSingleQuote = true;
+                }
+                sb.append(c);
+            } else {
+                sb.append(c);
+                if (c == '\'') {
+                    reader.mark(1);
+                    int next = reader.read();
+                    if (next == '\'') {
+                        // Escaped quote '' inside string literal
+                        sb.append('\'');
+                    } else {
+                        if (next != -1) {
+                            reader.reset();
+                        }
+                        inSingleQuote = false;
+                    }
+                }
+            }
+        }
+        String remaining = sb.toString().trim();
+        return remaining.isEmpty() ? null : remaining;
     }
 
     private static void copyDirectoryRecursively(Path source, Path target) throws IOException {

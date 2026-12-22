@@ -25,6 +25,8 @@ export interface AppInfo {
   smtp_hostname?: string
   workflow_email_enabled?: boolean
   webhook_allow_loopback?: boolean
+  restoring?: boolean
+  backing_up?: boolean
   reindexing?: ReindexingStatus
   org_levels?: Record<string, Record<string, string>>
   job_ranks?: Record<string, Record<string, string>>

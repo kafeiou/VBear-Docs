@@ -1,12 +1,16 @@
 package com.sismics.util.filter;
 
 import com.sismics.docs.core.model.context.AppContext;
+import com.sismics.docs.core.service.ResticBackupService;
+import com.sismics.docs.core.service.SystemRestoreState;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.util.EnvironmentUtil;
 import com.sismics.util.context.ThreadLocalContext;
 import com.sismics.util.jpa.EMF;
 import jakarta.servlet.*;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import org.apache.log4j.Level;
@@ -72,6 +76,10 @@ public class RequestContextFilter implements Filter {
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain filterChain) throws IOException, ServletException {
+        if (handleRestoreMaintenanceGate(request, response)) {
+            return;
+        }
+
         EntityManager em;
         
         try {
@@ -139,6 +147,72 @@ public class RequestContextFilter implements Filter {
         context.fireAllAsyncEvents();
 
         ThreadLocalContext.cleanup();
+    }
+
+    private boolean handleRestoreMaintenanceGate(ServletRequest request, ServletResponse response) throws IOException {
+        if (!(request instanceof HttpServletRequest) || !(response instanceof HttpServletResponse)) {
+            return false;
+        }
+        HttpServletRequest httpReq = (HttpServletRequest) request;
+        HttpServletResponse httpResp = (HttpServletResponse) response;
+        String method = httpReq.getMethod();
+        String uri = httpReq.getRequestURI();
+        String ctx = httpReq.getContextPath();
+        String path = (ctx != null && !ctx.isEmpty() && uri.startsWith(ctx)) ? uri.substring(ctx.length()) : uri;
+        String authToken = extractAuthTokenCookie(httpReq);
+
+        // Allow initiating admin to read the final Restic restore result briefly after session wipe
+        if (!SystemRestoreState.isRestoring()) {
+            if ("GET".equalsIgnoreCase(method)
+                    && "/api/backup/restic/status".equals(path)
+                    && SystemRestoreState.isRecentFinishedInitiatorToken(authToken)) {
+                writeJsonResponse(httpResp, HttpServletResponse.SC_OK, ResticBackupService.getInMemoryStatusJson());
+                return true;
+            }
+            return false;
+        }
+
+        // System restore is actively in progress — handle without opening DB connections
+        if ("GET".equalsIgnoreCase(method) && "/api/app".equals(path)) {
+            writeJsonResponse(httpResp, HttpServletResponse.SC_OK,
+                    "{\"restoring\":true,\"reindexing\":{\"running\":false}}");
+            return true;
+        }
+        if ("GET".equalsIgnoreCase(method) && "/api/theme".equals(path)) {
+            writeJsonResponse(httpResp, HttpServletResponse.SC_OK, "{\"name\":\"VBear\"}");
+            return true;
+        }
+        if ("GET".equalsIgnoreCase(method)
+                && "/api/backup/restic/status".equals(path)
+                && SystemRestoreState.isInitiatorToken(authToken)) {
+            writeJsonResponse(httpResp, HttpServletResponse.SC_OK, ResticBackupService.getInMemoryStatusJson());
+            return true;
+        }
+
+        writeJsonResponse(httpResp, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                "{\"type\":\"SystemRestoring\",\"message\":\"System restore is in progress. Please try again later.\"}");
+        return true;
+    }
+
+    private String extractAuthTokenCookie(HttpServletRequest req) {
+        Cookie[] cookies = req.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie c : cookies) {
+            if ("auth_token".equals(c.getName())) {
+                return c.getValue();
+            }
+        }
+        return null;
+    }
+
+    private void writeJsonResponse(HttpServletResponse resp, int status, String json) throws IOException {
+        addCacheHeaders(resp);
+        resp.setStatus(status);
+        resp.setContentType("application/json; charset=UTF-8");
+        resp.getWriter().write(json);
+        resp.getWriter().flush();
     }
 
     /**

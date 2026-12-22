@@ -14,7 +14,7 @@ ENV JETTY_HOME=/opt/jetty
 # Install packages
 RUN apt-get update && apt-get upgrade libgnutls30 -y -q && \
     apt-get -y -q --no-install-recommends install \
-    vim less procps unzip wget tzdata openjdk-21-jdk fontconfig fonts-dejavu-core \
+    vim less procps unzip wget tzdata restic openjdk-21-jdk fontconfig fonts-dejavu-core \
     ffmpeg \
     mediainfo \
     tesseract-ocr \

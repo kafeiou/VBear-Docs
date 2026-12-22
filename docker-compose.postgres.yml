@@ -23,6 +23,8 @@ services:
       DATABASE_POOL_SIZE: "10"
     volumes:
       - ./docs/data:/data
+      # Optional: mount volume for built-in Restic backups (configure repository & password in Settings -> Backup & Restore UI)
+      - ./docs/backup:/backup
     networks:
       - docker-internal
       - internet
