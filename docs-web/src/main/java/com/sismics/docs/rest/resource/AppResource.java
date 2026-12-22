@@ -150,6 +150,8 @@ public class AppResource extends BaseResource {
                 .add("file_swap", maintenanceAvailable)
                 .add("group_view_all", ConfigUtil.canGroupViewAll())
                 .add("robots_indexing_enabled", ConfigUtil.isRobotsIndexingEnabled())
+                .add("restoring", com.sismics.docs.core.service.SystemRestoreState.isRestoring())
+                .add("backing_up", com.sismics.docs.core.service.SystemRestoreState.isBackingUp())
                 .add("reindexing", com.sismics.docs.core.util.indexing.ReindexProgress.toPublicJson())
                 .add("preview_watermark_enabled", ConfigUtil.isPreviewWatermarkEnabled())
                 .add("preview_watermark_date_format", ConfigUtil.getPreviewWatermarkDateFormat())

@@ -56,8 +56,17 @@ export function extractApiError(err: unknown): ApiErrorInfo {
 
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
+  (error: AxiosError<Record<string, unknown>>) => {
     const status = error.response?.status
+    const errType = error.response?.data?.type
+    if (status === 503 && (errType === 'SystemRestoring' || errType === 'SystemBackingUp') && typeof window !== 'undefined') {
+      const hash = window.location.hash || ''
+      if (!hash.startsWith('#/login')) {
+        window.location.hash = '#/login'
+        window.location.reload()
+      }
+      return Promise.reject(error)
+    }
     if (status === 401 && typeof window !== 'undefined') {
       const hash = window.location.hash || ''
       const isPublic = hash.startsWith('#/login') || hash.startsWith('#/share/') || hash.startsWith('#/password-reset/')

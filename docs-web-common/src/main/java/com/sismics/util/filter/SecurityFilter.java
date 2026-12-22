@@ -7,6 +7,7 @@ import com.sismics.docs.core.dao.RoleBaseFunctionDao;
 import com.sismics.docs.core.dao.criteria.GroupCriteria;
 import com.sismics.docs.core.dao.dto.GroupDto;
 import com.sismics.docs.core.model.jpa.User;
+import com.sismics.docs.core.service.SystemRestoreState;
 import com.sismics.security.AnonymousPrincipal;
 import com.sismics.security.UserPrincipal;
 import org.joda.time.DateTimeZone;
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
@@ -130,6 +132,14 @@ public abstract class SecurityFilter implements Filter {
         // NOP
     }
 
+    /**
+     * Subclasses acting as the final filter in the security chain override this to return true
+     * so backup maintenance enforcement runs once after all authentication strategies have resolved.
+     */
+    protected boolean isFinalSecurityFilter() {
+        return false;
+    }
+
     @Override
     public void doFilter(ServletRequest req, ServletResponse response, FilterChain filterChain) throws IOException, ServletException {
         HttpServletRequest request = (HttpServletRequest) req;
@@ -139,7 +149,42 @@ public abstract class SecurityFilter implements Filter {
             injectUser(request, user);
         }
 
+        if (isFinalSecurityFilter() && SystemRestoreState.isBackingUp() && blockNonAdminDuringBackup(request, response)) {
+            return;
+        }
+
         filterChain.doFilter(request, response);
+    }
+
+    private boolean blockNonAdminDuringBackup(HttpServletRequest request, ServletResponse response) throws IOException {
+        String uri = request.getRequestURI();
+        String ctx = request.getContextPath();
+        String path = (ctx != null && !ctx.isEmpty() && uri.startsWith(ctx)) ? uri.substring(ctx.length()) : uri;
+        String method = request.getMethod();
+
+        // Always allow status polling, branding assets, login (enforces ADMIN-only inside UserResource), and logout
+        if (("GET".equalsIgnoreCase(method) && ("/api/app".equals(path) || path.startsWith("/api/theme")))
+                || ("POST".equalsIgnoreCase(method) && ("/api/user/login".equals(path) || "/api/user/logout".equals(path)))) {
+            return false;
+        }
+
+        Object principalObj = request.getAttribute(PRINCIPAL_ATTRIBUTE);
+        if (principalObj instanceof UserPrincipal) {
+            UserPrincipal up = (UserPrincipal) principalObj;
+            if (up.getBaseFunctionSet() != null && up.getBaseFunctionSet().contains("ADMIN")) {
+                return false;
+            }
+        }
+
+        if (response instanceof HttpServletResponse) {
+            HttpServletResponse httpResp = (HttpServletResponse) response;
+            httpResp.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            httpResp.setContentType("application/json; charset=UTF-8");
+            httpResp.getWriter().write("{\"type\":\"SystemBackingUp\",\"message\":\"System backup is in progress. Only administrators may access the system.\"}");
+            httpResp.getWriter().flush();
+            return true;
+        }
+        return false;
     }
 
     /**

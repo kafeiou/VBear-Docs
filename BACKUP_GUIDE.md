@@ -1,156 +1,177 @@
 [ English ](BACKUP_GUIDE.md) | [ 繁體中文 ](BACKUP_GUIDE.zh-TW.md)
 
-# VBear / Teedy Dual-Layer Backup & Disaster Recovery Guide
+# VBear Backup & Disaster Recovery Guide
 
-This guide explains how to perform high-speed, reliable, and uninterrupted system backup and disaster recovery operations for massive datasets (ranging from dozens of gigabytes to hundreds of gigabytes and hundreds of thousands of documents) using a **Dual-Layer Decoupled Backup Architecture**.
+VBear provides **two complementary backup & restore strategies** in **Settings ➔ Backup & Restore**, allowing you to choose between an all-in-one encrypted snapshot workflow (**Restic Full Backup**) and a decoupled OS-level workflow (**Lightweight ZIP + Robocopy / rsync**).
+
+| Feature | Mode A: Built-in Restic Full Backup (Recommended) | Mode B: Lightweight ZIP + OS Sync (Dual-Layer) |
+|---|---|---|
+| **Scope** | Database (`dump.sql` + `config.json` + `manifest.json`) **AND** physical `storage/` files in one deduplicated encrypted snapshot | Lightweight ZIP (< 5 MB, DB + config only) via Web UI + `robocopy` / `rsync` for `storage/` |
+| **Trigger** | Manual one-click from Web UI (Direct Admin only) | Manual ZIP download + Host cron / Task Scheduler |
+| **Encryption & Deduplication** | Built-in AES-256 encryption & block-level deduplication | Depends on host storage / backup destination |
+| **In-App Restore** | Pick any snapshot in UI ➔ type short snapshot ID ➔ restores **both DB & `storage/`** | Copy `storage/` back manually ➔ upload ZIP in UI to restore DB |
+| **Maintenance Mode** | Automatic for **both Backup** (kicks non-admins, admin-only access, pauses share links) **and Restore** (kicks all users, HTTP 503 during restore) | Automatic during ZIP Restore (kicks all users, HTTP 503); ZIP download does not kick users |
+| **Best For** | Docker, Linux, and Windows servers wanting turnkey full backup & disaster recovery from UI | Very large (100 GB+) deployments integrating with existing NAS / host sync pipelines |
 
 ---
 
-## 1. Dual-Layer Decoupled Backup Architecture
-
-When system storage reaches 100GB or more, downloading a single consolidated ZIP over HTTP through a web browser is prone to timeouts (caused by Nginx / Cloudflare reverse proxies) or network hiccups, and standard browser downloads do not support resumable transfers.
-
-Therefore, the system employs the industry best-practice **Dual-Layer Architecture**:
+## 1. Architecture Overview
 
 ```mermaid
 flowchart TD
-    subgraph TeedyApp ["VBear / Teedy Application"]
+    subgraph VBearApp ["VBear Application"]
         direction TB
         AppDB[("Database (H2 / PostgreSQL)")]
-        AppCfg["Security Config (T_CONFIG)"]
+        AppCfg["System Config (T_CONFIG)"]
         AppStorage[("Physical Files (storage/ directory)")]
     end
 
-    subgraph Phase1 ["Phase 1: Lightweight Database & Config Backup (Web Admin)"]
+    subgraph ModeA ["Mode A: Built-in Restic Full Backup (Web UI)"]
         direction TB
-        ZipOut["Streaming ZIP Export (< 5 MB, 1~2 seconds)"]
-        ZipOut --> Dump["dump.sql (ANSI SQL schema & records)"]
-        ZipOut --> Config["config.json (encryption & security flags)"]
-        ZipOut --> Manifest["manifest.json (version & metadata)"]
+        StageZip["1. Export temp vbear-db-backup.zip (dump.sql + config.json + manifest.json)"]
+        ResticRun["2. restic backup --tag vbear-full (storage/ + temp ZIP)"]
+        ResticRepo[("Encrypted Restic Repository (/backup or <data>/backup)")]
+        StageZip --> ResticRun --> ResticRepo
     end
 
-    subgraph Phase2 ["Phase 2: Incremental Physical Storage Backup (Host Scheduler)"]
+    subgraph ModeB ["Mode B: Dual-Layer Lightweight Backup"]
         direction TB
-        WinSync["Windows: Robocopy Multi-threaded Mirroring"]
-        LinSync["Docker / Linux: Rsync Incremental Sync"]
-        DiskBackup[("External Backup Disk / NAS / Cloud Object Storage")]
+        ZipOut["Web UI: Streaming ZIP Export (dump.sql + config.json + manifest.json)"]
+        HostSync["Host OS: Robocopy (Windows) / rsync (Linux) for storage/"]
+        ExternalDisk[("External Backup Disk / NAS / Cloud")]
+        HostSync --> ExternalDisk
     end
 
-    AppDB & AppCfg --> Phase1
-    AppStorage --> Phase2
-    WinSync & LinSync --> DiskBackup
+    AppDB & AppCfg --> StageZip
+    AppStorage --> ResticRun
+    AppDB & AppCfg --> ZipOut
+    AppStorage --> HostSync
 ```
 
 ---
 
-## 2. Physical Storage Locations
+## 2. Physical Data & Backup Locations
 
-### 2.1 Docker Compose Environment (Official Recommended Deployment)
-In Teedy's Docker image, the application configuration `docs.xml` sets `docs.home` to `/data`.
+### 2.1 Docker Compose Environment (Recommended)
+In the official VBear Docker image (`Dockerfile` includes `restic` pre-installed), `docs.home` is `/data` and the default Restic repository path is `/backup`.
 
-- **In-Container Paths**:
-  - Base data directory: `/data`
-  - Physical file directory: `/data/storage`
-  - Trash / deleted files directory: `/data/delete`
-- **Host System Corresponding Paths**:
-  As defined in the root `docker-compose.yml` volume mapping:
-  ```yaml
-  volumes:
-    - ./docs/data:/data
-  ```
-  The physical on-disk path on the host is:
-  ```text
-  <docker-compose.yml directory>/docs/data/storage
-  ```
+```yaml
+volumes:
+  - ./docs/data:/data
+  # Mount an external disk / NAS path here for Restic encrypted snapshots
+  - ./docs/backup:/backup
+```
 
-### 2.2 Windows Native Environment (Standalone Jetty / Tomcat / Windows Service)
-When `-Ddocs.home` is not explicitly set in the JVM arguments, Teedy defaults to the Windows user's AppData directory:
-- **Base Data Directory**:
-  ```text
-  %APPDATA%\VBear\Docs
-  ```
-- **Typical Concrete Path**:
-  ```text
-  C:\Users\<Username>\AppData\Roaming\VBear\Docs
-  ```
-- **Physical File Directory**:
-  ```text
-  C:\Users\<Username>\AppData\Roaming\VBear\Docs\storage
-  ```
-*(If `-Ddocs.home=D:\TeedyData` is configured in the startup script, the custom path takes precedence).*
+- **Container paths**: `/data/storage` (files), `/data/delete` (trash), `/backup` (default Restic repo)
+- **Host paths**: `./docs/data/storage`, `./docs/backup`
+
+### 2.2 Windows Native / Portable Environment
+- **Base Data Directory**: `%APPDATA%\VBear\Docs` (or `<portable>\data` when `-Ddocs.home` is set)
+- **Physical Files**: `<data>\storage`
+- **Default Restic Repository**: `<data>\backup` (customizable in the Web UI)
+- **Restic Executable Auto-Discovery**: Place `restic.exe` in system `PATH`, `<data>\bin\restic.exe`, `C:\Program Files\restic\restic.exe`, or specify `RESTIC_BIN`.
 
 ### 2.3 Linux / Unix Native Environment (Non-Docker)
-- **Base Data Directory**: `/var/docs`
-- **Physical File Directory**: `/var/docs/storage`
+- **Base Data Directory**: `/var/docs` (or custom `-Ddocs.home`)
+- **Physical Files**: `<data>/storage`
+- **Default Restic Repository**: `/backup` if it exists on disk, otherwise `<data>/backup`
+- **Restic Executable Auto-Discovery**: System `PATH`, `/usr/bin/restic`, `/usr/local/bin/restic`, `<data>/bin/restic`, or `RESTIC_BIN`.
 
 ---
 
-## 3. Recommended Backup SOP
+## 3. Mode A: Built-in Restic Full Backup & Snapshot Restore
 
-### 3.1 Step 1: Download Database & Configuration Backup via Web Admin
-1. Log in to VBear / Teedy as an **Admin**.
-2. Navigate to **Settings** ➔ **Backup & Restore**.
-3. Click the **"Download Database & Settings Backup ZIP"** button.
-4. The system streams a lightweight ZIP containing `dump.sql`, `config.json`, and `manifest.json` (typically under 5 MB), finishing within seconds.
+All Restic operations are restricted to **Direct Administrators** (impersonated sessions and API keys are blocked).
 
-### 3.2 Step 2: Incremental File Backup at the OS Level
+### 3.1 First-Time Setup (UI-Configured Password, No Pre-Init)
+1. Log in as a direct **Admin** and open **Settings ➔ Backup & Restore**.
+2. Scroll to **Restic Full Backup & Snapshot Restore (DB + Storage)**.
+3. Click **"Set Password & Repo"**:
+   - **Repository Path**: Leave blank to use the platform default (`/backup` in Docker, `<data>/backup` on Windows/Linux), or specify a custom local/mounted path (e.g., `D:\vbear-backup` or `/mnt/nas/vbear-backup`).
+   - **Repository Password** (minimum 8 characters) + **Confirm Password**.
+   - Click **Save**. The password is encrypted at rest using **AES-256-GCM** in `T_CONFIG` and is never exposed in API responses or logs.
 
-#### [Windows Environment] PowerShell / CMD Command (Robocopy)
-Using Windows built-in `robocopy` with multi-threading, mirroring, and automated retry on locked files (even with 100GB of files, subsequent runs only take seconds to minutes):
-```powershell
-# Mirror physical storage to backup drive D:\Backup\Teedy\storage
-robocopy "$env:APPDATA\VBear\Docs\storage" "D:\Backup\Teedy\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\Teedy\backup.log"
-```
-> **Parameters**:
-> - `/MIR`: Mirror directory tree (copies only modified files and prunes deleted files at destination).
-> - `/MT:8`: Uses 8 parallel threads, dramatically speeding up small file transfers.
-> - `/R:3 /W:5`: Retries 3 times on locked files, waiting 5 seconds between retries.
+> **Important Security & Behavior Notes**
+> - **No pre-initialization**: Saving settings **never** runs `restic init` on an empty folder. The repository is initialized automatically only when you click **"Run Full Backup (DB + Files)"** for the first time.
+> - **Mounting an existing repository**: If the target path already contains a Restic repository (e.g., migrated from another server), VBear verifies that the password unlocks it before saving.
+> - **Back up your password separately**: Without this password, encrypted Restic snapshots cannot be decrypted.
+> - **Rotating the password later**: Once initialized, use **"Change Repo Password"** in the UI. VBear safely adds the new Restic key, verifies unlock, updates encrypted config, and only then removes the old key.
 
-#### [Docker / Linux Environment] Bash Command (rsync)
-On the host machine, run incremental synchronization:
-```bash
-# Sync docs/data/storage from host Docker Compose directory to /backup/teedy/storage
-rsync -avz --delete --progress ./docs/data/storage/ /backup/teedy/storage/
-```
-Or periodic compressed tar archive:
-```bash
-tar -czvf /backup/teedy/teedy_storage_$(date +%Y%m%d).tar.gz -C ./docs/data storage
-```
+### 3.2 Running a Manual Full Backup (with Optional Backup Note)
+1. Click **"Run Full Backup (DB + Files)"** to open the confirmation dialog. Optionally enter a single-line **Backup Note** (up to 200 characters, e.g., *"Pre-upgrade v4.0 backup"*), then click **"Start Full Backup"**.
+   - **Self-contained metadata**: The note is written directly onto the Restic snapshot (as a pure-ASCII `note-b64:` tag, immune to OS locale differences and special characters) and inside `vbear-db-backup.zip`'s `manifest.json` + Audit Log. Notes remain intact permanently even after restoring older snapshots or performing cross-machine disaster recovery.
+2. VBear enters **Backup Maintenance Mode** and runs asynchronously in the background (with a mutex lock preventing overlapping jobs):
+   - **Point-in-time consistency protection**: Immediately revokes all non-admin sessions, blocks non-admin API traffic, non-admin logins, and anonymous public share links with HTTP `503 SystemBackingUp` (showing a maintenance notice on the login page), while allowing **Administrators** to remain signed in and monitor progress.
+   - Initializes the repository if this is the very first backup.
+   - Exports a temporary `vbear-db-backup.zip` (`dump.sql` + `config.json` + `manifest.json` including any backup note).
+   - Executes `restic backup --group-by host,paths --tag vbear-full` (plus the encoded note tag when provided) covering both `storage/` and `vbear-db-backup.zip`, preserving full parent-snapshot deduplication speed.
+   - Deletes the temporary ZIP, exits Backup Maintenance Mode automatically, and refreshes the searchable, paginated **Backup Snapshots** table.
 
----
-
-## 4. Disaster Recovery SOP
-
-When replacing the server, hardware failure occurs, or migrating between environments, follow these recovery steps:
+### 3.3 Restoring a Snapshot from the Web UI (Zero CLI Required)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as System Administrator
-    participant Host as Target Host Machine
-    participant Teedy as VBear Application
-    participant Lucene as Full-Text Search Module
+    actor Admin as Direct Admin
+    actor Users as Online Users / New Logins
+    participant Filter as RequestContextFilter (Maintenance Gate)
+    participant VBear as ResticBackupService + BackupService
+    participant Disk as Storage & Restic Repo
 
-    Admin->>Host: 1. Place physical files into storage directory (Windows AppData or Docker ./docs/data/storage)
-    Admin->>Teedy: 2. Start Teedy and upload backup ZIP (dump.sql + config.json) in Backup & Restore page
-    Teedy->>Teedy: 3. Restore database records, ACLs, tag hierarchies, and security configurations
-    Note over Teedy: Safety Guardrail: If ZIP contains no storage, existing files on disk are NEVER deleted!
-    Teedy->>Lucene: 4. Automatically trigger background full-text re-indexing (RebuildIndexAsyncEvent)
-    Lucene-->>Admin: 5. Search index rebuild complete, system fully operational!
+    Admin->>VBear: 1. Click Restore on snapshot & type short snapshot ID
+    VBear->>Filter: 2. Activate SystemRestoreState (Maintenance Mode)
+    Users->>Filter: Any API call or Login attempt
+    Filter-->>Users: HTTP 503 SystemRestoring (kick out & show Maintenance banner)
+    VBear->>Disk: 3. Verify vbear-db-backup.zip & check free disk space
+    VBear->>Disk: 4. restic restore <snapshotId> to temp dir (native streaming, no mount needed)
+    VBear->>Disk: 5. Move existing storage/ to storage_pre_restore_<timestamp> & swap in restored storage/
+    VBear->>VBear: 6. Restore dump.sql + config.json (auto-rollback storage/ if DB restore fails)
+    VBear->>VBear: 7. Re-encrypt Restic password with restored admin key, wipe all sessions, trigger Lucene reindex
+    VBear->>Filter: 8. Exit Maintenance Mode (temp extract dir removed; storage_pre_restore_<timestamp> preserved)
+    VBear-->>Admin: 9. Display completion notice & preserved path -> redirect to Login
 ```
 
-### Detailed Recovery Steps:
-1. **Restore Physical Files**:
-   - **Docker**: Copy backup files into `./docs/data/storage/` on the host machine.
-   - **Windows**: Copy backup files into `%APPDATA%\VBear\Docs\storage`.
-2. **Start the Application**:
-   - Start the Docker container or application server.
-3. **Restore Database & Settings**:
-   - Log in as admin, go to **Settings** ➔ **Backup & Restore**.
-   - Drag and drop the lightweight backup ZIP into the restore area and click **"Start System Restore"**.
-   - The system executes standard ANSI SQL statements in an atomic transaction to restore tables, ACLs, and system configurations.
-4. **Safety Guardrail & Automatic Reindexing**:
-   - **Built-in Guardrail**: When the uploaded backup ZIP does not contain physical files, the system **never deletes existing on-disk storage**.
-   - Once the database is restored, Teedy automatically triggers `RebuildIndexAsyncEvent` in the background to reconstruct the Apache Lucene full-text search index from the on-disk files.
-5. **Reload the Application**:
-   - Click **"Go to Login"** or reload the browser. All documents, hierarchical tags, permissions, and search functions are immediately available.
+1. In the **Backup Snapshots** table (paginated 10 / 20 / 50 rows, with keyword search across notes, snapshot IDs, timestamps, and tags), locate the target snapshot and click **"Restore"**.
+2. Review the snapshot ID, timestamp, backup note, and paths, then **type the exact short snapshot ID** (e.g., `f6462cca`) to enable **"Confirm Restore"**.
+3. During restoration:
+   - **Global Maintenance Mode**: All other active users are immediately signed out (`503 SystemRestoring`), and the Login screen displays a **System Maintenance** notice until restoration completes. Only the initiating administrator's browser continues polling restore progress.
+   - **Native bulk extraction**: Uses `restic restore` directly (works identically on Docker, Linux, and **Windows** — no `restic mount` / FUSE required).
+   - **Disk space check & rollback**: Checks free space before modifying live data. Existing physical files are moved to `<data>/storage_pre_restore_<yyyyMMdd_HHmmss>` before swapping; if database restoration fails, VBear automatically rolls back `storage/`.
+   - **Post-restore safety copy**: Upon success, the temporary extraction folder is removed, while **`storage_pre_restore_<yyyyMMdd_HHmmss>` is intentionally preserved** on disk. Its exact path is displayed on screen and recorded in the audit log — once you verify the restored system, delete that folder manually to reclaim disk space.
+
+### 3.4 Cross-Machine Disaster Recovery (Fresh Server, Zero CLI)
+When rebuilding on a brand-new server:
+1. Mount or copy your existing Restic backup folder (e.g., `./docs/backup:/backup` in Docker, or `D:\vbear-backup` on Windows).
+2. Start VBear, finish initial login as `admin`, and open **Settings ➔ Backup & Restore**.
+3. Click **"Set Password & Repo"**, enter the mounted repository path and your existing Restic password, and save.
+4. Your historical snapshots immediately appear in the **Backup Snapshots** table — click **"Restore"** on the snapshot you want, type its short ID, and VBear restores both `storage/` and the database automatically!
+
+---
+
+## 4. Mode B: Lightweight ZIP + OS-Level Incremental Sync (Dual-Layer)
+
+For ultra-large deployments (100 GB+) where physical storage is already synchronized by host-level backup software, the original decoupled workflow remains fully supported.
+
+### 4.1 Step 1: Download Database & Configuration ZIP via Web UI
+1. Log in as **Admin** ➔ **Settings ➔ Backup & Restore**.
+2. Optionally enter a short **Backup Note** (max 200 chars), then click **"Download Backup Archive (ZIP)"**.
+3. VBear streams a lightweight ZIP (< 5 MB) with a standard timestamp filename containing `dump.sql`, `config.json`, and `manifest.json` (which records the `"note"` field when provided, alongside the Audit Log).
+
+### 4.2 Step 2: Sync `storage/` at the OS Level
+
+**Windows (Robocopy):**
+```powershell
+robocopy "$env:APPDATA\VBear\Docs\storage" "D:\Backup\VBear\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\VBear\backup.log"
+```
+
+**Docker / Linux (rsync):**
+```bash
+rsync -avz --delete --progress ./docs/data/storage/ /backup/vbear/storage/
+```
+
+### 4.3 Restoring a Lightweight ZIP
+1. Place your backed-up `storage/` directory onto the target host (`./docs/data/storage` for Docker or `<data>\storage` on Windows/Linux).
+2. Start VBear, log in as a **Direct Admin**, and go to **Settings ➔ Backup & Restore**.
+3. Upload the lightweight backup ZIP in the **Restore Backup** card and click **"Start Restore"**.
+   - **Built-in Guardrail**: Because the lightweight ZIP contains no `storage/` entries, existing on-disk files are **never deleted**.
+   - **Maintenance Mode**: ZIP restoration also activates global maintenance mode (signing out all users, blocking logins with HTTP 503 during restore), wipes all old sessions on completion, and triggers background Lucene full-text reindexing (`RebuildIndexAsyncEvent`).

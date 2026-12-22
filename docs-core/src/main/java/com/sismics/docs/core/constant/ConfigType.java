@@ -45,6 +45,12 @@ public enum ConfigType {
     BASE_URL,
 
     /**
+     * Restic local/remote full backup settings (UI-configured, password encrypted at rest).
+     */
+    RESTIC_REPOSITORY,
+    RESTIC_PASSWORD,
+
+    /**
      * File storage, deletion, duplication and encryption settings.
      */
     FILE_DELETE,

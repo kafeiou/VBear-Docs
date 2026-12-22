@@ -31,6 +31,11 @@ public class HeaderBasedSecurityFilter extends SecurityFilter {
     }
 
     @Override
+    protected boolean isFinalSecurityFilter() {
+        return true;
+    }
+
+    @Override
     protected User authenticate(HttpServletRequest request) {
         if (!enabled) {
             return null;

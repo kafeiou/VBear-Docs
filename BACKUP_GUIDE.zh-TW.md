@@ -1,156 +1,177 @@
 [ English ](BACKUP_GUIDE.md) | [ 繁體中文 ](BACKUP_GUIDE.zh-TW.md)
 
-# VBear / Teedy 巨量資料備份與還原維運指南 (Backup & Disaster Recovery Guide)
+# VBear 系統備份與災難復原維運指南 (Backup & Disaster Recovery Guide)
 
-本指南說明如何在海量檔案（例如數十 GB 至數百 GB、數十萬份文件）情境下，採用**「二階段分離式備份架構」**進行極速、穩定且永不逾時中斷的系統備份與災難復原作業。
+VBear 在 **設置 ➔ 備份與還原** 中提供 **兩套互補的備份與還原機制**：整合式加密快照（**內建 Restic 完整備份與還原**），以及原有的分離式架構（**輕量 ZIP ＋ 作業系統層級同步**），可依部署規模與維運習慣彈性選用。
+
+| 比較項目 | 方案 A：內建 Restic 完整備份與還原（推薦） | 方案 B：輕量 ZIP ＋ 主機同步（二階段分離式） |
+|---|---|---|
+| **備份範圍** | 單一加密去重快照同時包含資料庫設定壓縮檔（`dump.sql` + `config.json` + `manifest.json`）**與 `storage/` 實體檔案** | 網頁下載輕量 ZIP（僅 DB 與設定，通常 < 5 MB）＋ 主機 `robocopy` / `rsync` 同步 `storage/` |
+| **觸發方式** | 網頁 UI 手動一鍵觸發（限直屬管理員，不自動排程） | 網頁下載 ZIP ＋ 作業系統排程 |
+| **加密與去重** | 內建 AES-256 加密與區塊級增量去重 | 依賴宿主機儲存／外部備份設備 |
+| **網頁一鍵還原** | 直接在快照清單選一顆快照 ➔ 輸入短 ID 確認 ➔ **一次還原 DB 與 `storage/`** | 先手動將 `storage/` 放回磁碟 ➔ 網頁上傳 ZIP 還原 DB |
+| **維護模式保護** | **備份與還原雙重保護**：備份中踢出非管理員、禁非管理員登入與分享連結（保留管理員）；還原中踢出所有人（`503` 維護頁） | ZIP 還原期間啟用維護模式（踢出所有人）；輕量 ZIP 下載不踢人 |
+| **適用情境** | Docker / Linux / Windows 希望透過網頁一站完成完整備份、換機與災難復原 | 100 GB 以上超大型環境，已有獨立 NAS／主機層級排程同步流程 |
 
 ---
 
-## 1. 二階段分離式備份架構 (Dual-Layer Backup Architecture)
-
-當系統儲存容量達 100GB 以上時，若透過瀏覽器 HTTP 下載完整打包 ZIP，極易因反向代理（Nginx / Cloudflare）請求逾時或網路抖動而中斷，且單一 HTTP 下載無法斷點續傳。
-
-因此，系統採用業界最佳實踐（Best Practice）之**二階段分離式架構**：
+## 1. 雙模式備份架構總覽
 
 ```mermaid
 flowchart TD
-    subgraph TeedyApp ["VBear / Teedy 應用程式"]
+    subgraph VBearApp ["VBear 應用程式"]
         direction TB
         AppDB[("資料庫 (H2 / PostgreSQL)")]
-        AppCfg["系統安全設定 (T_CONFIG)"]
+        AppCfg["系統設定 (T_CONFIG)"]
         AppStorage[("實體檔案 (storage/ 目錄)")]
     end
 
-    subgraph Phase1 ["階段一：輕量資料庫與組態備份 (Web 後台)"]
+    subgraph ModeA ["方案 A：內建 Restic 完整備份 (Web UI)"]
         direction TB
-        ZipOut["串流匯出 ZIP (< 5 MB，1~2 秒完成)"]
-        ZipOut --> Dump["dump.sql (ANSI SQL 資料表與記錄)"]
-        ZipOut --> Config["config.json (加密鎖定/下載控制設定)"]
-        ZipOut --> Manifest["manifest.json (版本與元資料)"]
+        StageZip["1. 匯出暫存 vbear-db-backup.zip (dump.sql + config.json + manifest.json)"]
+        ResticRun["2. 執行 restic backup --tag vbear-full (storage/ + 暫存 ZIP)"]
+        ResticRepo[("加密去重 Restic 儲存庫 (/backup 或 <data>/backup)")]
+        StageZip --> ResticRun --> ResticRepo
     end
 
-    subgraph Phase2 ["階段二：實體檔案儲存增量備份 (主機排程)"]
+    subgraph ModeB ["方案 B：二階段輕量分離式備份"]
         direction TB
-        WinSync["Windows: Robocopy 多執行緒增量同步"]
-        LinSync["Docker / Linux: Rsync 增量同步"]
-        DiskBackup[("外部備份硬碟 / NAS / 雲端儲存")]
+        ZipOut["Web UI：串流匯出輕量 ZIP (dump.sql + config.json + manifest.json)"]
+        HostSync["主機 OS：Robocopy (Windows) / rsync (Linux) 增量同步 storage/"]
+        ExternalDisk[("外部備份硬碟 / NAS / 雲端儲存")]
+        HostSync --> ExternalDisk
     end
 
-    AppDB & AppCfg --> Phase1
-    AppStorage --> Phase2
-    WinSync & LinSync --> DiskBackup
+    AppDB & AppCfg --> StageZip
+    AppStorage --> ResticRun
+    AppDB & AppCfg --> ZipOut
+    AppStorage --> HostSync
 ```
 
 ---
 
-## 2. 實體檔案目錄位置 (Physical Storage Locations)
+## 2. 實體檔案與備份目錄位置
 
-### 2.1 Docker Compose 環境（官方推薦部署方式）
-在 Teedy 的 Docker 映像檔中，系統組態 `docs.xml` 將 `docs.home` 指定為 `/data`。
+### 2.1 Docker Compose 環境（官方推薦）
+官方 VBear Docker 映像檔已內建 `restic`，`docs.home` 為 `/data`，Restic 預設儲存庫路徑為 `/backup`。
 
-- **容器內部路徑**：
-  - 基礎資料目錄：`/data`
-  - 實體檔案目錄：`/data/storage`
-  - 回收桶目錄：`/data/delete`
-- **宿主機 (Host 端) 對應路徑**：
-  在專案根目錄的 `docker-compose.yml` 中的 Volume 定義為：
-  ```yaml
-  volumes:
-    - ./docs/data:/data
-  ```
-  因此，宿主機上的實際儲存位置為：
-  ```text
-  <docker-compose.yml 所在目錄>/docs/data/storage
-  ```
+```yaml
+volumes:
+  - ./docs/data:/data
+  # 建議掛載到獨立磁碟或 NAS，存放 Restic 加密去重快照
+  - ./docs/backup:/backup
+```
 
-### 2.2 Windows 原生運行環境（獨立 Jetty / Tomcat 或本機服務）
-當未在 JVM 中配置 `-Ddocs.home` 時，Teedy 預設將資料寫入當前使用者的 AppData 目錄：
-- **基礎資料目錄**：
-  ```text
-  %APPDATA%\VBear\Docs
-  ```
-- **典型實際路徑**：
-  ```text
-  C:\Users\<Windows使用者名稱>\AppData\Roaming\VBear\Docs
-  ```
-- **實體檔案目錄**：
-  ```text
-  C:\Users\<Windows使用者名稱>\AppData\Roaming\VBear\Docs\storage
-  ```
-*(若有在 Tomcat / Jetty 啟動腳本設置 `-Ddocs.home=D:\TeedyData`，則以該自訂路徑為準)*
+- **容器內路徑**：`/data/storage`（實體檔案）、`/data/delete`（回收桶）、`/backup`（Restic 預設儲存庫）
+- **宿主機對應路徑**：`./docs/data/storage`、`./docs/backup`
+
+### 2.2 Windows 原生／Portable 環境
+- **基礎資料目錄**：`%APPDATA%\VBear\Docs`（若啟動參數有設 `-Ddocs.home`，例如 Portable 的 `data\`，則以該路徑為準）
+- **實體檔案目錄**：`<data>\storage`
+- **Restic 預設儲存庫**：`<data>\backup`（可在網頁 UI 自訂為其他磁碟如 `D:\vbear-backup`）
+- **Restic 執行檔自動偵測**：將 `restic.exe` 放入系統 `PATH`、`<data>\bin\restic.exe`、`C:\Program Files\restic\restic.exe`，或透過環境變數 `RESTIC_BIN` 指定。
 
 ### 2.3 Linux / Unix 原生環境（非 Docker）
-- **基礎資料目錄**：`/var/docs`
-- **實體檔案目錄**：`/var/docs/storage`
+- **基礎資料目錄**：`/var/docs`（或自訂 `-Ddocs.home`）
+- **實體檔案目錄**：`<data>/storage`
+- **Restic 預設儲存庫**：若主機存在 `/backup` 則預設使用 `/backup`，否則預設 `<data>/backup`
+- **Restic 執行檔自動偵測**：系統 `PATH`、`/usr/bin/restic`、`/usr/local/bin/restic`、`<data>/bin/restic`，或 `RESTIC_BIN`。
 
 ---
 
-## 3. 建議備份操作標準流程 (Backup SOP)
+## 3. 方案 A：內建 Restic 完整備份與一鍵快照還原
 
-### 3.1 步驟一：由網頁後台下載資料庫與組態備份
-1. 以管理員（Admin）身分登入 VBear / Teedy。
-2. 進入「設置 (Settings)」➔「備份與還原 (Backup & Restore)」。
-3. 點選 **「下載資料庫與設定備份 ZIP」** 按鈕。
-4. 系統將即時產生包含 `dump.sql`、`config.json` 與 `manifest.json` 的輕量備份檔（通常小於 5 MB），數秒內下載完成。
+所有 Restic 設定、備份與還原 API 均嚴格限定 **直屬管理員（Direct ADMIN）** 執行（禁止變身帳號與 API Key）。
 
-### 3.2 步驟二：作業系統層級增量備份實體檔案
+### 3.1 首次設定（網頁 UI 設定密碼，系統絕不預先 init）
+1. 以直屬管理員登入 VBear ➔ 進入 **設置 ➔ 備份與還原**。
+2. 捲動至 **Restic 完整備份與快照還原（資料庫＋檔案）** 區塊。
+3. 點擊 **「設定儲存庫與密碼」**：
+   - **儲存庫路徑**：留空將自動套用平台預設值（Docker `/backup`、Windows／Linux `<data>/backup`），或自訂掛載路徑。
+   - **儲存庫密碼**（至少 8 字元）＋ **再次確認密碼**。
+   - 點擊 **儲存**。密碼會以 **AES-256-GCM** 加密儲存於 `T_CONFIG`，API 永不回傳明文，亦不會寫入系統日誌。
 
-#### 【Windows 環境】PowerShell / CMD 指令（Robocopy）
-利用 Windows 內建的 `robocopy` 支援多執行緒、增量鏡像與中斷自動重試（即使檔案達 100GB，首次複製後，日常排程僅需數秒至數分鐘）：
-```powershell
-# 將實體 storage 目錄鏡像同步至備份磁碟 D:\Backup\Teedy\storage
-robocopy "$env:APPDATA\VBear\Docs\storage" "D:\Backup\Teedy\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\Teedy\backup.log"
-```
-> **參數說明**：
-> - `/MIR`：鏡像目錄（僅複製有變更的檔案，並同步刪除目標端不存在的檔案）。
-> - `/MT:8`：使用 8 個執行緒平行複製，極大加快大量小檔案傳輸效率。
-> - `/R:3 /W:5`：遇鎖定檔案重試 3 次，間隔 5 秒。
+> **重要安全與行為說明**
+> - **絕不預先初始化**：儲存設定時**不會**對空目錄執行 `restic init`；只有首次按下 **「立即執行完整備份（DB + 檔案）」** 時才會初始化儲存庫並立即產出第一顆快照。
+> - **掛載既有備份庫**：若目標路徑下已存在 Restic 儲存庫（例如從舊主機掛進來的 `/backup`），儲存時會先驗證密碼是否能解鎖該儲存庫，密碼不符會直接攔截提示。
+> - **務必另行妥善保存密碼**：忘記此密碼將無法解密還原任何歷史快照。
+> - **日後變更密碼**：已初始化後若要更換密碼，請使用 UI 上的 **「變更現有儲存庫密碼」** 按鈕；系統會安全執行「新增金鑰 ➔ 驗證可用 ➔ 更新系統加密設定 ➔ 移除舊金鑰」，避免鎖死儲存庫。
 
-#### 【Docker / Linux 環境】Bash 指令（rsync）
-在宿主機（Host）執行以下指令即可進行增量備份：
-```bash
-# 宿主機 Docker Compose 目錄下的 docs/data/storage 同步至 /backup/teedy/storage
-rsync -avz --delete --progress ./docs/data/storage/ /backup/teedy/storage/
-```
-或定期打包封存：
-```bash
-tar -czvf /backup/teedy/teedy_storage_$(date +%Y%m%d).tar.gz -C ./docs/data storage
-```
+### 3.2 執行手動完整備份（支援選填備份備註）
+1. 點擊 **「立即執行完整備份（DB + 檔案）」** 開啟確認對話框，可選填單行 **備份備註**（上限 200 字元，例如「升級 4.0 前備份」），再點擊 **「開始完整備份」**。
+   - **備註隨快照永久留存**：備註會以純 ASCII 的 `note-b64:` 標籤直接寫入該顆 Restic 快照中繼資料（完全免疫非 UTF-8 語系環境與特殊符號），並同步記錄於 `vbear-db-backup.zip` 的 `manifest.json` 與系統稽核日誌；即使日後還原舊快照或換新主機災難復原，所有歷史快照的備註皆完整保留。
+2. 系統立刻進入 **備份維護模式** 並於背景以互斥鎖非同步執行（確保資料庫與實體檔案同一時間點一致，不超時、不重複併發）：
+   - **一致性隔離**：立刻清除所有非管理員線上 Session，並以 HTTP `503 SystemBackingUp` 阻擋非管理員請求、非管理員登入與免登入公開分享連結（登入頁顯示「系統維護中：正在執行完整備份（僅限管理員登入）」）；**管理員（含群組繼承 ADMIN）保留登入且可持續監看進度**。
+   - 首次執行時自動初始化 Restic 儲存庫。
+   - 匯出暫存 `vbear-db-backup.zip`（內含 `dump.sql` + `config.json` + 含備註之 `manifest.json`）。
+   - 執行 `restic backup --group-by host,paths --tag vbear-full`（有填備註時附加編碼標籤）同時備份 `storage/` 與 `vbear-db-backup.zip`，確保不同備註不影響父快照快速去重。
+   - 備份完成後自動刪除暫存 ZIP、自動解除備份維護模式（不登出管理員），並更新下方支援**關鍵字搜尋**與分頁（10 / 20 / 50 筆）的 **備份快照紀錄** 表格。
 
----
-
-## 4. 災難復原操作標準流程 (Disaster Recovery SOP)
-
-當伺服器損毀、更換新主機或進行主機遷移時，復原步驟如下：
+### 3.3 直接從網頁一鍵還原指定快照（免指令、免 `restic mount`）
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as 系統管理員
-    participant Host as 目標新主機 (Host)
-    participant Teedy as VBear 系統
-    participant Lucene as 全文檢索索引模組
+    actor Admin as 直屬管理員
+    actor Users as 線上使用者 / 新登入者
+    participant Filter as RequestContextFilter (維護閘道)
+    participant VBear as ResticBackupService + BackupService
+    participant Disk as 磁碟 storage 與 Restic 儲存庫
 
-    Admin->>Host: 1. 將實體檔案放回 storage 目錄 (Windows AppData 或 Docker ./docs/data/storage)
-    Admin->>Teedy: 2. 啟動 Teedy 並至「備份與還原」頁面上傳備份 ZIP (dump.sql + config.json)
-    Teedy->>Teedy: 3. 恢復資料庫記錄、權限 ACL、標籤階層與系統設定
-    Note over Teedy: 安全防呆：若 ZIP 無 storage，既有檔案絕對不被刪除！
-    Teedy->>Lucene: 4. 自動觸發背景全文重建索引 (RebuildIndexAsyncEvent)
-    Lucene-->>Admin: 5. 搜尋索引重建完畢，復原完成！
+    Admin->>VBear: 1. 點選快照「還原」並輸入快照短 ID 二次確認
+    VBear->>Filter: 2. 開啟 SystemRestoreState 全域維護模式
+    Users->>Filter: 任何 API 請求或登入嘗試
+    Filter-->>Users: 回傳 HTTP 503 SystemRestoring (踢出並顯示系統維護中)
+    VBear->>Disk: 3. 驗證快照含 vbear-db-backup.zip 並檢查磁碟剩餘空間
+    VBear->>Disk: 4. 執行 restic restore <snapshotId> 串流解壓至暫存目錄 (原生支援 Windows/Linux)
+    VBear->>Disk: 5. 將現有 storage/ 改名保留為 storage_pre_restore_<時間戳> 並套用新檔案
+    VBear->>VBear: 6. 還原 dump.sql + config.json (若 DB 還原失敗自動回滾 storage/)
+    VBear->>VBear: 7. 以還原後的金鑰重加密保留 Restic 設定、清空所有 Session、重建 Lucene 索引
+    VBear->>Filter: 8. 關閉維護模式 (刪除暫存解壓目錄；保留 storage_pre_restore_<時間戳>)
+    VBear-->>Admin: 9. 顯示還原完成與舊檔留存路徑 ➔ 導回登入頁
 ```
 
-### 復原步驟說明：
-1. **就位實體檔案**：
-   - **Docker**：將備份的檔案置於宿主機的 `./docs/data/storage/`。
-   - **Windows**：將備份的檔案置於 `%APPDATA%\VBear\Docs\storage`。
-2. **啟動系統**：
-   - 啟動 Docker 容器或啟動應用程式服務。
-3. **還原資料庫與組態**：
-   - 登入管理者帳號，進入「設置」➔「備份與還原」。
-   - 將先前下載的備份 ZIP（幾 MB）拖曳至還原區域，點擊「開始還原系統」。
-   - 系統將套用標準 ANSI SQL 還原所有資料表，並更新系統安全設定。
-4. **自動防呆與重建索引**：
-   - 系統已內建防呆保護：當備份 ZIP 內無 `storage/` 檔案時，**絕對不會清空既有實體磁碟檔案**。
-   - 資料庫還原成功後，Teedy 會自動觸發背景 `RebuildIndexAsyncEvent`，重新對磁碟上的所有實體檔案建立 Lucene 全文搜尋索引。
-5. **重新整理頁面**：
-   - 點擊「立即重新整理頁面」，所有文件、階層標籤、權限與搜尋功能即刻完全就緒。
+1. 在 **備份快照紀錄** 表格中（支援依備註、快照 ID、建立時間關鍵字搜尋與分頁）找到目標時間點的快照，點擊該列的 **「還原」** 按鈕。
+2. 核對快照 ID、建立時間、備份備註與路徑後，在確認欄**手動輸入該快照的短 ID**（例如 `f6462cca`），再點選 **「確定還原此快照」**。
+3. 還原期間系統自動提供以下保護：
+   - **全域維護模式**：所有其他線上使用者會立即被強制登出（`503 SystemRestoring`），新開啟登入頁者會看到 **「系統維護中：正在執行資料還原」** 提示並暫時鎖定登入；僅發起還原的管理者畫面會持續顯示階段進度。
+   - **跨平台原生大量還原**：透過 `restic restore` 多執行緒串流解壓（Docker、Linux 與 **Windows** 全部原生支援，完全不依賴 `restic mount` / FUSE）。
+   - **空間預檢與失敗回滾**：動手改檔前會先檢查磁碟剩餘空間與 DB 備份完整性；若資料庫還原中途失敗，會自動將原 `storage/` 回滾復原。
+   - **保守留存原實體檔案**：還原成功後，系統會自動清除暫存解壓目錄，但**刻意保留原本的 `storage_pre_restore_<yyyyMMdd_HHmmss>` 目錄**並在完成畫面與稽核紀錄顯示完整路徑；請於登入確認資料與附件皆正常後，手動刪除該目錄以釋放硬碟空間。
+
+### 3.4 換新主機災難復原 SOP（全程免碰指令列）
+當伺服器損毀或遷移至全新主機時：
+1. 將舊有的 Restic 備份目錄掛載／複製到新主機（Docker 掛 `./docs/backup:/backup`，Windows 可放 `D:\vbear-backup`）。
+2. 啟動新主機的 VBear，以 `admin` 登入並進入 **設置 ➔ 備份與還原**。
+3. 點擊 **「設定儲存庫與密碼」**，填入掛載的路徑與原本的 Restic 密碼並儲存（系統會驗證解鎖而不覆蓋任何舊快照）。
+4. 歷史快照清單立即顯示於網頁 ➔ 選擇最新（或指定時間點）快照點擊 **「還原」** 並輸入短 ID ➔ 資料庫與所有實體檔案一次復原完成！
+
+---
+
+## 4. 方案 B：輕量 ZIP ＋ 作業系統層級增量同步（二階段分離式）
+
+若您的環境檔案量達數百 GB 且已由外部備份工具管理 `storage/`，系統完整保留原本的二階段輕量備份流程。
+
+### 4.1 步驟一：由網頁後台下載資料庫與組態輕量 ZIP
+1. 以管理員身分登入 VBear ➔ **設置 ➔ 備份與還原**。
+2. 可選填簡短的 **備份備註**（上限 200 字元），再點選 **「下載備份檔案 (ZIP)」**。
+3. 系統以標準時間戳檔名即時串流產出包含 `dump.sql`、`config.json` 與 `manifest.json`（若有填寫備註會記錄於 `"note"` 欄位並寫入稽核日誌）的輕量壓縮檔（通常 < 5 MB）。
+
+### 4.2 步驟二：作業系統層級增量同步 `storage/`
+
+**Windows（Robocopy）：**
+```powershell
+robocopy "$env:APPDATA\VBear\Docs\storage" "D:\Backup\VBear\storage" /MIR /R:3 /W:5 /MT:8 /NP /LOG:"D:\Backup\VBear\backup.log"
+```
+
+**Docker / Linux（rsync）：**
+```bash
+rsync -avz --delete --progress ./docs/data/storage/ /backup/vbear/storage/
+```
+
+### 4.3 輕量 ZIP 還原流程
+1. 先將備份好的 `storage/` 實體檔案放回目標主機目錄（Docker 為 `./docs/data/storage`，Windows／Linux 為 `<data>\storage`）。
+2. 啟動系統並以 **直屬管理員** 登入 ➔ **設置 ➔ 備份與還原**。
+3. 將輕量 ZIP 拖入 **「還原備份」** 區塊並點擊 **「開始還原」**：
+   - **安全防呆**：當上傳的 ZIP 不含 `storage/` 時，系統**絕對不會清空**磁碟上既有的實體檔案。
+   - **維護模式保護**：ZIP 還原同樣會自動開啟全域維護模式（還原期間踢出其他線上使用者並對新登入者顯示「系統維護中」），完成後清空所有舊 Session 並於背景自動重建 Lucene 全文索引（`RebuildIndexAsyncEvent`）。

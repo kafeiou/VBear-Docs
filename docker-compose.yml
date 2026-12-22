@@ -12,3 +12,5 @@ services:
       DOCS_ADMIN_PASSWORD_INIT: "$$2a$$05$$PcMNUbJvsk7QHFSfEIDaIOjk1VI9/E7IPjTKx.jkjPxkx2EOKSoPS"
     volumes:
       - ./docs/data:/data
+      # 選填：掛載內建 Restic 備份儲存庫目錄（路徑與密碼請於「設置 → 備份與還原」UI 設定）
+      - ./docs/backup:/backup

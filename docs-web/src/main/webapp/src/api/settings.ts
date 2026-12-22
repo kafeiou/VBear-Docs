@@ -717,6 +717,85 @@ export async function uploadRestoreBackup(
   })
 }
 
+export interface ResticSnapshotItem {
+  id: string
+  short_id: string
+  time: string
+  hostname?: string
+  note?: string
+  tags?: string[]
+  paths?: string[]
+  total_size_bytes?: number
+}
+
+export interface ResticStatusData {
+  restic_installed?: boolean
+  restic_version?: string
+  restic_binary?: string
+  repository?: string
+  configured_repository?: string
+  default_repository?: string
+  password_configured?: boolean
+  enabled?: boolean
+  initialized?: boolean
+  repo_exists_on_disk?: boolean
+  running?: boolean
+  restoring?: boolean
+  last_operation?: 'NONE' | 'BACKUP' | 'RESTORE' | string
+  last_status?: 'IDLE' | 'RUNNING' | 'SUCCESS' | 'FAILED' | string
+  last_phase?: string
+  last_started_at?: number
+  last_finished_at?: number
+  last_message?: string
+  last_error?: string
+  last_snapshot_id?: string
+  last_data_added_bytes?: number
+  last_total_bytes?: number
+  last_requested_by?: string
+  last_note?: string
+  last_pre_restore_storage_path?: string
+  total_snapshots?: number
+  total_snapshots_all?: number
+  search_query?: string
+  page?: number
+  page_size?: number
+  snapshots?: ResticSnapshotItem[]
+}
+
+export async function getResticStatus(page = 1, pageSize = 10, q = ''): Promise<ResticStatusData> {
+  const params: Record<string, string | number> = { page, page_size: pageSize }
+  if (q.trim()) {
+    params.q = q.trim()
+  }
+  const { data } = await api.get<ResticStatusData>('/backup/restic/status', { params })
+  return data ?? {}
+}
+
+export async function saveResticConfig(payload: {
+  repository?: string
+  password: string
+  confirm_password: string
+}): Promise<void> {
+  await api.post('/backup/restic/config', toFormBody(payload))
+}
+
+export async function changeResticPassword(payload: {
+  old_password: string
+  new_password: string
+  confirm_new_password: string
+}): Promise<void> {
+  await api.post('/backup/restic/change_password', toFormBody(payload))
+}
+
+export async function runResticBackup(note = ''): Promise<void> {
+  const trimmed = note.trim()
+  await api.post('/backup/restic/run', toFormBody(trimmed ? { note: trimmed } : {}))
+}
+
+export async function restoreResticSnapshot(snapshotId: string): Promise<void> {
+  await api.post('/backup/restic/restore', toFormBody({ snapshot_id: snapshotId }))
+}
+
 // --- Plugins Management ---
 
 export interface ManagedPluginItem {
