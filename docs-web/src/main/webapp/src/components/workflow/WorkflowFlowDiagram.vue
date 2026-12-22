@@ -554,4 +554,114 @@ function renderComment(comment?: string): string {
   font-weight: 600;
   font-size: 0.78rem;
 }
+
+/* High-contrast Dark Mode Overrides */
+:global(html.dark) .fd-wrapper,
+:global(.dark) .fd-wrapper,
+:global(.app-dark) .fd-wrapper {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+:global(html.dark) .fd-arrow,
+:global(.dark) .fd-arrow {
+  color: #94a3b8;
+}
+
+:global(html.dark) .fd-col-parallel,
+:global(.dark) .fd-col-parallel {
+  border-color: #60a5fa;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+:global(html.dark) .fd-parallel-badge,
+:global(.dark) .fd-parallel-badge {
+  color: #93c5fd;
+}
+
+:global(html.dark) .fd-node,
+:global(.dark) .fd-node {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+:global(html.dark) .fd-node-name,
+:global(.dark) .fd-node-name {
+  color: #f8fafc;
+}
+
+:global(html.dark) .fd-node-head,
+:global(.dark) .fd-node-head,
+:global(html.dark) .fd-node-actor,
+:global(.dark) .fd-node-actor,
+:global(html.dark) .fd-node-date,
+:global(.dark) .fd-node-date,
+:global(html.dark) .fd-node-meta,
+:global(.dark) .fd-node-meta {
+  color: #cbd5e1;
+}
+
+:global(html.dark) .fd-node-initiator,
+:global(.dark) .fd-node-initiator {
+  background: #1e293b;
+  border-color: #94a3b8;
+}
+
+:global(html.dark) .fd-node-done,
+:global(.dark) .fd-node-done {
+  background: rgba(22, 163, 74, 0.22);
+  border-color: #4ade80;
+}
+
+:global(html.dark) .fd-node-notified,
+:global(.dark) .fd-node-notified,
+:global(html.dark) .fd-node-notify-design,
+:global(.dark) .fd-node-notify-design {
+  background: rgba(2, 132, 199, 0.22);
+  border-color: #38bdf8;
+}
+
+:global(html.dark) .fd-node-current,
+:global(.dark) .fd-node-current {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+}
+
+:global(html.dark) .fd-node-rejected,
+:global(.dark) .fd-node-rejected {
+  background: rgba(220, 38, 38, 0.24);
+  border-color: #f87171;
+}
+
+:global(html.dark) .fd-node-muted,
+:global(.dark) .fd-node-muted {
+  background: #1e293b;
+  border-color: #64748b;
+  opacity: 0.85;
+}
+
+:global(html.dark) .fd-detail-comment,
+:global(.dark) .fd-detail-comment,
+:global(html.dark) .fd-receipts-list li,
+:global(.dark) .fd-receipts-list li {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+:global(html.dark) .fd-receipts,
+:global(.dark) .fd-receipts {
+  border-top-color: #334155;
+}
+
+:global(html.dark) .fd-rec-read,
+:global(.dark) .fd-rec-read {
+  color: #4ade80;
+}
+
+:global(html.dark) .fd-rec-unread,
+:global(.dark) .fd-rec-unread {
+  color: #fbbf24;
+}
 </style>
