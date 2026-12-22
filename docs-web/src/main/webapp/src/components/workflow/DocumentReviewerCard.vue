@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
+import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import Textarea from 'primevue/textarea'
 import Tag from 'primevue/tag'
@@ -14,6 +15,7 @@ import {
   type ActiveRouteStep,
 } from '@/api/workflow'
 import { uploadFile } from '@/api/file'
+import { impersonateUser } from '@/api/user'
 import { extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useDirectoryStore } from '@/stores/directory'
@@ -54,6 +56,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const toast = useToast()
+const confirm = useConfirm()
 const authStore = useAuthStore()
 const directory = useDirectoryStore()
 const workspaceStore = useWorkspaceStore()
@@ -75,6 +78,42 @@ const rejectModel = reactive({
 })
 
 const hasParallelSteps = computed(() => (props.routeSteps?.length || 0) > 1)
+
+const canImpersonateStepTarget = computed(() =>
+  Boolean(
+    props.routeStep?.is_proxy
+    && authStore.isDirectAdmin
+    && props.routeStep.target?.type === 'USER'
+    && props.routeStep.target?.name
+    && props.routeStep.target.name !== 'UNASSIGNED',
+  ),
+)
+
+function onImpersonateStepTarget() {
+  const targetUsername = props.routeStep?.target?.name
+  if (!canImpersonateStepTarget.value || !targetUsername) return
+  const targetLabel = directory.getUserTooltip(targetUsername)
+  confirm.require({
+    header: t('settings.user.edit.impersonate_confirm_title'),
+    message: t('settings.user.edit.impersonate_confirm_message', { target: targetLabel }),
+    acceptLabel: t('settings.user.edit.impersonate_btn'),
+    rejectLabel: t('cancel'),
+    acceptClass: 'p-button-warn',
+    accept: async () => {
+      try {
+        await impersonateUser(targetUsername)
+        window.location.reload()
+      } catch (err) {
+        toast.add({
+          severity: 'error',
+          summary: t('settings.user.edit.impersonate_error_title'),
+          detail: extractApiError(err).message,
+          life: 5000,
+        })
+      }
+    },
+  })
+}
 
 function syncFromStep(step: ActiveRouteStep | undefined) {
   workflowComment.value = ''
@@ -358,6 +397,18 @@ async function confirmReject() {
       <Message v-if="routeStep.is_proxy" severity="warn" :closable="false" data-testid="rev-proxy-warning">
         <div><strong><i class="pi pi-shield" /> {{ t('document.view.workflow_proxy_mode') }}</strong></div>
         <div class="rev-proxy-hint">{{ t('document.view.workflow_proxy_hint') }}</div>
+        <div v-if="canImpersonateStepTarget" style="margin-top: 8px;">
+          <Button
+            type="button"
+            :label="t('settings.user.edit.impersonate_btn')"
+            icon="pi pi-user-edit"
+            severity="warn"
+            outlined
+            size="small"
+            data-testid="rev-proxy-impersonate-btn"
+            @click="onImpersonateStepTarget"
+          />
+        </div>
       </Message>
 
       <Message v-if="errorMsg" severity="error" closable @close="errorMsg = ''">
