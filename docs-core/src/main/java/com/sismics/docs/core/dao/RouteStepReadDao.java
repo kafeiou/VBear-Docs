@@ -75,10 +75,10 @@ public class RouteStepReadDao {
     public int markRouteReadByUser(String routeId, String userId) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         Query q = em.createNativeQuery(
-                "update T_ROUTE_STEP_READ r set r.RSR_READDATE_D = :now "
-                        + "where r.RSR_IDUSER_C = :userId "
-                        + "and r.RSR_READDATE_D is null "
-                        + "and r.RSR_IDROUTESTEP_C in ("
+                "update T_ROUTE_STEP_READ set RSR_READDATE_D = :now "
+                        + "where RSR_IDUSER_C = :userId "
+                        + "and RSR_READDATE_D is null "
+                        + "and RSR_IDROUTESTEP_C in ("
                         + "  select rs.RTP_ID_C from T_ROUTE_STEP rs where rs.RTP_IDROUTE_C = :routeId and rs.RTP_DELETEDATE_D is null"
                         + ")");
         q.setParameter("now", new Date());
