@@ -1021,7 +1021,7 @@ public class RouteModelResource extends BaseResource {
                 .build();
 
         JsonObject exportObj = Json.createObjectBuilder()
-                .add("schema_version", 1)
+                .add("schema_version", com.sismics.docs.core.model.jpa.RouteModelVersion.CURRENT_SCHEMA_VERSION)
                 .add("exported_at", java.time.Instant.now().toString())
                 .add("workflow", workflowObj)
                 .build();
@@ -1048,6 +1048,167 @@ public class RouteModelResource extends BaseResource {
             asciiFallback = "workflow";
         }
 
+        return Response.ok(sw.toString())
+                .header("Content-Disposition", "attachment; filename=\"" + asciiFallback + ".json\"; filename*=UTF-8''" + encodedFilename)
+                .build();
+    }
+
+    /**
+     * Lists archived historical versions for a workflow model with pagination.
+     */
+    @GET
+    @Path("{id: [a-z0-9\\-]+}/versions")
+    public Response listVersions(
+            @PathParam("id") String id,
+            @QueryParam("offset") Integer offsetParam,
+            @QueryParam("limit") Integer limitParam) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkWorkflowManager();
+        RouteModelDao dao = new RouteModelDao();
+        RouteModel current = dao.getActiveById(id);
+        if (current == null) {
+            throw new NotFoundException();
+        }
+        int offset = offsetParam != null ? Math.max(0, offsetParam) : 0;
+        int limit = limitParam != null ? Math.min(Math.max(1, limitParam), 100) : 10;
+        long total = dao.countVersions(id);
+        UserDao userDao = new UserDao();
+        JsonArrayBuilder arr = Json.createArrayBuilder();
+        for (com.sismics.docs.core.model.jpa.RouteModelVersion v : dao.listVersions(id, offset, limit)) {
+            String savedBy = "";
+            if (!Strings.isNullOrEmpty(v.getUserId())) {
+                User u = userDao.getById(v.getUserId());
+                if (u != null) {
+                    savedBy = !Strings.isNullOrEmpty(u.getName())
+                            ? u.getName().trim() + " (" + u.getUsername() + ")"
+                            : u.getUsername();
+                }
+            }
+            int stepCount = WorkflowFormUtil.parseArrayOrEmpty(v.getSteps()).size();
+            int fieldCount = WorkflowFormUtil.parseArrayOrEmpty(v.getFormFields()).size();
+            arr.add(Json.createObjectBuilder()
+                    .add("id", v.getId())
+                    .add("version", v.getVersion())
+                    .add("schema_version", Strings.isNullOrEmpty(v.getSchemaVersion())
+                            ? com.sismics.docs.core.model.jpa.RouteModelVersion.CURRENT_SCHEMA_VERSION
+                            : v.getSchemaVersion())
+                    .add("name", Strings.nullToEmpty(v.getName()))
+                    .add("category", Strings.nullToEmpty(v.getCategory()))
+                    .add("step_count", stepCount)
+                    .add("field_count", fieldCount)
+                    .add("saved_by", savedBy)
+                    .add("saved_at", v.getCreateDate() != null ? v.getCreateDate().getTime() : 0L));
+        }
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("current_version", current.getVersion())
+                .add("total", total)
+                .add("offset", offset)
+                .add("limit", limit)
+                .add("versions", arr)
+                .build()).build();
+    }
+
+    /**
+     * Returns full read-only snapshot details of an archived workflow version.
+     */
+    @GET
+    @Path("{id: [a-z0-9\\-]+}/versions/{version: [0-9]+}")
+    public Response getVersion(@PathParam("id") String id, @PathParam("version") int version) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkWorkflowManager();
+        RouteModelDao dao = new RouteModelDao();
+        com.sismics.docs.core.model.jpa.RouteModelVersion v = dao.findVersion(id, version);
+        if (v == null) {
+            throw new NotFoundException();
+        }
+        String savedBy = "";
+        if (!Strings.isNullOrEmpty(v.getUserId())) {
+            User u = new UserDao().getById(v.getUserId());
+            if (u != null) {
+                savedBy = !Strings.isNullOrEmpty(u.getName())
+                        ? u.getName().trim() + " (" + u.getUsername() + ")"
+                        : u.getUsername();
+            }
+        }
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("id", v.getId())
+                .add("version", v.getVersion())
+                .add("schema_version", Strings.isNullOrEmpty(v.getSchemaVersion())
+                        ? com.sismics.docs.core.model.jpa.RouteModelVersion.CURRENT_SCHEMA_VERSION
+                        : v.getSchemaVersion())
+                .add("name", Strings.nullToEmpty(v.getName()))
+                .add("category", Strings.nullToEmpty(v.getCategory()))
+                .add("header", Strings.nullToEmpty(v.getHeader()))
+                .add("footer", Strings.nullToEmpty(v.getFooter()))
+                .add("require_files", v.isRequireFiles())
+                .add("api_slug", Strings.nullToEmpty(v.getApiSlug()))
+                .add("form_fields", WorkflowFormUtil.parseArrayOrEmpty(v.getFormFields()))
+                .add("steps", WorkflowFormUtil.parseArrayOrEmpty(v.getSteps()))
+                .add("saved_by", savedBy)
+                .add("saved_at", v.getCreateDate() != null ? v.getCreateDate().getTime() : 0L)
+                .build()).build();
+    }
+
+    /**
+     * Exports an archived workflow version as a downloadable JSON file.
+     */
+    @GET
+    @Path("{id: [a-z0-9\\-]+}/versions/{version: [0-9]+}/export")
+    @Produces(jakarta.ws.rs.core.MediaType.APPLICATION_JSON)
+    public Response exportVersion(@PathParam("id") String id, @PathParam("version") int version) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkWorkflowManager();
+        com.sismics.docs.core.model.jpa.RouteModelVersion v = new RouteModelDao().findVersion(id, version);
+        if (v == null) {
+            throw new NotFoundException();
+        }
+        JsonObject workflowObj = Json.createObjectBuilder()
+                .add("name", Strings.nullToEmpty(v.getName()))
+                .add("category", Strings.nullToEmpty(v.getCategory()))
+                .add("header", Strings.nullToEmpty(v.getHeader()))
+                .add("footer", Strings.nullToEmpty(v.getFooter()))
+                .add("require_files", v.isRequireFiles())
+                .add("api_slug", Strings.nullToEmpty(v.getApiSlug()))
+                .add("form_fields", WorkflowFormUtil.parseArrayOrEmpty(v.getFormFields()))
+                .add("steps", WorkflowFormUtil.parseArrayOrEmpty(v.getSteps()))
+                .build();
+        JsonObject exportObj = Json.createObjectBuilder()
+                .add("schema_version", Strings.isNullOrEmpty(v.getSchemaVersion())
+                        ? com.sismics.docs.core.model.jpa.RouteModelVersion.CURRENT_SCHEMA_VERSION
+                        : v.getSchemaVersion())
+                .add("version", v.getVersion())
+                .add("exported_at", java.time.Instant.now().toString())
+                .add("workflow", workflowObj)
+                .build();
+
+        java.io.StringWriter sw = new java.io.StringWriter();
+        java.util.Map<String, Object> writerConfig = java.util.Collections.singletonMap(
+                jakarta.json.stream.JsonGenerator.PRETTY_PRINTING, Boolean.TRUE);
+        try (JsonWriter jw = Json.createWriterFactory(writerConfig).createWriter(sw)) {
+            jw.writeObject(exportObj);
+        }
+
+        String safeName = Strings.nullToEmpty(v.getName()).replaceAll("[\\\\/:*?\"<>|\\r\\n]+", "_").trim();
+        if (safeName.isEmpty()) {
+            safeName = "workflow";
+        }
+        String fileBase = safeName + "-v" + v.getVersion();
+        String encodedFilename;
+        try {
+            encodedFilename = java.net.URLEncoder.encode(fileBase + ".json", "UTF-8").replace("+", "%20");
+        } catch (Exception e) {
+            encodedFilename = "workflow-v" + v.getVersion() + ".json";
+        }
+        String asciiFallback = fileBase.replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (asciiFallback.replace("_", "").isEmpty()) {
+            asciiFallback = "workflow-v" + v.getVersion();
+        }
         return Response.ok(sw.toString())
                 .header("Content-Disposition", "attachment; filename=\"" + asciiFallback + ".json\"; filename*=UTF-8''" + encodedFilename)
                 .build();
@@ -1152,16 +1313,27 @@ public class RouteModelResource extends BaseResource {
             throw new ClientException("ValidationError", "Invalid JSON format");
         }
 
+        final String currentSchemaVersion = com.sismics.docs.core.model.jpa.RouteModelVersion.CURRENT_SCHEMA_VERSION;
+        String importedSchemaVersion = "";
         if (root.containsKey("schema_version") && !root.isNull("schema_version")) {
-            int schemaVersion;
-            try {
-                schemaVersion = root.getInt("schema_version");
-            } catch (Exception e) {
-                throw new ClientException("ValidationError", "Invalid schema_version");
+            JsonValue sv = root.get("schema_version");
+            if (sv.getValueType() == JsonValue.ValueType.STRING) {
+                importedSchemaVersion = ((JsonString) sv).getString().trim();
+            } else if (sv.getValueType() == JsonValue.ValueType.NUMBER) {
+                importedSchemaVersion = sv.toString().trim();
+            } else {
+                importedSchemaVersion = sv.toString().trim();
             }
-            if (schemaVersion != 1) {
-                throw new ClientException("ValidationError", "Unsupported schema_version: " + schemaVersion);
-            }
+        }
+        boolean schemaVersionMismatch = !currentSchemaVersion.equals(importedSchemaVersion);
+        JsonArrayBuilder schemaWarnings = Json.createArrayBuilder();
+        if (importedSchemaVersion.isEmpty()) {
+            schemaWarnings.add(Json.createObjectBuilder()
+                    .add("code", "MISSING_SCHEMA_VERSION"));
+        } else if (schemaVersionMismatch) {
+            schemaWarnings.add(Json.createObjectBuilder()
+                    .add("code", "VERSION_MISMATCH")
+                    .add("value", importedSchemaVersion));
         }
 
         JsonObject wfObj = (root.containsKey("workflow") && !root.isNull("workflow")
@@ -1281,8 +1453,36 @@ public class RouteModelResource extends BaseResource {
                 .add("steps", stepsArray)
                 .build();
 
+        // Check top-level workflow fields when schema version differs or is missing
+        if (schemaVersionMismatch) {
+            java.util.Set<String> expectedFields = new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+                    "category", "header", "footer", "require_files", "form_fields"));
+            for (String f : expectedFields) {
+                if (!wfObj.containsKey(f)) {
+                    schemaWarnings.add(Json.createObjectBuilder()
+                            .add("code", "MISSING_FIELD")
+                            .add("field", f));
+                }
+            }
+            java.util.Set<String> knownFields = new java.util.HashSet<>(java.util.Arrays.asList(
+                    "name", "category", "header", "footer", "require_files", "api_slug",
+                    "form_fields", "steps", "api_enabled", "webhook_url", "webhook_secret",
+                    "webhook_events", "webhook_api_only", "docx_append_history"));
+            for (String key : wfObj.keySet()) {
+                if (!knownFields.contains(key)) {
+                    schemaWarnings.add(Json.createObjectBuilder()
+                            .add("code", "UNKNOWN_FIELD")
+                            .add("field", key));
+                }
+            }
+        }
+
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("workflow", normalizedWorkflow)
+                .add("current_schema_version", currentSchemaVersion)
+                .add("imported_schema_version", importedSchemaVersion)
+                .add("schema_version_mismatch", schemaVersionMismatch)
+                .add("schema_warnings", schemaWarnings)
                 .add("name_conflict", nameConflict)
                 .add("suggested_name", suggestedName)
                 .add("api_slug_conflict", apiSlugConflict)

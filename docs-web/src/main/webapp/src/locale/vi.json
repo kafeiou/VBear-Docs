@@ -895,7 +895,11 @@
       "api_guide_fields": "Cấu trúc trường biểu mẫu hiện tại",
       "api_mode_self": "Tự khởi tạo",
       "api_mode_on_behalf": "Khởi tạo thay (Quản trị)",
-      "import_slug_conflict": "Mã API \"{slug}\" đã được sử dụng nên đã được xóa. Vui lòng đặt lại nếu cần."
+      "import_slug_conflict": "Mã API \"{slug}\" đã được sử dụng nên đã được xóa. Vui lòng đặt lại nếu cần.",
+      "import_schema_mismatch": "Phiên bản cấu trúc quy trình nhập vào ({imported}) khác với phiên bản hệ thống hiện tại ({current}). Vui lòng kiểm tra lại các trường trước khi lưu.",
+      "import_schema_missing": "Tệp nhập vào không ghi phiên bản cấu trúc (phiên bản hệ thống hiện tại: {current}). Đã tải ở chế độ tương thích, vui lòng kiểm tra lại các trường.",
+      "import_schema_missing_field": "Thiếu trường: {field} (sẽ dùng giá trị mặc định)",
+      "import_schema_unknown_field": "Trường không xác định: {field} (sẽ bị bỏ qua khi nhập)"
     },
     "security": {
       "enable_totp": "Bật xác thực hai yếu tố",
@@ -1796,7 +1800,15 @@
     "docx_download_starter_btn": "Tải mẫu .docx khởi đầu",
     "docx_ph_header": "Đầu trang (Header)",
     "docx_ph_footer": "Chân trang (Footer)",
-    "share_options_updated": "Đã cập nhật cài đặt chia sẻ công khai (liên kết giữ nguyên, áp dụng ngay)"
+    "share_options_updated": "Đã cập nhật cài đặt chia sẻ công khai (liên kết giữ nguyên, áp dụng ngay)",
+    "version_history_btn": "Lịch sử phiên bản",
+    "version_history_title": "Lịch sử phiên bản quy trình",
+    "version_history_empty": "Chưa có phiên bản cũ nào được lưu. Bản chụp sẽ được tự động lưu khi bạn cập nhật quy trình này.",
+    "version_history_current": "Hiện tại",
+    "version_history_current_label": "Phiên bản hiện tại: v{version}",
+    "version_history_export": "Xuất JSON",
+    "version_history_fields": "Trường biểu mẫu",
+    "version_history_steps": "Các bước duyệt"
   },
   "notify": {
     "button": "Gửi Email",

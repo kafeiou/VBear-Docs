@@ -171,8 +171,18 @@ export interface BuiltInTemplateItem {
   description?: string
 }
 
+export interface ImportSchemaWarning {
+  code: 'MISSING_SCHEMA_VERSION' | 'VERSION_MISMATCH' | 'MISSING_FIELD' | 'UNKNOWN_FIELD' | string
+  field?: string
+  value?: string
+}
+
 export interface ImportPreviewResult {
   workflow?: RouteModelItem & { steps?: RouteModelStep[] }
+  current_schema_version?: string
+  imported_schema_version?: string
+  schema_version_mismatch?: boolean
+  schema_warnings?: ImportSchemaWarning[]
   name_conflict?: boolean
   suggested_name?: string
   api_slug_conflict?: boolean
@@ -484,6 +494,65 @@ export function buildRouteModelTemplateStarterUrl(id: string): string {
   const lang = getActiveLocale() || 'en'
   const q = new URLSearchParams({ lang })
   return `api/routemodel/${encodeURIComponent(id)}/template/starter?${q.toString()}`
+}
+
+export interface WorkflowVersionSummary {
+  id: string
+  version: number
+  schema_version?: string
+  name: string
+  category?: string
+  step_count: number
+  field_count: number
+  saved_by?: string
+  saved_at: number
+}
+
+export interface WorkflowVersionDetail {
+  id: string
+  version: number
+  schema_version?: string
+  name: string
+  category?: string
+  header?: string
+  footer?: string
+  require_files: boolean
+  api_slug?: string
+  form_fields: WorkflowFormField[]
+  steps: RouteModelStep[]
+  saved_by?: string
+  saved_at: number
+}
+
+export async function listWorkflowVersions(
+  id: string,
+  offset = 0,
+  limit = 10,
+): Promise<{
+  current_version: number
+  total: number
+  offset: number
+  limit: number
+  versions: WorkflowVersionSummary[]
+}> {
+  const { data } = await api.get(`/routemodel/${encodeURIComponent(id)}/versions`, {
+    params: { offset, limit },
+  })
+  return data
+}
+
+export async function getWorkflowVersion(
+  id: string,
+  version: number,
+): Promise<WorkflowVersionDetail> {
+  const { data } = await api.get<WorkflowVersionDetail>(
+    `/routemodel/${encodeURIComponent(id)}/versions/${version}`,
+  )
+  return data
+}
+
+export function exportWorkflowVersionJsonUrl(id: string, version: number): string {
+  return `api/routemodel/${encodeURIComponent(id)}/versions/${version}/export`
 }
 
 export async function createRouteModel(payload: SaveRouteModelPayload): Promise<{ id: string }> {

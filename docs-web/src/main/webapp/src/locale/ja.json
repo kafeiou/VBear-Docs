@@ -895,7 +895,11 @@
       "api_guide_fields": "最新フォーム項目スキーマ",
       "api_mode_self": "本人起票",
       "api_mode_on_behalf": "代理起票（管理者）",
-      "import_slug_conflict": "API スラッグ「{slug}」は使用中のためクリアされました。必要に応じて再設定してください。"
+      "import_slug_conflict": "API スラッグ「{slug}」は使用中のためクリアされました。必要に応じて再設定してください。",
+      "import_schema_mismatch": "インポートしたワークフローの形式バージョン（{imported}）が現在のシステムバージョン（{current}）と異なります。保存前に各項目を確認してください。",
+      "import_schema_missing": "インポートファイルに形式バージョンが記載されていません（現在のバージョン：{current}）。互換モードで読み込みました。各項目を確認してください。",
+      "import_schema_missing_field": "不足している項目：{field}（既定値が適用されます）",
+      "import_schema_unknown_field": "不明な項目：{field}（インポート時に無視されます）"
     },
     "security": {
       "enable_totp": "二要素認証を有効化",
@@ -1796,7 +1800,15 @@
     "docx_download_starter_btn": "初期 .docx テンプレートをダウンロード",
     "docx_ph_header": "ヘッダー (Header)",
     "docx_ph_footer": "フッター (Footer)",
-    "share_options_updated": "公開共有設定を更新しました（URLは変わらず即座に反映されます）"
+    "share_options_updated": "公開共有設定を更新しました（URLは変わらず即座に反映されます）",
+    "version_history_btn": "バージョン履歴",
+    "version_history_title": "ワークフローのバージョン履歴",
+    "version_history_empty": "まだ過去バージョンの履歴がありません。次に更新して保存すると自動でスナップショットが保存されます。",
+    "version_history_current": "現行",
+    "version_history_current_label": "現在のバージョン：v{version}",
+    "version_history_export": "JSONをエクスポート",
+    "version_history_fields": "フォーム項目",
+    "version_history_steps": "承認ステップ"
   },
   "notify": {
     "button": "メール通知",

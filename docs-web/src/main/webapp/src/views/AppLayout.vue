@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useThemeStore } from '@/stores/theme'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { extractApiError } from '@/api/client'
 import type { EnabledPlugin } from '@/api/plugin'
 
 const { t } = useI18n()
@@ -116,11 +117,19 @@ async function handleRevertImpersonation() {
   revertingImpersonation.value = true
   try {
     await authStore.revertImpersonation()
-    await Promise.all([
+    await Promise.allSettled([
       workspaceStore.refreshWorkflowBadge(),
       workspaceStore.refreshEnabledPlugins(),
     ])
     await router.replace({ name: 'settings-user' })
+  } catch (err) {
+    const info = extractApiError(err)
+    toast.add({
+      severity: 'error',
+      summary: t('impersonation.revert_error_title'),
+      detail: info.message || t('impersonation.revert_error_message'),
+      life: 6000,
+    })
   } finally {
     revertingImpersonation.value = false
   }

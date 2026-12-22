@@ -895,7 +895,11 @@
       "api_guide_fields": "实时表单字段规格（保存即更新）",
       "api_mode_self": "本人发起",
       "api_mode_on_behalf": "指定账号代发起（管理员）",
-      "import_slug_conflict": "导入文件的 API 代码“{slug}”已被占用，已自动清空，请按需重新设置。"
+      "import_slug_conflict": "导入文件的 API 代码“{slug}”已被占用，已自动清空，请按需重新设置。",
+      "import_schema_mismatch": "导入文件的工作流格式版本（{imported}）与当前系统版本（{current}）不同，请确认字段设置后再保存。",
+      "import_schema_missing": "导入文件未标注工作流格式版本（当前系统版本：{current}），已自动兼容加载，请确认字段设置。",
+      "import_schema_missing_field": "缺少字段：{field}（将以默认值代入）",
+      "import_schema_unknown_field": "未识别字段：{field}（导入时将忽略）"
     },
     "security": {
       "enable_totp": "激活双重身份验证",
@@ -1796,7 +1800,15 @@
     "docx_download_starter_btn": "下载初始 .docx 模板",
     "docx_ph_header": "流程表头 (Header)",
     "docx_ph_footer": "流程表尾 (Footer)",
-    "share_options_updated": "已更新公开分享设置（链接不变，立即生效）"
+    "share_options_updated": "已更新公开分享设置（链接不变，立即生效）",
+    "version_history_btn": "版本记录",
+    "version_history_title": "工作流版本记录",
+    "version_history_empty": "暂无旧版记录。下次修改并保存此流程时，系统会自动保存修改前的只读快照。",
+    "version_history_current": "当前版本",
+    "version_history_current_label": "当前版本：v{version}",
+    "version_history_export": "导出此版本 JSON",
+    "version_history_fields": "表单字段",
+    "version_history_steps": "审批节点"
   },
   "notify": {
     "button": "Email 通知",

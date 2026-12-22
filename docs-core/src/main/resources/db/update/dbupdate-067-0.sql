@@ -1,0 +1,3 @@
+create table T_ROUTE_MODEL_VERSION (RMV_ID_C varchar(36) not null, RMV_IDROUTEMODEL_C varchar(36) not null, RMV_VERSION_N int not null, RMV_SCHEMAVERSION_C varchar(20) default '4.0' not null, RMV_NAME_C varchar(100) not null, RMV_CATEGORY_C varchar(100), RMV_HEADER_C varchar(4000), RMV_FOOTER_C varchar(4000), RMV_STEPS_C clob not null, RMV_FORMFIELDS_C clob, RMV_REQUIREFILES_B boolean default false not null, RMV_APISLUG_C varchar(100), RMV_IDUSER_C varchar(36), RMV_CREATEDATE_D timestamp not null, primary key (RMV_ID_C));
+create index IDX_RMV_MODEL on T_ROUTE_MODEL_VERSION (RMV_IDROUTEMODEL_C, RMV_VERSION_N);
+update T_CONFIG set CFG_VALUE_C = '67' where CFG_ID_C = 'DB_VERSION';

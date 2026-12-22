@@ -895,7 +895,11 @@
       "api_guide_fields": "Live Form Fields Schema",
       "api_mode_self": "Self Initiation",
       "api_mode_on_behalf": "On Behalf Of (Admin)",
-      "import_slug_conflict": "API slug \"{slug}\" is already in use and was cleared. Please set a new slug if needed."
+      "import_slug_conflict": "API slug \"{slug}\" is already in use and was cleared. Please set a new slug if needed.",
+      "import_schema_mismatch": "A versão do esquema do fluxo importado ({imported}) difere da versão atual ({current}). Revise os campos antes de salvar.",
+      "import_schema_missing": "O arquivo importado não informa a versão do esquema (versão atual: {current}). Carregado em modo de compatibilidade; revise os campos.",
+      "import_schema_missing_field": "Campo ausente: {field} (valor padrão será usado)",
+      "import_schema_unknown_field": "Campo não reconhecido: {field} (será ignorado)"
     },
     "security": {
       "enable_totp": "Ativar autenticação de dois fatores",
@@ -1796,7 +1800,15 @@
     "docx_download_starter_btn": "Download Starter .docx",
     "docx_ph_header": "Workflow Header",
     "docx_ph_footer": "Workflow Footer",
-    "share_options_updated": "Public share settings updated (same link, effective immediately)"
+    "share_options_updated": "Public share settings updated (same link, effective immediately)",
+    "version_history_btn": "Version History",
+    "version_history_title": "Workflow Version History",
+    "version_history_empty": "No archived previous versions yet. Previous snapshots are saved automatically when you update this workflow.",
+    "version_history_current": "Current",
+    "version_history_current_label": "Current version: v{version}",
+    "version_history_export": "Export JSON",
+    "version_history_fields": "Form Fields",
+    "version_history_steps": "Approval Steps"
   },
   "notify": {
     "button": "Email Notify",

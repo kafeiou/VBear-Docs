@@ -5,6 +5,7 @@ import com.sismics.docs.core.constant.AuditLogType;
 import com.sismics.docs.core.dao.criteria.RouteModelCriteria;
 import com.sismics.docs.core.dao.dto.RouteModelDto;
 import com.sismics.docs.core.model.jpa.RouteModel;
+import com.sismics.docs.core.model.jpa.RouteModelVersion;
 import com.sismics.docs.core.util.AuditLogUtil;
 import com.sismics.docs.core.util.SecurityUtil;
 import com.sismics.docs.core.util.jpa.QueryParam;
@@ -64,6 +65,9 @@ public class RouteModelDao {
         q.setParameter("id", routeModel.getId());
         RouteModel routeModelDb = (RouteModel) q.getSingleResult();
 
+        // Snapshot the previous version before overwriting
+        snapshotVersion(em, routeModelDb, userId);
+
         // Update the route model and increment version number
         routeModelDb.setName(routeModel.getName());
         routeModelDb.setCategory(routeModel.getCategory());
@@ -85,6 +89,70 @@ public class RouteModelDao {
         AuditLogUtil.create(routeModelDb, AuditLogType.UPDATE, userId);
 
         return routeModelDb;
+    }
+
+    /**
+     * Persists an immutable snapshot of the current route model before it is overwritten.
+     */
+    private void snapshotVersion(EntityManager em, RouteModel prev, String actorUserId) {
+        RouteModelVersion snap = new RouteModelVersion()
+                .setId(UUID.randomUUID().toString())
+                .setRouteModelId(prev.getId())
+                .setVersion(prev.getVersion())
+                .setSchemaVersion(RouteModelVersion.CURRENT_SCHEMA_VERSION)
+                .setName(prev.getName())
+                .setCategory(prev.getCategory())
+                .setHeader(prev.getHeader())
+                .setFooter(prev.getFooter())
+                .setSteps(prev.getSteps())
+                .setFormFields(prev.getFormFields())
+                .setRequireFiles(prev.isRequireFiles())
+                .setApiSlug(prev.getApiSlug())
+                .setUserId(actorUserId)
+                .setCreateDate(new Date());
+        em.persist(snap);
+    }
+
+    /**
+     * Counts all archived historical versions for a route model.
+     */
+    public long countVersions(String routeModelId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Long cnt = em.createQuery(
+                "select count(v) from RouteModelVersion v where v.routeModelId = :id",
+                Long.class)
+                .setParameter("id", routeModelId)
+                .getSingleResult();
+        return cnt == null ? 0L : cnt;
+    }
+
+    /**
+     * Lists archived historical versions for a route model with pagination (newest first).
+     */
+    public List<RouteModelVersion> listVersions(String routeModelId, int offset, int limit) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        return em.createQuery(
+                "select v from RouteModelVersion v where v.routeModelId = :id order by v.version desc, v.createDate desc",
+                RouteModelVersion.class)
+                .setParameter("id", routeModelId)
+                .setFirstResult(Math.max(0, offset))
+                .setMaxResults(Math.min(Math.max(1, limit), 100))
+                .getResultList();
+    }
+
+    /**
+     * Finds a specific archived historical version for a route model.
+     */
+    public RouteModelVersion findVersion(String routeModelId, int version) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<RouteModelVersion> list = em.createQuery(
+                "select v from RouteModelVersion v where v.routeModelId = :id and v.version = :ver order by v.createDate desc",
+                RouteModelVersion.class)
+                .setParameter("id", routeModelId)
+                .setParameter("ver", version)
+                .setMaxResults(1)
+                .getResultList();
+        return list.isEmpty() ? null : list.get(0);
     }
 
     /**

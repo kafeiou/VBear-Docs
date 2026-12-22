@@ -895,7 +895,11 @@
       "api_guide_fields": "即時表單欄位規格（隨存檔自動更新）",
       "api_mode_self": "本人發起",
       "api_mode_on_behalf": "指定帳號代發起（管理者）",
-      "import_slug_conflict": "匯入檔案的 API 代碼「{slug}」已被佔用，系統已自動清空，請視需要重新設定。"
+      "import_slug_conflict": "匯入檔案的 API 代碼「{slug}」已被佔用，系統已自動清空，請視需要重新設定。",
+      "import_schema_mismatch": "匯入檔案的工作流程格式版本（{imported}）與目前系統版本（{current}）不同，請確認欄位設定後再儲存。",
+      "import_schema_missing": "匯入檔案未標示工作流程格式版本（目前系統版本：{current}），已自動相容載入，請確認欄位設定。",
+      "import_schema_missing_field": "缺少欄位：{field}（將以預設值代入）",
+      "import_schema_unknown_field": "未辨識欄位：{field}（匯入時將忽略）"
     },
     "security": {
       "enable_totp": "啟用雙因素驗證",
@@ -1796,7 +1800,15 @@
     "docx_download_starter_btn": "下載初始 .docx 範本",
     "docx_ph_header": "流程表頭 (Header)",
     "docx_ph_footer": "流程表尾 (Footer)",
-    "share_options_updated": "已更新公開分享設定（連結不變，立即生效）"
+    "share_options_updated": "已更新公開分享設定（連結不變，立即生效）",
+    "version_history_btn": "版本紀錄",
+    "version_history_title": "工作流程版本紀錄",
+    "version_history_empty": "尚無舊版紀錄。下次修改並儲存此流程時，系統會自動保存修改前的唯讀快照。",
+    "version_history_current": "目前版本",
+    "version_history_current_label": "目前版本：v{version}",
+    "version_history_export": "匯出此版本 JSON",
+    "version_history_fields": "表單欄位",
+    "version_history_steps": "簽核關卡"
   },
   "notify": {
     "button": "Email 通知",

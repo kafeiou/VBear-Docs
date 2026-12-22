@@ -46,6 +46,7 @@ import UserTargetPicker, { type SelectedTarget } from '@/components/UserTargetPi
 import WorkflowFormBuilder from '@/components/workflow/WorkflowFormBuilder.vue'
 import WorkflowDocxTemplatePanel from '@/components/workflow/WorkflowDocxTemplatePanel.vue'
 import WorkflowApiGuideDialog from '@/components/workflow/WorkflowApiGuideDialog.vue'
+import WorkflowVersionHistoryDialog from '@/components/workflow/WorkflowVersionHistoryDialog.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -77,6 +78,7 @@ const recheckOkMsg = ref(false)
 
 // API Guide & Webhook Test UI
 const apiGuideOpen = ref(false)
+const versionHistoryOpen = ref(false)
 const showWebhookSecret = ref(false)
 const webhookTesting = ref(false)
 const webhookTestResult = ref<{ status: string; http_status?: number; last_error?: string } | null>(null)
@@ -917,6 +919,17 @@ onMounted(() => {
           size="small"
           @click="apiGuideOpen = true"
         />
+        <Button
+          v-if="isEdit"
+          type="button"
+          :label="t('workflow.version_history_btn')"
+          icon="pi pi-history"
+          severity="secondary"
+          outlined
+          size="small"
+          data-testid="wf-version-history-btn"
+          @click="versionHistoryOpen = true"
+        />
         <a
           v-if="isEdit"
           :href="exportRouteModelJsonUrl(modelId)"
@@ -974,7 +987,37 @@ onMounted(() => {
         <Message v-if="recheckOkMsg" severity="success" :closable="false">
           {{ t('settings.workflow.import_recheck_ok') }}
         </Message>
-        <div v-if="draftPreview.name_conflict || draftPreview.api_slug_conflict" class="wf-draft-warnings">
+        <div v-if="draftPreview.schema_version_mismatch || draftPreview.name_conflict || draftPreview.api_slug_conflict" class="wf-draft-warnings">
+          <div v-if="draftPreview.schema_version_mismatch" class="wf-warn-line" data-testid="wf-schema-warning">
+            <i class="pi pi-exclamation-triangle" />
+            <span v-if="draftPreview.imported_schema_version">
+              {{ t('settings.workflow.import_schema_mismatch', {
+                imported: draftPreview.imported_schema_version,
+                current: draftPreview.current_schema_version || '4.0',
+              }) }}
+            </span>
+            <span v-else>
+              {{ t('settings.workflow.import_schema_missing', {
+                current: draftPreview.current_schema_version || '4.0',
+              }) }}
+            </span>
+          </div>
+          <ul
+            v-if="draftPreview.schema_warnings && draftPreview.schema_warnings.some((w) => w.code === 'MISSING_FIELD' || w.code === 'UNKNOWN_FIELD')"
+            style="margin: 4px 0 6px 1.5rem; padding: 0; font-size: 0.85rem;"
+          >
+            <li
+              v-for="(w, wIdx) in draftPreview.schema_warnings.filter((x) => x.code === 'MISSING_FIELD' || x.code === 'UNKNOWN_FIELD')"
+              :key="wIdx"
+            >
+              <span v-if="w.code === 'MISSING_FIELD'">
+                {{ t('settings.workflow.import_schema_missing_field', { field: w.field || '' }) }}
+              </span>
+              <span v-else>
+                {{ t('settings.workflow.import_schema_unknown_field', { field: w.field || '' }) }}
+              </span>
+            </li>
+          </ul>
           <div v-if="draftPreview.name_conflict" class="wf-warn-line">
             <i class="pi pi-exclamation-triangle" /> {{ t('settings.workflow.import_name_conflict') }}
           </div>
@@ -1784,6 +1827,13 @@ onMounted(() => {
 
     <WorkflowApiGuideDialog
       v-model:visible="apiGuideOpen"
+      :model-id="modelId"
+      :model-name="form.name"
+    />
+
+    <WorkflowVersionHistoryDialog
+      v-if="isEdit"
+      v-model:visible="versionHistoryOpen"
       :model-id="modelId"
       :model-name="form.name"
     />
