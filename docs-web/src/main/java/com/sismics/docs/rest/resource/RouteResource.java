@@ -993,6 +993,9 @@ public class RouteResource extends BaseResource {
             routeStepDao.create(routeStep);
         }
 
+        // Auto-process any leading NOTIFY / conditional / same-reviewer steps before returning active steps
+        advanceAndEvaluateNextSteps(documentId, route.getId(), routeStepDao, initiatorUserId, false, false);
+
         // Initialize ACLs & notifications on all leading active steps (single or parallel batch)
         List<RouteStepDto> leadingSteps = routeStepDao.getCurrentSteps(documentId);
         RoutingUtil.updateAclBatch(documentId, leadingSteps, java.util.Collections.emptyList(), initiatorUserId);
@@ -1307,6 +1310,9 @@ public class RouteResource extends BaseResource {
         ValidationUtil.validateRequired(transitionStr, "transition");
         comment = ValidationUtil.validateLength(comment, "comment", 1, 500, true);
         RouteStepTransition routeStepTransition = RouteStepTransition.valueOf(transitionStr);
+        if (routeStepDto.getType() == RouteStepType.NOTIFY) {
+            throw new ClientException("ValidationError", "NOTIFY steps are automatic and cannot be manually signed");
+        }
         if (routeStepDto.getType() == RouteStepType.VALIDATE && routeStepTransition != RouteStepTransition.VALIDATED
                 || routeStepDto.getType() == RouteStepType.APPROVE
                 && routeStepTransition != RouteStepTransition.APPROVED && routeStepTransition != RouteStepTransition.REJECTED) {
@@ -1424,6 +1430,9 @@ public class RouteResource extends BaseResource {
             int targetIdx = -1;
             for (int idx = lastRejectIdx + 1; idx < currentIdx; idx++) {
                 RouteStepDto candidate = allSteps.get(idx);
+                if (candidate.getType() == RouteStepType.NOTIFY) {
+                    continue;
+                }
                 boolean sameParallelBatch = completedParallelGroup != null
                         && completedParallelGroup.equals(candidate.getParallelGroup());
                 if (!sameParallelBatch && returnToStepId.equals(candidate.getId()) && candidate.getEndDateTimestamp() != null) {
@@ -1637,6 +1646,34 @@ public class RouteResource extends BaseResource {
                 lead.setTargetId(resolvedId);
             }
 
+            // Auto-trigger NOTIFY step(s): freeze recipients into T_ROUTE_STEP_READ, grant READ ACL, send email, and advance immediately
+            if (lead.getType() == RouteStepType.NOTIFY) {
+                com.sismics.docs.core.dao.RouteStepReadDao readDao = new com.sismics.docs.core.dao.RouteStepReadDao();
+                AclDao notifyAclDao = new AclDao();
+                for (RouteStepDto ns : nextBatch) {
+                    if (ns.getType() != RouteStepType.NOTIFY) {
+                        continue;
+                    }
+                    java.util.Set<String> recipientUserIds = resolveNotifyRecipientUserIds(ns, userDao);
+                    for (String rid : recipientUserIds) {
+                        readDao.create(ns.getId(), rid);
+                        if (!notifyAclDao.checkPermission(documentId, PermType.READ, java.util.Collections.singletonList(rid))) {
+                            com.sismics.docs.core.model.jpa.Acl acl = new com.sismics.docs.core.model.jpa.Acl();
+                            acl.setPerm(PermType.READ);
+                            acl.setType(com.sismics.docs.core.constant.AclType.USER);
+                            acl.setSourceId(documentId);
+                            acl.setTargetId(rid);
+                            notifyAclDao.create(acl, actorUserId);
+                        }
+                    }
+                    if (!recipientUserIds.isEmpty()) {
+                        RoutingUtil.sendRouteStepsEmail(documentId, java.util.Collections.singletonList(ns));
+                    }
+                    routeStepDao.endRouteStep(ns.getId(), RouteStepTransition.NOTIFIED, null, actorUserId, null);
+                }
+                continue;
+            }
+
             if (!isProxy && !fromParallelBatch && lead.getParallelGroup() == null
                     && lead.isSkipIfSameAsPrevious()
                     && !RoutingUtil.UNASSIGNED_TARGET_ID.equals(lead.getTargetId())
@@ -1647,6 +1684,30 @@ public class RouteResource extends BaseResource {
             }
             return;
         }
+    }
+
+    private java.util.Set<String> resolveNotifyRecipientUserIds(RouteStepDto step, UserDao userDao) {
+        java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+        if (step == null || Strings.isNullOrEmpty(step.getTargetId())
+                || RoutingUtil.UNASSIGNED_TARGET_ID.equals(step.getTargetId())) {
+            return ids;
+        }
+        String tType = step.getTargetType();
+        if (AclTargetType.GROUP.name().equalsIgnoreCase(tType)) {
+            List<com.sismics.docs.core.dao.dto.UserDto> members = userDao.findByCriteria(
+                    new com.sismics.docs.core.dao.criteria.UserCriteria().setGroupId(step.getTargetId()).setExcludeDisabled(true), null);
+            for (com.sismics.docs.core.dao.dto.UserDto m : members) {
+                if (m.getId() != null) {
+                    ids.add(m.getId());
+                }
+            }
+        } else {
+            User u = userDao.getById(step.getTargetId());
+            if (u != null && u.getDeleteDate() == null && u.getDisableDate() == null) {
+                ids.add(u.getId());
+            }
+        }
+        return ids;
     }
 
     private static JsonObject buildMergedCycleFormData(String routeId, RouteDao routeDao, RouteStepDao routeStepDao) {
@@ -2011,14 +2072,42 @@ public class RouteResource extends BaseResource {
                 break;
             }
         }
+        com.sismics.docs.core.dao.RouteStepReadDao routeStepReadDao = new com.sismics.docs.core.dao.RouteStepReadDao();
         JsonArrayBuilder stepsArr = Json.createArrayBuilder();
         for (RouteStepDto stepDto : stepList) {
             boolean isCurrentPending = stepDto.getId().equals(activeStepId);
             boolean canReassignStep = stepDto.getEndDateTimestamp() == null
+                    && stepDto.getType() != RouteStepType.NOTIFY
                     && (isWfMgr || (stepDto.isAllowReassign() && isCurrentPending
                             && !RoutingUtil.UNASSIGNED_TARGET_ID.equals(stepDto.getTargetId())
                             && targetIdList.contains(stepDto.getTargetId())));
-            stepsArr.add(stepDto.toJson().add("can_reassign", canReassignStep));
+            JsonObjectBuilder stepJson = stepDto.toJson().add("can_reassign", canReassignStep);
+            if (stepDto.getType() == RouteStepType.NOTIFY && stepDto.getEndDateTimestamp() != null) {
+                List<Object[]> recRows = routeStepReadDao.findRecipientsByStepId(stepDto.getId());
+                int readCnt = 0;
+                JsonArrayBuilder recArr = Json.createArrayBuilder();
+                for (Object[] r : recRows) {
+                    Date readDt = r[3] instanceof Date ? (Date) r[3] : null;
+                    if (readDt != null) {
+                        readCnt++;
+                    }
+                    JsonObjectBuilder rObj = Json.createObjectBuilder()
+                            .add("user_id", r[0] == null ? "" : String.valueOf(r[0]))
+                            .add("username", r[1] == null ? "" : String.valueOf(r[1]))
+                            .add("name", r[2] == null ? "" : String.valueOf(r[2]));
+                    if (readDt != null) {
+                        rObj.add("read_date", readDt.getTime());
+                    } else {
+                        rObj.addNull("read_date");
+                    }
+                    recArr.add(rObj);
+                }
+                stepJson.add("read_stats", Json.createObjectBuilder()
+                        .add("read_count", readCnt)
+                        .add("total_count", recRows.size())
+                        .add("recipients", recArr));
+            }
+            stepsArr.add(stepJson);
         }
         String status = computeRouteStatus(stepList);
         String creatorUserId = String.valueOf(header.get("creator_user_id"));
@@ -2737,8 +2826,111 @@ public class RouteResource extends BaseResource {
     }
 
     private static final java.util.Set<String> ALLOWED_FINISHED_TRANSITIONS = java.util.Set.of(
-            "APPROVED", "VALIDATED", "REJECTED", "CANCELLED", "SKIPPED"
+            "APPROVED", "VALIDATED", "REJECTED", "CANCELLED", "SKIPPED", "NOTIFIED"
     );
+
+    /**
+     * Lists workflows containing executed NOTIFY steps addressed to the current user.
+     */
+    @GET
+    @Path("notified")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response listNotified(
+            @QueryParam("read_status") String readStatus,
+            @QueryParam("offset") Integer offsetParam,
+            @QueryParam("limit") Integer limitParam) {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        String statusFilter = Strings.nullToEmpty(readStatus).trim().toLowerCase(java.util.Locale.ROOT);
+        if (!"unread".equals(statusFilter) && !"read".equals(statusFilter)) {
+            statusFilter = "all";
+        }
+        int offset = offsetParam != null ? Math.max(0, offsetParam) : 0;
+        int limit = limitParam != null ? Math.min(Math.max(1, limitParam), 100) : 20;
+
+        com.sismics.docs.core.dao.RouteStepReadDao readDao = new com.sismics.docs.core.dao.RouteStepReadDao();
+        long total = readDao.countNotifiedRoutesByUser(principal.getId(), statusFilter);
+        long unreadTotal = readDao.countUnreadByUserId(principal.getId());
+        List<Object[]> rows = readDao.findNotifiedRoutesByUser(principal.getId(), statusFilter, offset, limit);
+        JsonArrayBuilder arr = Json.createArrayBuilder();
+        for (Object[] r : rows) {
+            long lastNotified = r[6] instanceof Date ? ((Date) r[6]).getTime() : 0L;
+            long unreadCnt = r[7] instanceof Number ? ((Number) r[7]).longValue() : 0L;
+            long totalCnt = r[8] instanceof Number ? ((Number) r[8]).longValue() : 0L;
+            arr.add(Json.createObjectBuilder()
+                    .add("route_id", String.valueOf(r[0]))
+                    .add("document_id", String.valueOf(r[1]))
+                    .add("document_title", r[2] == null ? "" : String.valueOf(r[2]))
+                    .add("route_name", r[3] == null ? "" : String.valueOf(r[3]))
+                    .add("creator_username", r[4] == null ? "" : String.valueOf(r[4]))
+                    .add("creator_name", r[5] == null ? "" : String.valueOf(r[5]))
+                    .add("last_notified_at", lastNotified)
+                    .add("unread_count", unreadCnt)
+                    .add("total_count", totalCnt)
+                    .add("is_unread", unreadCnt > 0));
+        }
+        return Response.ok(Json.createObjectBuilder()
+                .add("total", total)
+                .add("unread_total", unreadTotal)
+                .add("offset", offset)
+                .add("limit", limit)
+                .add("routes", arr)
+                .build()).build();
+    }
+
+    /**
+     * Returns unread NOTIFY workflow count for the current user.
+     */
+    @GET
+    @Path("notified/unread_count")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response getNotifiedUnreadCount() {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        long count = new com.sismics.docs.core.dao.RouteStepReadDao().countUnreadByUserId(principal.getId());
+        return Response.ok(Json.createObjectBuilder().add("count", count).build()).build();
+    }
+
+    /**
+     * Marks all unread NOTIFY steps for the current user on a specific route as read.
+     */
+    @POST
+    @Path("{routeId: [a-z0-9\\-]+}/mark_notified_read")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response markNotifiedRead(@PathParam("routeId") String routeId) {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        com.sismics.docs.core.dao.RouteStepReadDao readDao = new com.sismics.docs.core.dao.RouteStepReadDao();
+        int updated = readDao.markRouteReadByUser(routeId, principal.getId());
+        long remaining = readDao.countUnreadByUserId(principal.getId());
+        return Response.ok(Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("updated", updated)
+                .add("unread_total", remaining)
+                .build()).build();
+    }
+
+    /**
+     * Marks all unread NOTIFY steps for the current user across all routes as read.
+     */
+    @POST
+    @Path("notified/mark_all_read")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response markAllNotifiedRead() {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        com.sismics.docs.core.dao.RouteStepReadDao readDao = new com.sismics.docs.core.dao.RouteStepReadDao();
+        int updated = readDao.markAllReadByUser(principal.getId());
+        return Response.ok(Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("updated", updated)
+                .add("unread_total", 0)
+                .build()).build();
+    }
 
     @GET
     @Path("{routeId: [a-z0-9\\-]+}/maintain")

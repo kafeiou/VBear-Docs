@@ -47,6 +47,7 @@ import WorkflowFormBuilder from '@/components/workflow/WorkflowFormBuilder.vue'
 import WorkflowDocxTemplatePanel from '@/components/workflow/WorkflowDocxTemplatePanel.vue'
 import WorkflowApiGuideDialog from '@/components/workflow/WorkflowApiGuideDialog.vue'
 import WorkflowVersionHistoryDialog from '@/components/workflow/WorkflowVersionHistoryDialog.vue'
+import WorkflowFlowDiagram from '@/components/workflow/WorkflowFlowDiagram.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -125,6 +126,7 @@ const targetHelpHtml = computed(() => DOMPurify.sanitize(t('settings.workflow.ed
 const stepTypeOptions = computed(() => [
   { value: 'VALIDATE' as const, label: t('settings.workflow.edit.type_validate') },
   { value: 'APPROVE' as const, label: t('settings.workflow.edit.type_approve') },
+  { value: 'NOTIFY' as const, label: t('settings.workflow.edit.type_notify') },
 ])
 
 const targetModeOptions = computed(() => [
@@ -214,12 +216,15 @@ const actionTypeOptions = computed(() => [
   { value: 'REMOVE_TAG' as const, label: t('action_type.REMOVE_TAG') },
 ])
 
-function defaultTransitionsForType(type: 'VALIDATE' | 'APPROVE'): StepTransition[] {
+function defaultTransitionsForType(type: 'VALIDATE' | 'APPROVE' | 'NOTIFY'): StepTransition[] {
   if (type === 'APPROVE') {
     return [
       { name: 'APPROVED', actions: [] },
       { name: 'REJECTED', actions: [] },
     ]
+  }
+  if (type === 'NOTIFY') {
+    return [{ name: 'NOTIFIED', actions: [] }]
   }
   return [{ name: 'VALIDATED', actions: [] }]
 }
@@ -278,7 +283,8 @@ function hydrateTarget(
 }
 
 function hydrateStep(raw: Partial<RouteModelStep>): RouteModelStep {
-  const stepType: 'VALIDATE' | 'APPROVE' = raw.type === 'APPROVE' ? 'APPROVE' : 'VALIDATE'
+  const stepType: 'VALIDATE' | 'APPROVE' | 'NOTIFY' =
+    raw.type === 'APPROVE' ? 'APPROVE' : raw.type === 'NOTIFY' ? 'NOTIFY' : 'VALIDATE'
   const transitions =
     Array.isArray(raw.transitions) && raw.transitions.length > 0
       ? raw.transitions.map((tr) => ({
@@ -347,11 +353,16 @@ function moveStep(idx: number, delta: number) {
   steps.value.splice(target, 0, item)
 }
 
-function onStepTypeChange(step: RouteModelStep, newType: 'VALIDATE' | 'APPROVE') {
+function onStepTypeChange(step: RouteModelStep, newType: 'VALIDATE' | 'APPROVE' | 'NOTIFY') {
   step.type = newType
   step.transitions = defaultTransitionsForType(newType)
   if (newType === 'APPROVE') {
     step.allow_reject = true
+  } else if (newType === 'NOTIFY') {
+    step.allow_reject = false
+    step.allow_upload = false
+    step.require_upload = false
+    step.form_fields = []
   } else {
     step.allow_reject = false
   }
@@ -1152,6 +1163,14 @@ onMounted(() => {
           />
         </div>
 
+        <!-- Designer Live Flowchart Preview -->
+        <WorkflowFlowDiagram
+          v-if="steps.length > 0"
+          mode="design"
+          :steps="steps"
+          style="margin-bottom: 10px;"
+        />
+
         <div
           v-for="(step, sIdx) in steps"
           :key="sIdx"
@@ -1346,7 +1365,7 @@ onMounted(() => {
               />
               <span>{{ t('settings.workflow.edit.allow_upload') }}</span>
             </label>
-            <label class="wf-inline-check">
+            <label v-if="step.type !== 'NOTIFY'" class="wf-inline-check">
               <Checkbox
                 :model-value="Boolean(step.require_upload)"
                 binary

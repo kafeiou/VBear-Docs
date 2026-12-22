@@ -29,5 +29,10 @@ public enum RouteStepTransition {
     /**
      * Route step automatically skipped (e.g., same reviewer as previous step).
      */
-    SKIPPED
+    SKIPPED,
+
+    /**
+     * Route step notification sent (non-blocking NOTIFY step).
+     */
+    NOTIFIED
 }

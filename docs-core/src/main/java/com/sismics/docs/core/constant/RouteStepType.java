@@ -14,5 +14,10 @@ public enum RouteStepType {
     /**
      * Simple validation step, no possible choice.
      */
-    VALIDATE
+    VALIDATE,
+
+    /**
+     * Notification-only step (no signing required; auto-notifies and immediately advances).
+     */
+    NOTIFY
 }

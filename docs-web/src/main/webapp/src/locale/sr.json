@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "Show / Hide Secret",
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
-        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON."
+        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
+        "type_notify": "Обавештење"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "Потврда",
-    "APPROVE": "Одобрење"
+    "APPROVE": "Одобрење",
+    "NOTIFY": "Обавештење"
   },
   "workflow_transition": {
     "APPROVED": "Одобрено",
     "REJECTED": "Одбијено",
     "VALIDATED": "Потврђено",
     "CANCELLED": "Cancelled",
-    "SKIPPED": "Skipped"
+    "SKIPPED": "Skipped",
+    "NOTIFIED": "Обавештено"
   },
   "validation": {
     "required": "Обавезно",
@@ -1553,7 +1556,14 @@
     "proxy_label": "Zamena",
     "auto_skipped_condition": "Auto-skipped (step condition not matched)",
     "auto_skipped_parallel_any": "Auto-skipped (completed by another parallel reviewer)",
-    "tab_webhooks": "Webhook Deliveries"
+    "tab_webhooks": "Webhook Deliveries",
+    "tab_notified": "Обавештења",
+    "notified_filter_all": "Сви",
+    "notified_filter_unread": "Непрочитано",
+    "notified_filter_read": "Прочитано",
+    "notified_mark_all_read": "Означи све прочитаним",
+    "notified_empty": "Нема обавештења",
+    "status_notified": "Обавештено"
   },
   "workflow_form": {
     "init_fields_title": "Поља почетног обрасца (опционо)",
@@ -1828,5 +1838,13 @@
     "sent_summary": "Sent to {count} user(s).",
     "skipped_no_email": "Skipped {count} without email.",
     "skipped_disabled": "Skipped {count} disabled user(s)."
+  },
+  "workflow_flow": {
+    "initiator": "Покретач",
+    "empty": "Нема корака",
+    "waiting": "На чекању",
+    "read": "Прочитано",
+    "unread": "Непрочитано",
+    "read_progress": "Прочитано {read}/{total}"
   }
 }

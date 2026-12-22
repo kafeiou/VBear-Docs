@@ -134,6 +134,24 @@
         "type": "GROUP",
         "name": "DCC"
       }
+    },
+    {
+      "type": "NOTIFY",
+      "name": "Veröffentlichungshinweis",
+      "allow_upload": false,
+      "require_upload": false,
+      "skip_if_same_as_previous": false,
+      "form_fields": [],
+      "transitions": [
+        {
+          "name": "NOTIFIED",
+          "actions": []
+        }
+      ],
+      "target": {
+        "type": "GROUP",
+        "name": "DCC"
+      }
     }
   ]
 }

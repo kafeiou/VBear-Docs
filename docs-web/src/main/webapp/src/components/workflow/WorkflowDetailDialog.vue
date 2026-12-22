@@ -15,6 +15,7 @@ import {
   buildRouteSharePdfUrl,
   cancelRoute,
   getRouteDetail,
+  markRouteNotifiedRead,
   reassignRouteStep,
   toggleRouteShare,
   type RouteDetail,
@@ -28,6 +29,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import UserTargetPicker, { type SelectedTarget } from '@/components/UserTargetPicker.vue'
 import WorkflowFormRenderer from './WorkflowFormRenderer.vue'
 import WorkflowExportMenu from './WorkflowExportMenu.vue'
+import WorkflowFlowDiagram from './WorkflowFlowDiagram.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -79,8 +81,9 @@ const shareUrl = computed(() =>
   detail.value?.share_token ? buildRouteSharePdfUrl(detail.value.share_token) : '',
 )
 
-function statusSeverity(status?: string): 'success' | 'danger' | 'secondary' | 'warn' {
+function statusSeverity(status?: string): 'success' | 'danger' | 'secondary' | 'info' | 'warn' {
   if (status === 'COMPLETED' || status === 'APPROVED' || status === 'VALIDATED') return 'success'
+  if (status === 'NOTIFIED') return 'info'
   if (status === 'REJECTED') return 'danger'
   if (status === 'CANCELLED' || status === 'SKIPPED') return 'secondary'
   return 'warn'
@@ -118,6 +121,16 @@ async function loadDetail() {
   try {
     await directory.ensureLoaded()
     detail.value = await getRouteDetail(props.routeId)
+    if (detail.value?.steps?.some((s) => s.type === 'NOTIFY' && s.end_date)) {
+      markRouteNotifiedRead(props.routeId)
+        .then(async (res) => {
+          if (res.updated > 0) {
+            detail.value = await getRouteDetail(props.routeId)
+            emit('updated')
+          }
+        })
+        .catch(() => {})
+    }
   } catch (err) {
     errorMsg.value = extractApiError(err).message || t('workflow_center.load_error')
   } finally {
@@ -303,6 +316,18 @@ watch(
         :fields="detail.form_fields"
         :model-value="detail.form_data || {}"
         :readonly="true"
+      />
+
+      <!-- Visual Flowchart Diagram -->
+      <WorkflowFlowDiagram
+        mode="runtime"
+        :initiator="{
+          username: detail.creator_username,
+          name: detail.creator_name,
+          created_at: detail.create_date,
+        }"
+        :steps="detail.steps"
+        :route-status="detail.status"
       />
 
       <!-- Steps Timeline Table -->

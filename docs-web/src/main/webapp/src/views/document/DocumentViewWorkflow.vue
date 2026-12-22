@@ -19,6 +19,7 @@ import {
   cancelRoute,
   getDocumentRoutes,
   listRouteModels,
+  markRouteNotifiedRead,
   reassignRouteStep,
   startRoute,
   toggleRouteShare,
@@ -46,6 +47,7 @@ import WorkflowPicker from '@/components/workflow/WorkflowPicker.vue'
 import WorkflowFormRenderer from '@/components/workflow/WorkflowFormRenderer.vue'
 import WorkflowExportMenu from '@/components/workflow/WorkflowExportMenu.vue'
 import WorkflowMaintainDialog from '@/components/workflow/WorkflowMaintainDialog.vue'
+import WorkflowFlowDiagram from '@/components/workflow/WorkflowFlowDiagram.vue'
 
 const props = defineProps<{
   document: DocumentDetail
@@ -159,8 +161,9 @@ function canMaintainRoute(r: RouteDetail): boolean {
   )
 }
 
-function statusSeverity(status?: string): 'success' | 'danger' | 'secondary' | 'warn' {
+function statusSeverity(status?: string): 'success' | 'danger' | 'secondary' | 'info' | 'warn' {
   if (status === 'COMPLETED' || status === 'APPROVED' || status === 'VALIDATED') return 'success'
+  if (status === 'NOTIFIED') return 'info'
   if (status === 'REJECTED') return 'danger'
   if (status === 'CANCELLED' || status === 'SKIPPED') return 'secondary'
   return 'warn'
@@ -216,6 +219,9 @@ async function loadRoutes() {
       const id = routeIdOf(r)
       if (r.status === 'PENDING' && expandedRoutes[id] === undefined) {
         expandedRoutes[id] = true
+      }
+      if (r.steps?.some((s) => s.type === 'NOTIFY' && s.end_date) && id) {
+        markRouteNotifiedRead(id).catch(() => {})
       }
     }
   } finally {
@@ -635,6 +641,18 @@ onMounted(async () => {
           :fields="r.form_fields"
           :model-value="r.form_data || {}"
           :readonly="true"
+        />
+
+        <WorkflowFlowDiagram
+          mode="runtime"
+          :initiator="{
+            username: r.creator_username,
+            name: r.creator_name,
+            created_at: r.create_date,
+          }"
+          :steps="r.steps || []"
+          :route-status="r.status"
+          style="margin-bottom: 10px;"
         />
 
         <div class="doc-wf-table-scroll">

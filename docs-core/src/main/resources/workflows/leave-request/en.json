@@ -128,6 +128,24 @@
         "type": "GROUP",
         "name": "HR"
       }
+    },
+    {
+      "type": "NOTIFY",
+      "name": "Approval Notice (Deputy)",
+      "allow_upload": false,
+      "require_upload": false,
+      "skip_if_same_as_previous": false,
+      "form_fields": [],
+      "transitions": [
+        {
+          "name": "NOTIFIED",
+          "actions": []
+        }
+      ],
+      "target": {
+        "type": "FORM_USER",
+        "name": "deputy"
+      }
     }
   ]
 }

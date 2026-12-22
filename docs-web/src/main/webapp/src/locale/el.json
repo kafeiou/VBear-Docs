@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "Show / Hide Secret",
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
-        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON."
+        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
+        "type_notify": "Ειδοποίηση"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "Επαλήθευση",
-    "APPROVE": "Αποδοχή"
+    "APPROVE": "Αποδοχή",
+    "NOTIFY": "Ειδοποίηση"
   },
   "workflow_transition": {
     "APPROVED": "Εγκρίθηκε",
     "REJECTED": "Απορρίφθηκε",
     "VALIDATED": "Επαληθεύτηκε",
     "CANCELLED": "Cancelled",
-    "SKIPPED": "Skipped"
+    "SKIPPED": "Skipped",
+    "NOTIFIED": "Ειδοποιήθηκε"
   },
   "validation": {
     "required": "Απαιτείται",
@@ -1553,7 +1556,14 @@
     "proxy_label": "Αναπλήρωση",
     "auto_skipped_condition": "Auto-skipped (step condition not matched)",
     "auto_skipped_parallel_any": "Auto-skipped (completed by another parallel reviewer)",
-    "tab_webhooks": "Webhook Deliveries"
+    "tab_webhooks": "Webhook Deliveries",
+    "tab_notified": "Ειδοποιήσεις",
+    "notified_filter_all": "Όλα",
+    "notified_filter_unread": "Μη αναγνωσμένα",
+    "notified_filter_read": "Αναγνωσμένα",
+    "notified_mark_all_read": "Σήμανση όλων αναγνωσμένων",
+    "notified_empty": "Δεν υπάρχουν ειδοποιήσεις",
+    "status_notified": "Ειδοποιήθηκε"
   },
   "workflow_form": {
     "init_fields_title": "Πεδία φόρμας έναρξης (προαιρετικό)",
@@ -1828,5 +1838,13 @@
     "sent_summary": "Sent to {count} user(s).",
     "skipped_no_email": "Skipped {count} without email.",
     "skipped_disabled": "Skipped {count} disabled user(s)."
+  },
+  "workflow_flow": {
+    "initiator": "Εκκινητής",
+    "empty": "Δεν υπάρχουν βήματα",
+    "waiting": "Αναμονή",
+    "read": "Αναγνώστηκε",
+    "unread": "Μη αναγνωσμένο",
+    "read_progress": "Αναγνώστηκαν {read}/{total}"
   }
 }

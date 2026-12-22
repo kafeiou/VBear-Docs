@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "Show / Hide Secret",
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
-        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON."
+        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
+        "type_notify": "Notificar"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "Validação",
-    "APPROVE": "Aprovação"
+    "APPROVE": "Aprovação",
+    "NOTIFY": "Notificar"
   },
   "workflow_transition": {
     "APPROVED": "Aprovado",
     "REJECTED": "Rejeitado",
     "VALIDATED": "Validado",
     "CANCELLED": "Cancelled",
-    "SKIPPED": "Skipped"
+    "SKIPPED": "Skipped",
+    "NOTIFIED": "Notificado"
   },
   "validation": {
     "required": "Obrigatório",
@@ -1553,7 +1556,14 @@
     "proxy_label": "Substituição",
     "auto_skipped_condition": "Auto-skipped (step condition not matched)",
     "auto_skipped_parallel_any": "Auto-skipped (completed by another parallel reviewer)",
-    "tab_webhooks": "Webhook Deliveries"
+    "tab_webhooks": "Webhook Deliveries",
+    "tab_notified": "Notificados",
+    "notified_filter_all": "Todos",
+    "notified_filter_unread": "Não lidos",
+    "notified_filter_read": "Lidos",
+    "notified_mark_all_read": "Marcar tudo lido",
+    "notified_empty": "Sem notificações",
+    "status_notified": "Notificado"
   },
   "workflow_form": {
     "init_fields_title": "Campos do formulário inicial (opcional)",
@@ -1828,5 +1838,13 @@
     "sent_summary": "Sent to {count} user(s).",
     "skipped_no_email": "Skipped {count} without email.",
     "skipped_disabled": "Skipped {count} disabled user(s)."
+  },
+  "workflow_flow": {
+    "initiator": "Iniciador",
+    "empty": "Sem etapas definidas",
+    "waiting": "Aguardando",
+    "read": "Lido",
+    "unread": "Não lido",
+    "read_progress": "Lidos {read}/{total}"
   }
 }

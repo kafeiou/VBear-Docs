@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "顯示／隱藏密鑰",
         "webhook_generate_secret": "隨機產生密鑰",
         "webhook_api_only": "僅限透過外部 API 發起的單據才觸發 Webhook 回呼",
-        "webhook_help": "於簽核異動後非同步推送完整快照 JSON，失敗自動重試 3 次（10秒／60秒／300秒）。匯入流程 JSON 時會自動清空 Webhook URL 與密鑰。"
+        "webhook_help": "於簽核異動後非同步推送完整快照 JSON，失敗自動重試 3 次（10秒／60秒／300秒）。匯入流程 JSON 時會自動清空 Webhook URL 與密鑰。",
+        "type_notify": "通知"
       },
       "export_json": "匯出 JSON",
       "import_json": "匯入 JSON",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "檢查",
-    "APPROVE": "核准"
+    "APPROVE": "核准",
+    "NOTIFY": "通知"
   },
   "workflow_transition": {
     "APPROVED": "核准",
     "REJECTED": "退回",
     "VALIDATED": "確認",
     "CANCELLED": "已取消",
-    "SKIPPED": "已略過"
+    "SKIPPED": "已略過",
+    "NOTIFIED": "已通知"
   },
   "validation": {
     "required": "必填",
@@ -1553,7 +1556,14 @@
     "proxy_label": "代簽",
     "auto_skipped_condition": "系統自動略過（不符合關卡條件）",
     "auto_skipped_parallel_any": "系統自動略過（平行會簽已由他人完成）",
-    "tab_webhooks": "Webhook 投遞紀錄"
+    "tab_webhooks": "Webhook 投遞紀錄",
+    "tab_notified": "通知我的",
+    "notified_filter_all": "全部",
+    "notified_filter_unread": "未讀",
+    "notified_filter_read": "已讀",
+    "notified_mark_all_read": "全部標記已讀",
+    "notified_empty": "目前沒有通知紀錄",
+    "status_notified": "已通知"
   },
   "workflow_form": {
     "init_fields_title": "發起表單元件（選填）",
@@ -1828,5 +1838,13 @@
     "sent_summary": "已寄出通知給 {count} 位帳號。",
     "skipped_no_email": "已略過 {count} 位無信箱帳號。",
     "skipped_disabled": "已略過 {count} 位停用帳號。"
+  },
+  "workflow_flow": {
+    "initiator": "發起人",
+    "empty": "尚未新增任何關卡",
+    "waiting": "等待中",
+    "read": "已讀",
+    "unread": "未讀",
+    "read_progress": "已讀 {read}/{total}"
   }
 }

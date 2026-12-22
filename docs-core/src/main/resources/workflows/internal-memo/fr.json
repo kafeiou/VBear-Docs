@@ -50,6 +50,24 @@
         "type": "FORM_TARGETS",
         "name": "recipients"
       }
+    },
+    {
+      "type": "NOTIFY",
+      "name": "Notification au responsable",
+      "allow_upload": false,
+      "require_upload": false,
+      "skip_if_same_as_previous": false,
+      "form_fields": [],
+      "transitions": [
+        {
+          "name": "NOTIFIED",
+          "actions": []
+        }
+      ],
+      "target": {
+        "type": "DIRECT_MANAGER",
+        "name": "DIRECT_MANAGER"
+      }
     }
   ]
 }

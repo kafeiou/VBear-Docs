@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "Hiện / Ẩn khóa",
         "webhook_generate_secret": "Tạo khóa ngẫu nhiên",
         "webhook_api_only": "Chỉ gửi Webhook cho quy trình khởi tạo qua API ngoài",
-        "webhook_help": "Gửi bất đồng bộ JSON có chữ ký và tự động thử lại 3 lần (10s / 60s / 300s)."
+        "webhook_help": "Gửi bất đồng bộ JSON có chữ ký và tự động thử lại 3 lần (10s / 60s / 300s).",
+        "type_notify": "Thông báo"
       },
       "export_json": "Xuất JSON",
       "import_json": "Nhập JSON",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "Kiểm tra",
-    "APPROVE": "Phê duyệt"
+    "APPROVE": "Phê duyệt",
+    "NOTIFY": "Thông báo"
   },
   "workflow_transition": {
     "APPROVED": "Đã phê duyệt",
     "REJECTED": "Đã từ chối",
     "VALIDATED": "Đã xác nhận",
     "CANCELLED": "Cancelled",
-    "SKIPPED": "Skipped"
+    "SKIPPED": "Skipped",
+    "NOTIFIED": "Đã thông báo"
   },
   "validation": {
     "required": "Bắt buộc nhập",
@@ -1553,7 +1556,14 @@
     "proxy_label": "Ký thay",
     "auto_skipped_condition": "Tự động bỏ qua (không khớp điều kiện bước)",
     "auto_skipped_parallel_any": "Tự động bỏ qua (đã được người duyệt song song khác hoàn tất)",
-    "tab_webhooks": "Nhật ký Webhook"
+    "tab_webhooks": "Nhật ký Webhook",
+    "tab_notified": "Thông báo",
+    "notified_filter_all": "Tất cả",
+    "notified_filter_unread": "Chưa đọc",
+    "notified_filter_read": "Đã đọc",
+    "notified_mark_all_read": "Đánh dấu tất cả đã đọc",
+    "notified_empty": "Chưa có thông báo nào",
+    "status_notified": "Đã thông báo"
   },
   "workflow_form": {
     "init_fields_title": "Trường biểu mẫu khởi tạo (tùy chọn)",
@@ -1828,5 +1838,13 @@
     "sent_summary": "Đã gửi tới {count} người dùng.",
     "skipped_no_email": "Bỏ qua {count} không có email.",
     "skipped_disabled": "Bỏ qua {count} tài khoản bị khóa."
+  },
+  "workflow_flow": {
+    "initiator": "Người khởi tạo",
+    "empty": "Chưa có bước nào",
+    "waiting": "Đang chờ",
+    "read": "Đã đọc",
+    "unread": "Chưa đọc",
+    "read_progress": "Đã đọc {read}/{total}"
   }
 }

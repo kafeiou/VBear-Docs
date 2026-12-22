@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "Show / Hide Secret",
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
-        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON."
+        "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
+        "type_notify": "Powiadom"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "Sprawdzenie",
-    "APPROVE": "Zatwierdzenie"
+    "APPROVE": "Zatwierdzenie",
+    "NOTIFY": "Powiadom"
   },
   "workflow_transition": {
     "APPROVED": "Zatwierdzony",
     "REJECTED": "odrzucony",
     "VALIDATED": "Sprawdzony",
     "CANCELLED": "Cancelled",
-    "SKIPPED": "Skipped"
+    "SKIPPED": "Skipped",
+    "NOTIFIED": "Powiadomiono"
   },
   "validation": {
     "required": "Wymagany",
@@ -1553,7 +1556,14 @@
     "proxy_label": "Zastępstwo",
     "auto_skipped_condition": "Auto-skipped (step condition not matched)",
     "auto_skipped_parallel_any": "Auto-skipped (completed by another parallel reviewer)",
-    "tab_webhooks": "Webhook Deliveries"
+    "tab_webhooks": "Webhook Deliveries",
+    "tab_notified": "Powiadomienia",
+    "notified_filter_all": "Wszystkie",
+    "notified_filter_unread": "Nieprzeczytane",
+    "notified_filter_read": "Przeczytane",
+    "notified_mark_all_read": "Oznacz wszystkie przeczytane",
+    "notified_empty": "Brak powiadomień",
+    "status_notified": "Powiadomiono"
   },
   "workflow_form": {
     "init_fields_title": "Pola formularza startowego (opcjonalne)",
@@ -1828,5 +1838,13 @@
     "sent_summary": "Sent to {count} user(s).",
     "skipped_no_email": "Skipped {count} without email.",
     "skipped_disabled": "Skipped {count} disabled user(s)."
+  },
+  "workflow_flow": {
+    "initiator": "Inicjator",
+    "empty": "Brak kroków",
+    "waiting": "Oczekuje",
+    "read": "Przeczytano",
+    "unread": "Nieprzeczytane",
+    "read_progress": "Przeczytano {read}/{total}"
   }
 }

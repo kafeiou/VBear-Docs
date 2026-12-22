@@ -107,12 +107,12 @@ export interface StepTransitionAction {
 }
 
 export interface StepTransition {
-  name: 'VALIDATED' | 'APPROVED' | 'REJECTED' | string
+  name: 'VALIDATED' | 'APPROVED' | 'REJECTED' | 'NOTIFIED' | string
   actions: StepTransitionAction[]
 }
 
 export interface RouteModelStep {
-  type: 'VALIDATE' | 'APPROVE'
+  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY'
   name: string
   target: StepTargetConfig
   multi_mode?: 'PARALLEL' | 'SEQUENTIAL'
@@ -232,6 +232,32 @@ export interface RouteStepReassignLog {
   reason?: string
 }
 
+export interface NotifyRecipientReceipt {
+  user_id: string
+  username: string
+  name?: string
+  read_date?: number | null
+}
+
+export interface NotifyReadStats {
+  read_count: number
+  total_count: number
+  recipients: NotifyRecipientReceipt[]
+}
+
+export interface NotifiedRouteItem {
+  route_id: string
+  document_id: string
+  document_title: string
+  route_name: string
+  creator_username: string
+  creator_name?: string
+  last_notified_at: number
+  unread_count: number
+  total_count: number
+  is_unread: boolean
+}
+
 export interface RouteStepDetail {
   id: string
   name: string
@@ -250,6 +276,7 @@ export interface RouteStepDetail {
   form_fields?: WorkflowFormField[]
   form_data?: Record<string, unknown>
   reassign_logs?: RouteStepReassignLog[]
+  read_stats?: NotifyReadStats | null
 }
 
 export interface ActiveRouteStep {
@@ -617,6 +644,44 @@ export async function getRouteModelApiSpec(idOrSlug: string): Promise<RouteModel
 
 export function getRouteModelOpenApiUrl(idOrSlug: string): string {
   return `api/routemodel/${encodeURIComponent(idOrSlug)}/api-spec?format=openapi`
+}
+
+export async function listNotifiedRoutes(
+  readStatus: 'all' | 'unread' | 'read' = 'all',
+  offset = 0,
+  limit = 20,
+): Promise<{
+  total: number
+  unread_total: number
+  offset: number
+  limit: number
+  routes: NotifiedRouteItem[]
+}> {
+  const { data } = await api.get('/route/notified', {
+    params: { read_status: readStatus, offset, limit },
+  })
+  return data
+}
+
+export async function getNotifiedUnreadCount(): Promise<number> {
+  const { data } = await api.get<{ count: number }>('/route/notified/unread_count')
+  return data?.count ?? 0
+}
+
+export async function markRouteNotifiedRead(
+  routeId: string,
+): Promise<{ updated: number; unread_total: number }> {
+  const { data } = await api.post<{ updated: number; unread_total: number }>(
+    `/route/${encodeURIComponent(routeId)}/mark_notified_read`,
+  )
+  return data
+}
+
+export async function markAllNotifiedRead(): Promise<{ updated: number; unread_total: number }> {
+  const { data } = await api.post<{ updated: number; unread_total: number }>(
+    '/route/notified/mark_all_read',
+  )
+  return data
 }
 
 export async function testRouteModelWebhook(

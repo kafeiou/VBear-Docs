@@ -293,6 +293,7 @@ public class RouteModelResource extends BaseResource {
             if (stepsJson.isEmpty()) {
                 throw new ClientException("ValidationError", "At least one step is required");
             }
+            int signingStepCount = 0;
             for (int i = 0; i < stepsJson.size(); i++) {
                 JsonObject step = stepsJson.getJsonObject(i);
                 for (String key : step.keySet()) {
@@ -449,7 +450,24 @@ public class RouteModelResource extends BaseResource {
                 // Transitions
                 List<RouteStepTransition> transitionsNames = Lists.newArrayList();
                 JsonArray transitions = step.getJsonArray("transitions");
-                if (type == RouteStepType.VALIDATE) {
+                if (type == RouteStepType.NOTIFY) {
+                    if (Boolean.TRUE.equals(allowRejectVal)) {
+                        throw new ClientException("ValidationError", "NOTIFY steps cannot enable allow_reject");
+                    }
+                    if (requireUpload) {
+                        throw new ClientException("ValidationError", "NOTIFY steps cannot enable require_upload");
+                    }
+                    if (step.containsKey("form_fields") && !step.isNull("form_fields")
+                            && step.get("form_fields").getValueType() == JsonValue.ValueType.ARRAY
+                            && !step.getJsonArray("form_fields").isEmpty()) {
+                        throw new ClientException("ValidationError", "NOTIFY steps cannot define form_fields");
+                    }
+                    if (transitions.size() > 1) {
+                        throw new ClientException("ValidationError", "NOTIFY steps may have at most one transition");
+                    }
+                    transitionsNames.add(RouteStepTransition.NOTIFIED);
+                } else if (type == RouteStepType.VALIDATE) {
+                    signingStepCount++;
                     if (Boolean.TRUE.equals(allowRejectVal)) {
                         throw new ClientException("ValidationError", "Only APPROVE steps may enable allow_reject");
                     }
@@ -458,6 +476,7 @@ public class RouteModelResource extends BaseResource {
                     }
                     transitionsNames.add(RouteStepTransition.VALIDATED);
                 } else if (type == RouteStepType.APPROVE) {
+                    signingStepCount++;
                     boolean effectiveAllowReject = allowRejectVal == null || allowRejectVal;
                     if (effectiveAllowReject) {
                         if (transitions.size() != 2) {
@@ -517,6 +536,9 @@ public class RouteModelResource extends BaseResource {
                         }
                     }
                 }
+            }
+            if (signingStepCount == 0) {
+                throw new ClientException("ValidationError", "Workflow must contain at least one APPROVE or VALIDATE step");
             }
         } catch (JsonException e) {
             throw new ClientException("ValidationError", "Steps data not valid");

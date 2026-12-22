@@ -861,7 +861,8 @@
         "webhook_toggle_secret": "シークレットを表示/非表示",
         "webhook_generate_secret": "ランダム生成",
         "webhook_api_only": "外部 API から起票された申請のみ Webhook を送信する",
-        "webhook_help": "承認イベント後に署名付きJSONスナップショットを非同期送信します（失敗時は10秒/60秒/300秒で最大3回自動再送）。"
+        "webhook_help": "承認イベント後に署名付きJSONスナップショットを非同期送信します（失敗時は10秒/60秒/300秒で最大3回自動再送）。",
+        "type_notify": "通知"
       },
       "export_json": "JSON エクスポート",
       "import_json": "JSON インポート",
@@ -1353,14 +1354,16 @@
   },
   "workflow_type": {
     "VALIDATE": "確認",
-    "APPROVE": "承認"
+    "APPROVE": "承認",
+    "NOTIFY": "通知"
   },
   "workflow_transition": {
     "APPROVED": "承認済み",
     "REJECTED": "却下",
     "VALIDATED": "確認済み",
     "CANCELLED": "キャンセル",
-    "SKIPPED": "スキップ"
+    "SKIPPED": "スキップ",
+    "NOTIFIED": "通知済み"
   },
   "validation": {
     "required": "必須項目です",
@@ -1553,7 +1556,14 @@
     "proxy_label": "代理承認",
     "auto_skipped_condition": "自動スキップ（ステップ条件不一致）",
     "auto_skipped_parallel_any": "自動スキップ（並列承認で他者が完了済）",
-    "tab_webhooks": "Webhook 配信履歴"
+    "tab_webhooks": "Webhook 配信履歴",
+    "tab_notified": "通知一覧",
+    "notified_filter_all": "すべて",
+    "notified_filter_unread": "未読",
+    "notified_filter_read": "既読",
+    "notified_mark_all_read": "すべて既読にする",
+    "notified_empty": "通知はありません",
+    "status_notified": "通知済み"
   },
   "workflow_form": {
     "init_fields_title": "開始フォーム項目（任意）",
@@ -1828,5 +1838,13 @@
     "sent_summary": "{count} 人に送信しました。",
     "skipped_no_email": "メール未登録の {count} 人をスキップしました。",
     "skipped_disabled": "無効な {count} 人をスキップしました。"
+  },
+  "workflow_flow": {
+    "initiator": "起票者",
+    "empty": "ステップがまだありません",
+    "waiting": "待機中",
+    "read": "既読",
+    "unread": "未読",
+    "read_progress": "既読 {read}/{total}"
   }
 }

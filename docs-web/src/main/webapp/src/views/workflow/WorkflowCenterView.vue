@@ -11,10 +11,14 @@ import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import {
   buildRouteExportPdfUrl,
+  getNotifiedUnreadCount,
+  listNotifiedRoutes,
   listRouteModels,
   listRoutes,
   listWebhookDeliveries,
+  markAllNotifiedRead,
   retryWebhookDelivery,
+  type NotifiedRouteItem,
   type RouteListItem,
   type RouteModelItem,
   type WebhookDeliveryItem,
@@ -40,9 +44,17 @@ const authStore = useAuthStore()
 const directory = useDirectoryStore()
 const workspaceStore = useWorkspaceStore()
 
-type ScopeTab = 'pending' | 'initiated' | 'reviewed' | 'all' | 'webhooks'
+type ScopeTab = 'pending' | 'notified' | 'initiated' | 'reviewed' | 'all' | 'webhooks'
 
 const scope = ref<ScopeTab>('pending')
+
+// Notified tab state
+const notifiedItems = ref<NotifiedRouteItem[]>([])
+const notifiedTotal = ref(0)
+const notifiedUnreadTotal = ref(0)
+const notifiedFilter = ref<'all' | 'unread' | 'read'>('all')
+const notifiedLoading = ref(false)
+const markingAllRead = ref(false)
 const dateFrom = ref('')
 const dateTo = ref('')
 const keyword = ref('')
@@ -187,6 +199,54 @@ async function selectScope(nextScope: ScopeTab) {
   if (nextScope === 'webhooks') {
     webhookOffset.value = 0
     await loadWebhookDeliveries()
+  } else if (nextScope === 'notified') {
+    await loadNotified()
+  } else {
+    await loadList()
+  }
+}
+
+async function refreshNotifiedUnread() {
+  try {
+    notifiedUnreadTotal.value = await getNotifiedUnreadCount()
+  } catch {
+    notifiedUnreadTotal.value = 0
+  }
+}
+
+async function loadNotified() {
+  notifiedLoading.value = true
+  try {
+    const res = await listNotifiedRoutes(notifiedFilter.value, 0, 50)
+    notifiedItems.value = res.routes || []
+    notifiedTotal.value = res.total || 0
+    notifiedUnreadTotal.value = res.unread_total || 0
+  } finally {
+    notifiedLoading.value = false
+  }
+}
+
+async function handleMarkAllRead() {
+  if (markingAllRead.value) return
+  markingAllRead.value = true
+  try {
+    await markAllNotifiedRead()
+    await loadNotified()
+  } finally {
+    markingAllRead.value = false
+  }
+}
+
+function openNotifiedDetail(it: NotifiedRouteItem) {
+  detailRouteId.value = it.route_id
+  detailFallbackTitle.value = it.document_title || it.route_name
+  detailOpen.value = true
+}
+
+async function onDetailUpdated() {
+  await refreshNotifiedUnread()
+  if (scope.value === 'notified') {
+    await loadNotified()
   } else {
     await loadList()
   }
@@ -197,7 +257,7 @@ function openManageTab() {
 }
 
 async function loadList() {
-  if (scope.value === 'webhooks') return
+  if (scope.value === 'webhooks' || scope.value === 'notified') return
   errorMsg.value = ''
   if (dateFrom.value && dateTo.value && dateFrom.value > dateTo.value) {
     errorMsg.value = t('workflow_center.invalid_date_range')
@@ -401,6 +461,7 @@ onMounted(async () => {
     appStore.refresh(),
     directory.ensureLoaded(),
     workspaceStore.refreshWorkflowBadge(),
+    refreshNotifiedUnread(),
     listRouteModels({ sort_column: 1, asc: true })
       .then((m) => {
         allModels.value = m
@@ -455,6 +516,23 @@ onMounted(async () => {
           v-if="workspaceStore.pendingWorkflowCount > 0"
           :value="workspaceStore.pendingWorkflowCount"
           severity="danger"
+        />
+      </button>
+
+      <button
+        type="button"
+        class="wf-tab"
+        :class="{ active: !isManageTab && scope === 'notified' }"
+        data-testid="wf-tab-notified"
+        @click="selectScope('notified')"
+      >
+        <i class="pi pi-bell" />
+        <span>{{ t('workflow_center.tab_notified') }}</span>
+        <Badge
+          v-if="notifiedUnreadTotal > 0"
+          :value="notifiedUnreadTotal"
+          severity="info"
+          data-testid="wf-notified-badge"
         />
       </button>
 
@@ -525,6 +603,85 @@ onMounted(async () => {
     <!-- Tab 5: Workflow Manage / Designer Child Routes -->
     <div v-if="isManageTab">
       <RouterView />
+    </div>
+
+    <!-- Tab: Notified (Informational NOTIFY steps) -->
+    <div v-else-if="scope === 'notified'" class="wf-tab-panel" data-testid="wf-notified-panel">
+      <div class="wf-filter-bar" style="justify-content: space-between;">
+        <div style="display: flex; gap: 6px;">
+          <Button
+            type="button"
+            size="small"
+            :outlined="notifiedFilter !== 'all'"
+            :label="t('workflow_center.notified_filter_all')"
+            @click="notifiedFilter = 'all'; loadNotified()"
+          />
+          <Button
+            type="button"
+            size="small"
+            :outlined="notifiedFilter !== 'unread'"
+            :label="t('workflow_center.notified_filter_unread')"
+            @click="notifiedFilter = 'unread'; loadNotified()"
+          />
+          <Button
+            type="button"
+            size="small"
+            :outlined="notifiedFilter !== 'read'"
+            :label="t('workflow_center.notified_filter_read')"
+            @click="notifiedFilter = 'read'; loadNotified()"
+          />
+        </div>
+        <Button
+          v-if="notifiedUnreadTotal > 0"
+          type="button"
+          size="small"
+          severity="secondary"
+          outlined
+          icon="pi pi-check-square"
+          :loading="markingAllRead"
+          :label="t('workflow_center.notified_mark_all_read')"
+          data-testid="wf-notified-mark-all-btn"
+          @click="handleMarkAllRead"
+        />
+      </div>
+
+      <div v-if="notifiedLoading" class="wf-empty">{{ t('loading') }}</div>
+      <div v-else-if="notifiedItems.length === 0" class="wf-empty">
+        {{ t('workflow_center.notified_empty') }}
+      </div>
+      <div v-else class="wf-table-scroll">
+        <table class="wf-table">
+          <thead>
+            <tr>
+              <th>{{ t('workflow_center.col_status') }}</th>
+              <th>{{ t('workflow_center.col_document') }}</th>
+              <th>{{ t('workflow_center.col_workflow') }}</th>
+              <th>{{ t('workflow_center.col_initiator') }}</th>
+              <th>{{ t('workflow_center.col_date') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="it in notifiedItems"
+              :key="it.route_id"
+              :class="{ 'wf-notified-unread-row': it.is_unread }"
+              style="cursor: pointer;"
+              @click="openNotifiedDetail(it)"
+            >
+              <td>
+                <Tag
+                  :severity="it.is_unread ? 'info' : 'secondary'"
+                  :value="it.is_unread ? t('workflow_flow.unread') : t('workflow_flow.read')"
+                />
+              </td>
+              <td><strong>{{ it.document_title }}</strong></td>
+              <td>{{ it.route_name }}</td>
+              <td>{{ directory.formatUserDisplay(it.creator_username, it.creator_name) }}</td>
+              <td>{{ it.last_notified_at ? formatDateTime(it.last_notified_at) : '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Tab 6: Webhook Deliveries Monitor -->
@@ -1099,7 +1256,7 @@ onMounted(async () => {
       v-model:visible="detailOpen"
       :route-id="detailRouteId"
       :fallback-title="detailFallbackTitle"
-      @updated="loadList"
+      @updated="onDetailUpdated"
     />
 
     <WorkflowMaintainDialog
