@@ -1671,8 +1671,7 @@ public class UserResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
-        RoleBaseFunctionDao roleBaseFunctionDao = new RoleBaseFunctionDao();
-        Set<String> impersonatorFunctions = roleBaseFunctionDao.findByRoleId(Sets.newHashSet(impersonator.getRoleId()));
+        Set<String> impersonatorFunctions = getEffectiveBaseFunctions(impersonator);
         if (impersonatorFunctions == null || !impersonatorFunctions.contains(BaseFunction.ADMIN.name())) {
             try {
                 authenticationTokenDao.delete(currentToken.getId());
@@ -1724,6 +1723,25 @@ public class UserResource extends BaseResource {
             return null;
         }
         return new AuthenticationTokenDao().get(authToken);
+    }
+
+    /**
+     * Resolves a user's effective base functions (direct role + all inherited group roles recursively),
+     * matching {@link com.sismics.util.filter.SecurityFilter}.
+     */
+    private Set<String> getEffectiveBaseFunctions(User user) {
+        Set<String> roleIds = Sets.newHashSet();
+        if (user.getRoleId() != null) {
+            roleIds.add(user.getRoleId());
+        }
+        List<GroupDto> groups = new GroupDao().findByCriteria(
+                new GroupCriteria().setUserId(user.getId()).setRecursive(true), null);
+        for (GroupDto g : groups) {
+            if (g.getRoleId() != null) {
+                roleIds.add(g.getRoleId());
+            }
+        }
+        return new RoleBaseFunctionDao().findByRoleId(roleIds);
     }
 
     /**
