@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Nuk u gjet asnjë snapshot që përputhet."
       },
       "note_label": "Shënim i kopjes rezervë (Opsional)",
-      "note_placeholder": "p.sh. Kopje para përditësimit v4.0, mbyllje mujore (maks. 200 karaktere)"
+      "note_placeholder": "p.sh. Kopje para përditësimit v4.0, mbyllje mujore (maks. 200 karaktere)",
+      "maintenance_mode_reset_hint": "Kujtesë: Mos harroni të vendosni përsëri maintenance.mode=false në server.properties pasi të verifikoni sistemin e rikthyer."
     },
     "menu_plugins": "Shtojcat",
     "plugins": {

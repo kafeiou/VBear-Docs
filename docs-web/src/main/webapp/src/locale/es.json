@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "No se encontraron instantáneas que coincidan."
       },
       "note_label": "Nota de copia de seguridad (Opcional)",
-      "note_placeholder": "ej. Copia previa a actualización v4.0, cierre mensual (máx. 200 caracteres)"
+      "note_placeholder": "ej. Copia previa a actualización v4.0, cierre mensual (máx. 200 caracteres)",
+      "maintenance_mode_reset_hint": "Recordatorio: Recuerde restablecer maintenance.mode=false en server.properties después de verificar el sistema restaurado."
     },
     "menu_plugins": "Complementos",
     "plugins": {

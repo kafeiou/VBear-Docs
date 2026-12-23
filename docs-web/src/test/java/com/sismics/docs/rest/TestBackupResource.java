@@ -1,6 +1,7 @@
 package com.sismics.docs.rest;
 
 import com.sismics.docs.core.service.ResticBackupService;
+import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.util.filter.TokenBasedSecurityFilter;
 import jakarta.json.Json;
@@ -8,7 +9,10 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonReader;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.core.Form;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.glassfish.jersey.media.multipart.FormDataMultiPart;
+import org.glassfish.jersey.media.multipart.MultiPartFeature;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -41,6 +45,7 @@ public class TestBackupResource extends BaseJerseyTest {
         Assert.assertTrue(info.containsKey("database_driver"));
         Assert.assertTrue(info.containsKey("storage_path"));
         Assert.assertFalse(info.getString("storage_path").isEmpty());
+        Assert.assertFalse("maintenance_mode must default to false", info.getBoolean("maintenance_mode"));
 
         // 2. Test GET /backup (ZIP export with optional note)
         String zipNote = "升級 4.0 前備份, \"重要\" \\ 100%";
@@ -129,6 +134,7 @@ public class TestBackupResource extends BaseJerseyTest {
         Assert.assertTrue(status.containsKey("last_note"));
         Assert.assertTrue(status.containsKey("snapshots"));
         Assert.assertTrue(status.containsKey("last_phase"));
+        Assert.assertFalse("maintenance_mode must default to false", status.getBoolean("maintenance_mode"));
 
         // 2. Non-admin user is forbidden (403)
         clientUtil.createUser("restic_nonadmin");
@@ -155,12 +161,49 @@ public class TestBackupResource extends BaseJerseyTest {
                     "ResticNotReady".equals(errType) || "ResticPasswordRequired".equals(errType));
         }
 
-        // 4. Invalid snapshot_id format on /backup/restic/restore is rejected with 400 ValidationError
-        Response badRestore = target().path("/backup/restic/restore").request()
+        // 4. While maintenance.mode=false, BOTH restore endpoints return 403 MaintenanceModeRequired
+        Response blockedResticRestore = target().path("/backup/restic/restore").request()
                 .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                 .post(Entity.form(new Form().param("snapshot_id", "../bad;rm -rf")));
-        Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badRestore.getStatus());
-        Assert.assertEquals("ValidationError", badRestore.readEntity(JsonObject.class).getString("type"));
+        Assert.assertEquals(Response.Status.FORBIDDEN.getStatusCode(), blockedResticRestore.getStatus());
+        Assert.assertEquals("MaintenanceModeRequired", blockedResticRestore.readEntity(JsonObject.class).getString("type"));
+
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.field("dummy", "1");
+            Response blockedZipRestore = target().register(MultiPartFeature.class).path("/backup/restore").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE));
+            Assert.assertEquals(Response.Status.FORBIDDEN.getStatusCode(), blockedZipRestore.getStatus());
+            Assert.assertEquals("MaintenanceModeRequired", blockedZipRestore.readEntity(JsonObject.class).getString("type"));
+        }
+
+        // 4b. When maintenance.mode=true in server.properties, restore endpoints unlock and validate normally
+        Path serverProps = ConfigUtil.getServerPropertiesPath();
+        try {
+            Files.writeString(serverProps, "maintenance.mode=true\n", StandardCharsets.UTF_8);
+            ConfigUtil.resetCache();
+
+            JsonObject infoMaint = target().path("/backup/info").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class);
+            Assert.assertTrue("maintenance_mode should be true when enabled", infoMaint.getBoolean("maintenance_mode"));
+
+            JsonObject statusMaint = target().path("/backup/restic/status").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class);
+            Assert.assertTrue("restic status maintenance_mode should be true when enabled",
+                    statusMaint.getBoolean("maintenance_mode"));
+
+            // Invalid snapshot_id format on /backup/restic/restore now passes maintenance gate -> 400 ValidationError
+            Response badRestore = target().path("/backup/restic/restore").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("snapshot_id", "../bad;rm -rf")));
+            Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badRestore.getStatus());
+            Assert.assertEquals("ValidationError", badRestore.readEntity(JsonObject.class).getString("type"));
+        } finally {
+            Files.writeString(serverProps, "maintenance.mode=false\n", StandardCharsets.UTF_8);
+            ConfigUtil.resetCache();
+        }
 
         // 5. Non-admin cannot call /backup/restic/config or /backup/restic/restore (403)
         Response forbiddenCfg = target().path("/backup/restic/config").request()

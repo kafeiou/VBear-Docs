@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "找不到符合條件的備份快照。"
       },
       "note_label": "備份備註（選填）",
-      "note_placeholder": "例如：升級 4.0 前備份、月底結帳快照（最多 200 字元）"
+      "note_placeholder": "例如：升級 4.0 前備份、月底結帳快照（最多 200 字元）",
+      "maintenance_mode_reset_hint": "提醒：確認還原後的系統運作正常後，請記得將 server.properties 中的 maintenance.mode 改回 false。"
     },
     "menu_plugins": "外掛管理",
     "plugins": {

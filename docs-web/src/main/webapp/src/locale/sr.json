@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Нема снимака који одговарају претрази."
       },
       "note_label": "Напомена резервне копије (Опционо)",
-      "note_placeholder": "нпр. Копија пре надоградње v4.0, месечни пресек (макс. 200 знакова)"
+      "note_placeholder": "нпр. Копија пре надоградње v4.0, месечни пресек (макс. 200 знакова)",
+      "maintenance_mode_reset_hint": "Podsetnik: Nakon provere vraćenog sistema, ne zaboravite da vratite maintenance.mode=false u datoteci server.properties."
     },
     "menu_plugins": "Додаци",
     "plugins": {

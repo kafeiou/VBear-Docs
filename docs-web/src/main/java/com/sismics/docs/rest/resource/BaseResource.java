@@ -161,6 +161,7 @@ public abstract class BaseResource {
     protected boolean isDirectAdminMaintenanceEnabled() {
         return hasBaseFunction(BaseFunction.ADMIN)
                 && !isApiKeyAuth()
+                && !isCurrentRequestImpersonating()
                 && com.sismics.docs.core.util.ConfigUtil.isMaintenanceModeEnabled();
     }
 

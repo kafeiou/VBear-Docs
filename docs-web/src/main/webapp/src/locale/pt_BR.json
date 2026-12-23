@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Nenhum snapshot corresponde à busca."
       },
       "note_label": "Observação do backup (Opcional)",
-      "note_placeholder": "ex. Backup antes da atualização v4.0, fechamento mensal (máx. 200 caracteres)"
+      "note_placeholder": "ex. Backup antes da atualização v4.0, fechamento mensal (máx. 200 caracteres)",
+      "maintenance_mode_reset_hint": "Lembrete: Lembre-se de redefinir maintenance.mode=false em server.properties após verificar o sistema restaurado."
     },
     "menu_plugins": "Plugins",
     "plugins": {

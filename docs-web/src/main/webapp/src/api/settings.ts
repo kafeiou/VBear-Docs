@@ -732,6 +732,7 @@ export interface BackupInfoData {
   file_count?: number
   storage_size_bytes?: number
   storage_path?: string
+  maintenance_mode?: boolean
 }
 
 export async function getBackupInfo(): Promise<BackupInfoData> {
@@ -779,6 +780,7 @@ export interface ResticStatusData {
   repo_exists_on_disk?: boolean
   running?: boolean
   restoring?: boolean
+  maintenance_mode?: boolean
   last_operation?: 'NONE' | 'BACKUP' | 'RESTORE' | string
   last_status?: 'IDLE' | 'RUNNING' | 'SUCCESS' | 'FAILED' | string
   last_phase?: string

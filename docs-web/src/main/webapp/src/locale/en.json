@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "No snapshots match your search."
       },
       "note_label": "Backup Note (Optional)",
-      "note_placeholder": "e.g. Pre-upgrade v4.0 backup, month-end snapshot (max 200 chars)"
+      "note_placeholder": "e.g. Pre-upgrade v4.0 backup, month-end snapshot (max 200 chars)",
+      "maintenance_mode_reset_hint": "Reminder: Remember to set maintenance.mode=false in server.properties after verifying the restored system."
     },
     "menu_plugins": "Plugins",
     "plugins": {

@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "条件に一致するスナップショットはありません。"
       },
       "note_label": "バックアップメモ（任意）",
-      "note_placeholder": "例：v4.0 アップグレード前バックアップ、月末スナップショット（最大 200 文字）"
+      "note_placeholder": "例：v4.0 アップグレード前バックアップ、月末スナップショット（最大 200 文字）",
+      "maintenance_mode_reset_hint": "リマインダー：復元後のシステム動作を確認したら、server.properties の maintenance.mode を false に戻すことを忘れないでください。"
     },
     "menu_plugins": "プラグイン管理",
     "plugins": {

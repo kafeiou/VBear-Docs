@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Aucun instantané ne correspond à votre recherche."
       },
       "note_label": "Note de sauvegarde (Facultatif)",
-      "note_placeholder": "ex. Sauvegarde avant mise à jour v4.0, clôture mensuelle (200 car. max)"
+      "note_placeholder": "ex. Sauvegarde avant mise à jour v4.0, clôture mensuelle (200 car. max)",
+      "maintenance_mode_reset_hint": "Rappel : Pensez à remettre maintenance.mode=false dans server.properties après avoir vérifié le système restauré."
     },
     "menu_plugins": "Extensions",
     "plugins": {

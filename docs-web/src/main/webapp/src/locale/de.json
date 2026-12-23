@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Keine passenden Snapshots gefunden."
       },
       "note_label": "Backup-Notiz (Optional)",
-      "note_placeholder": "z. B. Backup vor Upgrade v4.0, Monatsabschluss (max. 200 Zeichen)"
+      "note_placeholder": "z. B. Backup vor Upgrade v4.0, Monatsabschluss (max. 200 Zeichen)",
+      "maintenance_mode_reset_hint": "Hinweis: Denken Sie daran, nach der Überprüfung des wiederhergestellten Systems maintenance.mode=false in server.properties zurückzusetzen."
     },
     "menu_plugins": "Plugins",
     "plugins": {

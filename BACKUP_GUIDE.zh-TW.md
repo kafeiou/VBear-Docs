@@ -9,7 +9,7 @@ VBear 在 **設置 ➔ 備份與還原** 中提供 **兩套互補的備份與還
 | **備份範圍** | 單一加密去重快照同時包含資料庫設定壓縮檔（`dump.sql` + `config.json` + `manifest.json`）**與 `storage/` 實體檔案** | 網頁下載輕量 ZIP（僅 DB 與設定，通常 < 5 MB）＋ 主機 `robocopy` / `rsync` 同步 `storage/` |
 | **觸發方式** | 網頁 UI 手動一鍵觸發（限直屬管理員，不自動排程） | 網頁下載 ZIP ＋ 作業系統排程 |
 | **加密與去重** | 內建 AES-256 加密與區塊級增量去重 | 依賴宿主機儲存／外部備份設備 |
-| **網頁一鍵還原** | 直接在快照清單選一顆快照 ➔ 輸入短 ID 確認 ➔ **一次還原 DB 與 `storage/`** | 先手動將 `storage/` 放回磁碟 ➔ 網頁上傳 ZIP 還原 DB |
+| **網頁一鍵還原** | 須先於 `<data>/server.properties` 開啟 `maintenance.mode=true` ➔ 快照清單選一顆快照 ➔ 輸入短 ID 確認 ➔ **一次還原 DB 與 `storage/`** | 須先於 `<data>/server.properties` 開啟 `maintenance.mode=true` ➔ 手動放回 `storage/` ➔ 網頁上傳 ZIP 還原 DB |
 | **維護模式保護** | **備份與還原雙重保護**：備份中踢出非管理員、禁非管理員登入與分享連結（保留管理員）；還原中踢出所有人（`503` 維護頁） | ZIP 還原期間啟用維護模式（踢出所有人）；輕量 ZIP 下載不踢人 |
 | **適用情境** | Docker / Linux / Windows 希望透過網頁一站完成完整備份、換機與災難復原 | 100 GB 以上超大型環境，已有獨立 NAS／主機層級排程同步流程 |
 
@@ -131,20 +131,23 @@ sequenceDiagram
     VBear-->>Admin: 9. 顯示還原完成與舊檔留存路徑 ➔ 導回登入頁
 ```
 
-1. 在 **備份快照紀錄** 表格中（支援依備註、快照 ID、建立時間關鍵字搜尋與分頁）找到目標時間點的快照，點擊該列的 **「還原」** 按鈕。
-2. 核對快照 ID、建立時間、備份備註與路徑後，在確認欄**手動輸入該快照的短 ID**（例如 `f6462cca`），再點選 **「確定還原此快照」**。
-3. 還原期間系統自動提供以下保護：
+1. **開啟伺服器維護模式（必填防呆）**：為防止平時誤觸或帳號外洩造成正式資料庫覆蓋，網頁還原按鈕預設隱藏且後端封鎖（`403`）。執行還原前，請先於主機開啟 `<data>/server.properties`（Docker 為 `./docs/data/server.properties`）將 `maintenance.mode=false` 改為 **`maintenance.mode=true`**（熱載入、免重啟），再重新整理 **設置 ➔ 備份與還原** 頁面。
+2. 在 **備份快照紀錄** 表格中（支援依備註、快照 ID、建立時間關鍵字搜尋與分頁）找到目標時間點的快照，點擊該列的 **「還原」** 按鈕。
+3. 核對快照 ID、建立時間、備份備註與路徑後，在確認欄**手動輸入該快照的短 ID**（例如 `f6462cca`），再點選 **「確定還原此快照」**。
+4. 還原期間系統自動提供以下保護：
    - **全域維護模式**：所有其他線上使用者會立即被強制登出（`503 SystemRestoring`），新開啟登入頁者會看到 **「系統維護中：正在執行資料還原」** 提示並暫時鎖定登入；僅發起還原的管理者畫面會持續顯示階段進度。
    - **跨平台原生大量還原**：透過 `restic restore` 多執行緒串流解壓（Docker、Linux 與 **Windows** 全部原生支援，完全不依賴 `restic mount` / FUSE）。
    - **空間預檢與失敗回滾**：動手改檔前會先檢查磁碟剩餘空間與 DB 備份完整性；若資料庫還原中途失敗，會自動將原 `storage/` 回滾復原。
    - **保守留存原實體檔案**：還原成功後，系統會自動清除暫存解壓目錄，但**刻意保留原本的 `storage_pre_restore_<yyyyMMdd_HHmmss>` 目錄**並在完成畫面與稽核紀錄顯示完整路徑；請於登入確認資料與附件皆正常後，手動刪除該目錄以釋放硬碟空間。
+5. **關閉維護模式**：登入確認資料無誤後，請記得將 `<data>/server.properties` 改回 **`maintenance.mode=false`**，以關閉網頁還原入口。
 
 ### 3.4 換新主機災難復原 SOP（全程免碰指令列）
 當伺服器損毀或遷移至全新主機時：
 1. 將舊有的 Restic 備份目錄掛載／複製到新主機（Docker 掛 `./docs/backup:/backup`，Windows 可放 `D:\vbear-backup`）。
-2. 啟動新主機的 VBear，以 `admin` 登入並進入 **設置 ➔ 備份與還原**。
+2. 啟動新主機的 VBear，將新主機的 `<data>/server.properties` 設為 **`maintenance.mode=true`**（免重啟），以 `admin` 登入並進入 **設置 ➔ 備份與還原**。
 3. 點擊 **「設定儲存庫與密碼」**，填入掛載的路徑與原本的 Restic 密碼並儲存（系統會驗證解鎖而不覆蓋任何舊快照）。
 4. 歷史快照清單立即顯示於網頁 ➔ 選擇最新（或指定時間點）快照點擊 **「還原」** 並輸入短 ID ➔ 資料庫與所有實體檔案一次復原完成！
+5. 驗證還原結果正常後，將 `<data>/server.properties` 改回 **`maintenance.mode=false`**。
 
 ---
 
@@ -170,8 +173,9 @@ rsync -avz --delete --progress ./docs/data/storage/ /backup/vbear/storage/
 ```
 
 ### 4.3 輕量 ZIP 還原流程
-1. 先將備份好的 `storage/` 實體檔案放回目標主機目錄（Docker 為 `./docs/data/storage`，Windows／Linux 為 `<data>\storage`）。
+1. 先將備份好的 `storage/` 實體檔案放回目標主機目錄（Docker 為 `./docs/data/storage`，Windows／Linux 為 `<data>\storage`），並將 `<data>/server.properties` 設為 **`maintenance.mode=true`**（熱載入、免重啟）。
 2. 啟動系統並以 **直屬管理員** 登入 ➔ **設置 ➔ 備份與還原**。
 3. 將輕量 ZIP 拖入 **「還原備份」** 區塊並點擊 **「開始還原」**：
-   - **安全防呆**：當上傳的 ZIP 不含 `storage/` 時，系統**絕對不會清空**磁碟上既有的實體檔案。
+   - **安全防呆**：當上傳的 ZIP 不含 `storage/` 時，系統**絕對不會清空**磁碟上既有的實體檔案；平時 `maintenance.mode=false` 時本還原區塊隱藏且 API 鎖定 `403`。
    - **維護模式保護**：ZIP 還原同樣會自動開啟全域維護模式（還原期間踢出其他線上使用者並對新登入者顯示「系統維護中」），完成後清空所有舊 Session 並於背景自動重建 Lucene 全文索引（`RebuildIndexAsyncEvent`）。
+4. 登入確認還原無誤後，請將 `<data>/server.properties` 改回 **`maintenance.mode=false`**。

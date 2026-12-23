@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "未找到符合条件的备份快照。"
       },
       "note_label": "备份备注（选填）",
-      "note_placeholder": "例如：升级 4.0 前备份、月底结账快照（最多 200 字符）"
+      "note_placeholder": "例如：升级 4.0 前备份、月底结账快照（最多 200 字符）",
+      "maintenance_mode_reset_hint": "提醒：确认还原后的系统运行正常后，请记得将 server.properties 中的 maintenance.mode 改回 false。"
     },
     "menu_plugins": "插件管理",
     "plugins": {

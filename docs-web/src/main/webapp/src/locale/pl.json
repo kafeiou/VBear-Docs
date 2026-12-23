@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Brak migawek pasujących do wyszukiwania."
       },
       "note_label": "Notatka kopii zapasowej (Opcjonalnie)",
-      "note_placeholder": "np. Kopia przed aktualizacją v4.0, zamknięcie miesiąca (maks. 200 znaków)"
+      "note_placeholder": "np. Kopia przed aktualizacją v4.0, zamknięcie miesiąca (maks. 200 znaków)",
+      "maintenance_mode_reset_hint": "Przypomnienie: Po zweryfikowaniu przywróconego systemu pamiętaj o przywróceniu maintenance.mode=false w pliku server.properties."
     },
     "menu_plugins": "Wtyczki",
     "plugins": {

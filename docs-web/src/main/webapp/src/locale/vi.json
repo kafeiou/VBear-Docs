@@ -1265,7 +1265,8 @@
         "no_matching_snapshots": "Không tìm thấy bản chụp phù hợp."
       },
       "note_label": "Ghi chú sao lưu (Tùy chọn)",
-      "note_placeholder": "VD: Sao lưu trước nâng cấp v4.0, chốt sổ cuối tháng (tối đa 200 ký tự)"
+      "note_placeholder": "VD: Sao lưu trước nâng cấp v4.0, chốt sổ cuối tháng (tối đa 200 ký tự)",
+      "maintenance_mode_reset_hint": "Lưu ý: Sau khi xác nhận hệ thống đã khôi phục hoạt động bình thường, hãy đặt lại maintenance.mode=false trong server.properties."
     },
     "menu_plugins": "Quản lý Plugin",
     "plugins": {

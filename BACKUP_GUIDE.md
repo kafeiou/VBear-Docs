@@ -9,7 +9,7 @@ VBear provides **two complementary backup & restore strategies** in **Settings �
 | **Scope** | Database (`dump.sql` + `config.json` + `manifest.json`) **AND** physical `storage/` files in one deduplicated encrypted snapshot | Lightweight ZIP (< 5 MB, DB + config only) via Web UI + `robocopy` / `rsync` for `storage/` |
 | **Trigger** | Manual one-click from Web UI (Direct Admin only) | Manual ZIP download + Host cron / Task Scheduler |
 | **Encryption & Deduplication** | Built-in AES-256 encryption & block-level deduplication | Depends on host storage / backup destination |
-| **In-App Restore** | Pick any snapshot in UI ➔ type short snapshot ID ➔ restores **both DB & `storage/`** | Copy `storage/` back manually ➔ upload ZIP in UI to restore DB |
+| **In-App Restore** | Requires `maintenance.mode=true` in `<data>/server.properties` ➔ pick snapshot in UI ➔ type short snapshot ID ➔ restores **both DB & `storage/`** | Requires `maintenance.mode=true` in `<data>/server.properties` ➔ copy `storage/` back manually ➔ upload ZIP in UI |
 | **Maintenance Mode** | Automatic for **both Backup** (kicks non-admins, admin-only access, pauses share links) **and Restore** (kicks all users, HTTP 503 during restore) | Automatic during ZIP Restore (kicks all users, HTTP 503); ZIP download does not kick users |
 | **Best For** | Docker, Linux, and Windows servers wanting turnkey full backup & disaster recovery from UI | Very large (100 GB+) deployments integrating with existing NAS / host sync pipelines |
 
@@ -131,20 +131,23 @@ sequenceDiagram
     VBear-->>Admin: 9. Display completion notice & preserved path -> redirect to Login
 ```
 
-1. In the **Backup Snapshots** table (paginated 10 / 20 / 50 rows, with keyword search across notes, snapshot IDs, timestamps, and tags), locate the target snapshot and click **"Restore"**.
-2. Review the snapshot ID, timestamp, backup note, and paths, then **type the exact short snapshot ID** (e.g., `f6462cca`) to enable **"Confirm Restore"**.
-3. During restoration:
+1. **Enable server maintenance mode (required guardrail)**: To prevent accidental or unauthorized database overwrites during normal operation, restore controls are hidden in the UI and blocked (`403`) on the backend while `maintenance.mode=false`. Edit `<data>/server.properties` (Docker: `./docs/data/server.properties`) to set **`maintenance.mode=true`** (hot-reloaded automatically without restarting), then refresh **Settings ➔ Backup & Restore**.
+2. In the **Backup Snapshots** table (paginated 10 / 20 / 50 rows, with keyword search across notes, snapshot IDs, timestamps, and tags), locate the target snapshot and click **"Restore"**.
+3. Review the snapshot ID, timestamp, backup note, and paths, then **type the exact short snapshot ID** (e.g., `f6462cca`) to enable **"Confirm Restore"**.
+4. During restoration:
    - **Global Maintenance Mode**: All other active users are immediately signed out (`503 SystemRestoring`), and the Login screen displays a **System Maintenance** notice until restoration completes. Only the initiating administrator's browser continues polling restore progress.
    - **Native bulk extraction**: Uses `restic restore` directly (works identically on Docker, Linux, and **Windows** — no `restic mount` / FUSE required).
    - **Disk space check & rollback**: Checks free space before modifying live data. Existing physical files are moved to `<data>/storage_pre_restore_<yyyyMMdd_HHmmss>` before swapping; if database restoration fails, VBear automatically rolls back `storage/`.
    - **Post-restore safety copy**: Upon success, the temporary extraction folder is removed, while **`storage_pre_restore_<yyyyMMdd_HHmmss>` is intentionally preserved** on disk. Its exact path is displayed on screen and recorded in the audit log — once you verify the restored system, delete that folder manually to reclaim disk space.
+5. **Disable maintenance mode**: After signing back in and verifying the restored data, set **`maintenance.mode=false`** in `<data>/server.properties` to hide and lock the web restore controls again.
 
 ### 3.4 Cross-Machine Disaster Recovery (Fresh Server, Zero CLI)
 When rebuilding on a brand-new server:
 1. Mount or copy your existing Restic backup folder (e.g., `./docs/backup:/backup` in Docker, or `D:\vbear-backup` on Windows).
-2. Start VBear, finish initial login as `admin`, and open **Settings ➔ Backup & Restore**.
+2. Start VBear, set **`maintenance.mode=true`** in `<data>/server.properties` (hot-reloaded, no restart needed), finish initial login as `admin`, and open **Settings ➔ Backup & Restore**.
 3. Click **"Set Password & Repo"**, enter the mounted repository path and your existing Restic password, and save.
 4. Your historical snapshots immediately appear in the **Backup Snapshots** table — click **"Restore"** on the snapshot you want, type its short ID, and VBear restores both `storage/` and the database automatically!
+5. After verifying the restored server, set **`maintenance.mode=false`** in `<data>/server.properties`.
 
 ---
 
@@ -170,8 +173,9 @@ rsync -avz --delete --progress ./docs/data/storage/ /backup/vbear/storage/
 ```
 
 ### 4.3 Restoring a Lightweight ZIP
-1. Place your backed-up `storage/` directory onto the target host (`./docs/data/storage` for Docker or `<data>\storage` on Windows/Linux).
+1. Place your backed-up `storage/` directory onto the target host (`./docs/data/storage` for Docker or `<data>\storage` on Windows/Linux), and set **`maintenance.mode=true`** in `<data>/server.properties` (hot-reloaded without restarting).
 2. Start VBear, log in as a **Direct Admin**, and go to **Settings ➔ Backup & Restore**.
 3. Upload the lightweight backup ZIP in the **Restore Backup** card and click **"Start Restore"**.
-   - **Built-in Guardrail**: Because the lightweight ZIP contains no `storage/` entries, existing on-disk files are **never deleted**.
+   - **Built-in Guardrail**: Because the lightweight ZIP contains no `storage/` entries, existing on-disk files are **never deleted**; when `maintenance.mode=false`, the restore card is hidden and the API returns `403`.
    - **Maintenance Mode**: ZIP restoration also activates global maintenance mode (signing out all users, blocking logins with HTTP 503 during restore), wipes all old sessions on completion, and triggers background Lucene full-text reindexing (`RebuildIndexAsyncEvent`).
+4. After signing back in and verifying the restored system, set **`maintenance.mode=false`** in `<data>/server.properties`.
