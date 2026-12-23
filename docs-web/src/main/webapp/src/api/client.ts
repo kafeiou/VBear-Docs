@@ -54,11 +54,27 @@ export function extractApiError(err: unknown): ApiErrorInfo {
   }
 }
 
+function notifyIfBackingUp(headers?: Record<string, unknown>) {
+  if (typeof window === 'undefined' || !headers) return
+  const val = headers['x-vbear-backing-up'] ?? headers['X-VBear-Backing-Up']
+  if (String(val || '').toLowerCase() === 'true') {
+    window.dispatchEvent(new CustomEvent('vbear:backing-up'))
+  }
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    notifyIfBackingUp(response.headers as Record<string, unknown> | undefined)
+    return response
+  },
   (error: AxiosError<Record<string, unknown>>) => {
+    notifyIfBackingUp(error.response?.headers as Record<string, unknown> | undefined)
     const status = error.response?.status
     const errType = error.response?.data?.type
+    if (status === 503 && errType === 'SystemBackupReadOnly' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('vbear:backup-readonly'))
+      return Promise.reject(error)
+    }
     if (status === 503 && (errType === 'SystemRestoring' || errType === 'SystemBackingUp') && typeof window !== 'undefined') {
       const hash = window.location.hash || ''
       if (!hash.startsWith('#/login')) {

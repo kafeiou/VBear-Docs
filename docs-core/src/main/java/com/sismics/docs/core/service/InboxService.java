@@ -73,6 +73,9 @@ public class InboxService extends AbstractScheduledService {
     
     @Override
     protected void runOneIteration() {
+        if (SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp()) {
+            return;
+        }
         try {
             syncInbox();
         } catch (Throwable e) {

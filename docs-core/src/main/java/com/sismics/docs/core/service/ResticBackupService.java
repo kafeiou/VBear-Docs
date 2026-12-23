@@ -938,6 +938,14 @@ public class ResticBackupService {
      * Validates note length before acquiring the lock or entering maintenance mode.
      */
     public boolean startFullBackup(String requestedBy, String note) {
+        return startFullBackup(requestedBy, note, null);
+    }
+
+    /**
+     * Triggers an asynchronous manual full backup (DB ZIP + storage directory) with an optional note,
+     * preserving the initiating operator's session token during backup maintenance mode.
+     */
+    public boolean startFullBackup(String requestedBy, String note, String initiatorAuthToken) {
         String safeNote = BackupService.normalizeAndValidateNote(note);
         String binary = resolveResticBinary();
         if (binary == null) {
@@ -950,7 +958,7 @@ public class ResticBackupService {
         if (!RUNNING.compareAndSet(false, true)) {
             return false;
         }
-        if (!SystemRestoreState.beginBackup()) {
+        if (!SystemRestoreState.beginBackup(initiatorAuthToken)) {
             RUNNING.set(false);
             return false;
         }

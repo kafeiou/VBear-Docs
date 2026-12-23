@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jakarta.servlet.*;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -160,13 +161,16 @@ public abstract class SecurityFilter implements Filter {
         String uri = request.getRequestURI();
         String ctx = request.getContextPath();
         String path = (ctx != null && !ctx.isEmpty() && uri.startsWith(ctx)) ? uri.substring(ctx.length()) : uri;
+        String normalizedPath = path.startsWith("/api/") ? path.substring(4) : path;
         String method = request.getMethod();
 
+        HttpServletResponse httpResp = (response instanceof HttpServletResponse)
+                ? (HttpServletResponse) response : null;
+
         // Return empty public announcements without 503 noise on the login page during backup maintenance
-        if ("GET".equalsIgnoreCase(method)
-                && ("/api/announcement/public".equals(path) || "/announcement/public".equals(path))) {
-            if (response instanceof HttpServletResponse) {
-                HttpServletResponse httpResp = (HttpServletResponse) response;
+        if ("GET".equalsIgnoreCase(method) && "/announcement/public".equals(normalizedPath)) {
+            if (httpResp != null) {
+                httpResp.setHeader("X-VBear-Backing-Up", "true");
                 httpResp.setStatus(HttpServletResponse.SC_OK);
                 httpResp.setContentType("application/json; charset=UTF-8");
                 httpResp.getWriter().write("{\"announcements\":[]}");
@@ -175,29 +179,77 @@ public abstract class SecurityFilter implements Filter {
             }
         }
 
-        // Always allow status polling, branding assets, login (enforces ADMIN-only inside UserResource), and logout
-        if (("GET".equalsIgnoreCase(method) && ("/api/app".equals(path) || path.startsWith("/api/theme")))
-                || ("POST".equalsIgnoreCase(method) && ("/api/user/login".equals(path) || "/api/user/logout".equals(path)))) {
+        // Always allow status polling, branding assets, login (enforces built-in admin inside UserResource), and logout
+        if (("GET".equalsIgnoreCase(method)
+                && ("/app".equals(normalizedPath) || normalizedPath.startsWith("/theme")))
+                || ("POST".equalsIgnoreCase(method)
+                && ("/user/login".equals(normalizedPath) || "/user/logout".equals(normalizedPath)))) {
+            if (httpResp != null) {
+                httpResp.setHeader("X-VBear-Backing-Up", "true");
+            }
             return false;
         }
 
+        // Only allow the active backup initiator session OR direct (non-API-key) built-in admin
+        boolean allowedOperator = false;
         Object principalObj = request.getAttribute(PRINCIPAL_ATTRIBUTE);
         if (principalObj instanceof UserPrincipal) {
             UserPrincipal up = (UserPrincipal) principalObj;
-            if (up.getBaseFunctionSet() != null && up.getBaseFunctionSet().contains("ADMIN")) {
-                return false;
+            if (!up.isApiKeyAuth()) {
+                String rawToken = extractAuthTokenFromRequest(request);
+                if ("admin".equals(up.getId()) || SystemRestoreState.isBackupInitiatorToken(rawToken)) {
+                    allowedOperator = true;
+                }
             }
         }
 
-        if (response instanceof HttpServletResponse) {
-            HttpServletResponse httpResp = (HttpServletResponse) response;
+        if (!allowedOperator) {
+            if (httpResp != null) {
+                httpResp.setHeader("X-VBear-Backing-Up", "true");
+                httpResp.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                httpResp.setContentType("application/json; charset=UTF-8");
+                httpResp.getWriter().write("{\"type\":\"SystemBackingUp\",\"message\":\"System backup is in progress. Only the backup operator or built-in administrator may access the system.\"}");
+                httpResp.getWriter().flush();
+                return true;
+            }
+            return false;
+        }
+
+        // Allowed operator / built-in admin: signal banner header & enforce strict read-only (GET/HEAD/OPTIONS only)
+        if (httpResp != null) {
+            httpResp.setHeader("X-VBear-Backing-Up", "true");
+        }
+        boolean isReadOnlyMethod = "GET".equalsIgnoreCase(method)
+                || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method);
+        if (!isReadOnlyMethod && httpResp != null) {
             httpResp.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             httpResp.setContentType("application/json; charset=UTF-8");
-            httpResp.getWriter().write("{\"type\":\"SystemBackingUp\",\"message\":\"System backup is in progress. Only administrators may access the system.\"}");
+            httpResp.getWriter().write("{\"type\":\"SystemBackupReadOnly\",\"message\":\"System is temporarily in read-only mode while full backup is in progress.\"}");
             httpResp.getWriter().flush();
             return true;
         }
         return false;
+    }
+
+    private String extractAuthTokenFromRequest(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (TokenBasedSecurityFilter.COOKIE_NAME.equals(cookie.getName())
+                        && cookie.getValue() != null && !cookie.getValue().isEmpty()) {
+                    return cookie.getValue();
+                }
+            }
+        }
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            String bearer = authHeader.substring(7).trim();
+            if (!bearer.isEmpty()) {
+                return bearer;
+            }
+        }
+        return null;
     }
 
     /**

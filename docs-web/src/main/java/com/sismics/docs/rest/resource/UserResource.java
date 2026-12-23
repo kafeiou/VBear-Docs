@@ -441,14 +441,13 @@ public class UserResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
-        // During full Restic backup maintenance, block non-admin logins while allowing administrators (including group-inherited admins)
+        // During full Restic backup maintenance, block all logins except built-in admin
         if (com.sismics.docs.core.service.SystemRestoreState.isBackingUp()) {
-            Set<String> effectiveFunctions = getEffectiveBaseFunctions(user);
-            if (effectiveFunctions == null || !effectiveFunctions.contains(BaseFunction.ADMIN.name())) {
+            if (!"admin".equals(user.getId())) {
                 return Response.status(Response.Status.SERVICE_UNAVAILABLE)
                         .entity(Json.createObjectBuilder()
                                 .add("type", "SystemBackingUp")
-                                .add("message", "System backup is currently in progress. Only administrators can sign in.")
+                                .add("message", "System backup is currently in progress. Only the built-in administrator can sign in.")
                                 .build())
                         .build();
             }

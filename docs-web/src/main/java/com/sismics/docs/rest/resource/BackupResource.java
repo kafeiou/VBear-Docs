@@ -503,7 +503,7 @@ public class BackupResource extends BaseResource {
 
         ResticBackupService resticService = new ResticBackupService();
         try {
-            boolean started = resticService.startFullBackup(principal.getName(), safeNote);
+            boolean started = resticService.startFullBackup(principal.getName(), safeNote, getAuthTokenValue());
             if (!started) {
                 return Response.status(Response.Status.CONFLICT)
                         .entity(Json.createObjectBuilder()

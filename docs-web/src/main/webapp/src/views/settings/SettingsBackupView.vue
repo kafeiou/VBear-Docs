@@ -26,12 +26,14 @@ import {
   type ResticStatusData,
 } from '@/api/settings'
 import { extractApiError } from '@/api/client'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime, formatFileSize } from '@/utils/format'
 
 const { t } = useI18n()
 const confirm = useConfirm()
 const toast = useToast()
+const appStore = useAppStore()
 const authStore = useAuthStore()
 
 const info = ref<BackupInfoData>({})
@@ -168,10 +170,15 @@ async function loadResticStatus(showSpinner = true) {
     if (data.running || data.restoring) {
       if (data.restoring || data.last_operation === 'RESTORE') {
         observedRestoreInProgress.value = true
+      } else if (data.running && data.last_operation === 'BACKUP') {
+        appStore.setBackingUp(true)
       }
       ensureResticPolling()
     } else {
       stopResticPolling()
+      if (appStore.isBackingUp) {
+        void appStore.refresh()
+      }
       if (observedRestoreInProgress.value && data.last_operation === 'RESTORE' && data.last_status === 'SUCCESS') {
         observedRestoreInProgress.value = false
         resticRestoreCompleted.value = true
@@ -365,6 +372,7 @@ async function handleConfirmRunRestic() {
   resticError.value = ''
   try {
     await runResticBackup(note)
+    appStore.setBackingUp(true)
     runDialogVisible.value = false
     runBackupNote.value = ''
     restic.value = {

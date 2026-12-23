@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "No snapshots match your search."
       },
       "note_label": "Backup Note (Optional)",
-      "note_placeholder": "e.g. Pre-upgrade v4.0 backup, month-end snapshot (max 200 chars)",
+      "note_placeholder": "e.g. Pre-upgrade v4.0 backup, monthly routine backup (max 200 chars)",
       "maintenance_mode_reset_hint": "Reminder: Remember to set maintenance.mode=false in server.properties after verifying the restored system."
     },
     "menu_plugins": "Plugins",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "System is currently under maintenance for data restoration. Please try again shortly.",
     "backup_title": "System Maintenance: Full Backup in Progress",
     "backup_admin_only": "A full system backup is currently running. All non-administrator sessions have been signed out and only administrators may sign in until completion.",
-    "backup_login_blocked": "System backup is currently in progress. Only administrators can sign in right now."
+    "backup_login_blocked": "System backup is currently in progress. Only administrators can sign in right now.",
+    "backup_readonly_banner": "Full system backup is in progress — write operations are temporarily locked (read-only mode) until backup completes.",
+    "backup_view_progress_btn": "View Backup Progress",
+    "backup_readonly_toast_title": "Read-Only During Backup",
+    "backup_readonly_toast_detail": "Full system backup is running. Write actions are temporarily blocked to ensure data consistency."
   },
   "workflow_center": {
     "status_completed": "Completed",

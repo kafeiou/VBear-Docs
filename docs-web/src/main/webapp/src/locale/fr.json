@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Aucun instantané ne correspond à votre recherche."
       },
       "note_label": "Note de sauvegarde (Facultatif)",
-      "note_placeholder": "ex. Sauvegarde avant mise à jour v4.0, clôture mensuelle (200 car. max)",
+      "note_placeholder": "ex. Sauvegarde avant mise à jour v4.0, sauvegarde mensuelle de routine (200 car. max)",
       "maintenance_mode_reset_hint": "Rappel : Pensez à remettre maintenance.mode=false dans server.properties après avoir vérifié le système restauré."
     },
     "menu_plugins": "Extensions",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Le système est en maintenance pour restauration des données. Veuillez réessayer plus tard.",
     "backup_title": "Maintenance système : sauvegarde complète en cours",
     "backup_admin_only": "Une sauvegarde complète est en cours. Toutes les sessions non administrateur ont été déconnectées ; seuls les administrateurs peuvent se connecter jusqu’à la fin.",
-    "backup_login_blocked": "Une sauvegarde complète est en cours. Seuls les administrateurs peuvent se connecter actuellement."
+    "backup_login_blocked": "Une sauvegarde complète est en cours. Seuls les administrateurs peuvent se connecter actuellement.",
+    "backup_readonly_banner": "Sauvegarde complète en cours — les écritures sont temporairement bloquées (mode lecture seule) jusqu’à la fin.",
+    "backup_view_progress_btn": "Voir la progression",
+    "backup_readonly_toast_title": "Lecture seule pendant la sauvegarde",
+    "backup_readonly_toast_detail": "Une sauvegarde complète est en cours. Les modifications sont temporairement bloquées pour garantir la cohérence des données."
   },
   "workflow_center": {
     "status_completed": "Completed",

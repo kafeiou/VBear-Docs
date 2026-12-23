@@ -1,6 +1,7 @@
 package com.sismics.docs.rest;
 
 import com.sismics.docs.core.service.ResticBackupService;
+import com.sismics.docs.core.service.SystemRestoreState;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.util.filter.TokenBasedSecurityFilter;
@@ -229,5 +230,117 @@ public class TestBackupResource extends BaseJerseyTest {
         Assert.assertEquals(trickyNote, ResticBackupService.decodeNoteTag(encodedTag));
         Assert.assertEquals("CLI manual note", ResticBackupService.decodeNoteTag("note:CLI manual note"));
         Assert.assertNull(ResticBackupService.decodeNoteTag("vbear-full"));
+    }
+
+    @Test
+    public void testBackupMaintenanceHardenedProtection() throws Exception {
+        String adminToken = adminToken();
+
+        // Create two administrators-group users and one regular user
+        clientUtil.createUser("grp_admin_op");
+        clientUtil.createUser("grp_admin_other");
+        clientUtil.createUser("bak_regular");
+
+        target().path("/group/administrators").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("username", "grp_admin_op")), JsonObject.class);
+        target().path("/group/administrators").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("username", "grp_admin_other")), JsonObject.class);
+
+        String opToken = clientUtil.login("grp_admin_op");
+        String otherAdminToken = clientUtil.login("grp_admin_other");
+        String regularToken = clientUtil.login("bak_regular");
+
+        // Create a standalone API key owned by built-in admin
+        JsonObject apiKeyRes = target().path("/apikey").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form().param("name", "backup_test_key")), JsonObject.class);
+        String rawApiKey = apiKeyRes.getString("key");
+
+        Assert.assertTrue("beginBackup should succeed", SystemRestoreState.beginBackup(opToken));
+        try {
+            SystemRestoreState.clearNonAdminAuthenticationTokens();
+
+            // 1. Other administrators-group member is kicked (503 SystemBackingUp) and blocked from login
+            Response otherRead = target().path("/document/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, otherAdminToken)
+                    .get();
+            Assert.assertEquals(503, otherRead.getStatus());
+            Assert.assertEquals("SystemBackingUp", otherRead.readEntity(JsonObject.class).getString("type"));
+
+            Response otherLogin = target().path("/user/login").request()
+                    .post(Entity.form(new Form()
+                            .param("username", "grp_admin_other")
+                            .param("password", "12345678")));
+            Assert.assertEquals(503, otherLogin.getStatus());
+            Assert.assertEquals("SystemBackingUp", otherLogin.readEntity(JsonObject.class).getString("type"));
+
+            // 2. Regular user is kicked (503 SystemBackingUp)
+            Response regRead = target().path("/document/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, regularToken)
+                    .get();
+            Assert.assertEquals(503, regRead.getStatus());
+            Assert.assertEquals("SystemBackingUp", regRead.readEntity(JsonObject.class).getString("type"));
+
+            // 3. Even admin's standalone API key is blocked (503 SystemBackingUp)
+            Response apiKeyRead = target().path("/document/list").request()
+                    .header("Authorization", "Bearer " + rawApiKey)
+                    .get();
+            Assert.assertEquals(503, apiKeyRead.getStatus());
+            Assert.assertEquals("SystemBackingUp", apiKeyRead.readEntity(JsonObject.class).getString("type"));
+
+            // 4. Backup initiator (grp_admin_op) retains GET access with X-VBear-Backing-Up header, but writes are blocked (503 SystemBackupReadOnly)
+            Response opRead = target().path("/document/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, opToken)
+                    .get();
+            Assert.assertEquals(200, opRead.getStatus());
+            Assert.assertEquals("true", opRead.getHeaderString("X-VBear-Backing-Up"));
+
+            Response opWrite = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, opToken)
+                    .put(Entity.form(new Form().param("name", "BlockedDuringBackup").param("color", "#2563eb")));
+            Assert.assertEquals(503, opWrite.getStatus());
+            Assert.assertEquals("true", opWrite.getHeaderString("X-VBear-Backing-Up"));
+            Assert.assertEquals("SystemBackupReadOnly", opWrite.readEntity(JsonObject.class).getString("type"));
+
+            // 5. Built-in admin retains GET access (with header), writes blocked (503 SystemBackupReadOnly), and login/logout whitelisted
+            Response adminRead = target().path("/document/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get();
+            Assert.assertEquals(200, adminRead.getStatus());
+            Assert.assertEquals("true", adminRead.getHeaderString("X-VBear-Backing-Up"));
+
+            Response adminWrite = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .put(Entity.form(new Form().param("name", "BlockedAdminWrite").param("color", "#2563eb")));
+            Assert.assertEquals(503, adminWrite.getStatus());
+            Assert.assertEquals("true", adminWrite.getHeaderString("X-VBear-Backing-Up"));
+            Assert.assertEquals("SystemBackupReadOnly", adminWrite.readEntity(JsonObject.class).getString("type"));
+
+            Response adminLogin = target().path("/user/login").request()
+                    .post(Entity.form(new Form().param("username", "admin").param("password", "superSecure")));
+            Assert.assertEquals(200, adminLogin.getStatus());
+            String freshAdminToken = adminLogin.getCookies().get(TokenBasedSecurityFilter.COOKIE_NAME).getValue();
+
+            Response adminLogout = target().path("/user/logout").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, freshAdminToken)
+                    .post(null);
+            Assert.assertEquals(200, adminLogout.getStatus());
+        } finally {
+            SystemRestoreState.endBackup();
+        }
+
+        // 6. After backup finishes, writes and group-admin logins immediately resume
+        Response unlockedWrite = target().path("/tag").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("name", "AllowedAfterBackup").param("color", "#2563eb")));
+        Assert.assertEquals(200, unlockedWrite.getStatus());
+
+        Response otherLoginAfter = target().path("/user/login").request()
+                .post(Entity.form(new Form()
+                        .param("username", "grp_admin_other")
+                        .param("password", "12345678")));
+        Assert.assertEquals(200, otherLoginAfter.getStatus());
     }
 }

@@ -58,6 +58,28 @@ const bannerDetailTarget = ref<AnnouncementItem | null>(null)
 const dismissingBanner = ref(false)
 
 let unbindLocale: (() => void) | null = null
+let lastBackupReadOnlyToastAt = 0
+
+function onBackupHeaderDetected() {
+  if (!appStore.isBackingUp) {
+    appStore.setBackingUp(true)
+  }
+}
+
+function onBackupReadOnlyBlocked() {
+  if (!appStore.isBackingUp) {
+    appStore.setBackingUp(true)
+  }
+  const now = Date.now()
+  if (now - lastBackupReadOnlyToastAt < 2500) return
+  lastBackupReadOnlyToastAt = now
+  toast.add({
+    severity: 'warn',
+    summary: t('maintenance.backup_readonly_toast_title'),
+    detail: t('maintenance.backup_readonly_toast_detail'),
+    life: 5000,
+  })
+}
 
 const currentBannerAnnouncement = computed<AnnouncementItem | null>(() => {
   const list = workspaceStore.activeAnnouncements
@@ -232,6 +254,8 @@ onMounted(async () => {
   unbindLocale = onLocaleChange((loc) => {
     activeLocale.value = loc
   })
+  window.addEventListener('vbear:backing-up', onBackupHeaderDetected)
+  window.addEventListener('vbear:backup-readonly', onBackupReadOnlyBlocked)
   await appStore.refresh()
   if (authStore.isAuthenticated) {
     await Promise.all([
@@ -245,6 +269,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (unbindLocale) unbindLocale()
+  window.removeEventListener('vbear:backing-up', onBackupHeaderDetected)
+  window.removeEventListener('vbear:backup-readonly', onBackupReadOnlyBlocked)
   workspaceStore.reset()
 })
 
@@ -456,6 +482,30 @@ async function handleRevertImpersonation() {
         :loading="revertingImpersonation"
         @click="handleRevertImpersonation"
       />
+    </div>
+
+    <!-- Full Backup Maintenance Read-Only Banner (Unclosable, Auto-clears on finish) -->
+    <div
+      v-if="appStore.isBackingUp"
+      class="fbv-backup-readonly-banner"
+      :class="{ 'is-dark': themeStore.isDark }"
+      data-testid="backup-readonly-banner"
+    >
+      <div class="backup-banner-left">
+        <i class="pi pi-spin pi-spinner" />
+        <strong>{{ t('maintenance.backup_readonly_banner') }}</strong>
+      </div>
+      <div class="backup-banner-right">
+        <Button
+          v-if="route.path !== '/settings/backup'"
+          :label="t('maintenance.backup_view_progress_btn')"
+          icon="pi pi-database"
+          size="small"
+          severity="contrast"
+          data-testid="backup-banner-progress-btn"
+          @click="router.push('/settings/backup')"
+        />
+      </div>
     </div>
 
     <!-- Single-Bar System Announcement Banner (Urgent > Warn > Info) -->
@@ -750,6 +800,38 @@ async function handleRevertImpersonation() {
   .nav-label-desktop {
     display: none;
   }
+}
+
+.fbv-backup-readonly-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 18px;
+  background: #fef3c7;
+  color: #78350f;
+  border-bottom: 2px solid #d97706;
+  font-size: 0.9rem;
+}
+
+.fbv-backup-readonly-banner.is-dark {
+  background: #451a03;
+  color: #fef3c7;
+  border-bottom-color: #f59e0b;
+}
+
+.backup-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.backup-banner-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .fbv-announcement-banner {

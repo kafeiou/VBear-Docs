@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Нема снимака који одговарају претрази."
       },
       "note_label": "Напомена резервне копије (Опционо)",
-      "note_placeholder": "нпр. Копија пре надоградње v4.0, месечни пресек (макс. 200 знакова)",
+      "note_placeholder": "нпр. Копија пре надоградње v4.0, месечна редовна копија (макс. 200 знакова)",
       "maintenance_mode_reset_hint": "Podsetnik: Nakon provere vraćenog sistema, ne zaboravite da vratite maintenance.mode=false u datoteci server.properties."
     },
     "menu_plugins": "Додаци",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Sistem je trenutno u režimu održavanja zbog vraćanja podataka. Pokušajte ponovo kasnije.",
     "backup_title": "Održavanje sistema: potpuna kopija u toku",
     "backup_admin_only": "U toku je potpuna rezervna kopija sistema. Sve sesije koje nisu administratorske su odjavljene i samo administratori mogu da se prijave do završetka.",
-    "backup_login_blocked": "Potpuna rezervna kopija je u toku. Trenutno se mogu prijaviti samo administratori."
+    "backup_login_blocked": "Potpuna rezervna kopija je u toku. Trenutno se mogu prijaviti samo administratori.",
+    "backup_readonly_banner": "Пуна резервна копија је у току — упис података је привремено закључан (само читање) до завршетка.",
+    "backup_view_progress_btn": "Прикажи напредак",
+    "backup_readonly_toast_title": "Само читање током резервне копије",
+    "backup_readonly_toast_detail": "У току је пуна резервна копија. Измене су привремено блокиране ради доследности података."
   },
   "workflow_center": {
     "status_completed": "Completed",

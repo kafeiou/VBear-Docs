@@ -39,6 +39,9 @@ public class FileSizeService extends AbstractScheduledService {
     
     @Override
     protected void runOneIteration() {
+        if (SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp()) {
+            return;
+        }
         try {
             TransactionUtil.handle(() -> {
                 FileDao fileDao = new FileDao();

@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Brak migawek pasujących do wyszukiwania."
       },
       "note_label": "Notatka kopii zapasowej (Opcjonalnie)",
-      "note_placeholder": "np. Kopia przed aktualizacją v4.0, zamknięcie miesiąca (maks. 200 znaków)",
+      "note_placeholder": "np. Kopia przed aktualizacją v4.0, comiesięczna kopia rutynowa (maks. 200 znaków)",
       "maintenance_mode_reset_hint": "Przypomnienie: Po zweryfikowaniu przywróconego systemu pamiętaj o przywróceniu maintenance.mode=false w pliku server.properties."
     },
     "menu_plugins": "Wtyczki",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Trwa konserwacja systemu związana z przywracaniem danych. Spróbuj ponownie później.",
     "backup_title": "Konserwacja systemu: trwa pełna kopia zapasowa",
     "backup_admin_only": "Trwa pełna kopia zapasowa systemu. Wszystkie sesje użytkowników niebędących administratorami zostały wylogowane; do zakończenia logować mogą się tylko administratorzy.",
-    "backup_login_blocked": "Trwa pełna kopia zapasowa systemu. Obecnie logować mogą się wyłącznie administratorzy."
+    "backup_login_blocked": "Trwa pełna kopia zapasowa systemu. Obecnie logować mogą się wyłącznie administratorzy.",
+    "backup_readonly_banner": "Trwa pełna kopia zapasowa systemu — operacje zapisu są tymczasowo zablokowane (tryb tylko do odczytu) do zakończenia.",
+    "backup_view_progress_btn": "Pokaż postęp kopii",
+    "backup_readonly_toast_title": "Tylko do odczytu podczas kopii zapasowej",
+    "backup_readonly_toast_detail": "Trwa pełna kopia zapasowa. Operacje zapisu są tymczasowo zablokowane w celu zachowania spójności danych."
   },
   "workflow_center": {
     "status_completed": "Completed",

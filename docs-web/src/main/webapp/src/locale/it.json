@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Nessuno snapshot corrisponde alla ricerca."
       },
       "note_label": "Nota di backup (Opzionale)",
-      "note_placeholder": "es. Backup pre-aggiornamento v4.0, chiusura mensile (max 200 caratteri)",
+      "note_placeholder": "es. Backup pre-aggiornamento v4.0, backup mensile di routine (max 200 caratteri)",
       "maintenance_mode_reset_hint": "Promemoria: Ricordati di reimpostare maintenance.mode=false in server.properties dopo aver verificato il sistema ripristinato."
     },
     "menu_plugins": "Plugin",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Sistema in manutenzione per ripristino dati. Riprova tra qualche istante.",
     "backup_title": "Manutenzione di sistema: backup completo in corso",
     "backup_admin_only": "È in corso un backup completo del sistema. Tutte le sessioni non amministratore sono state disconnesse; solo gli amministratori possono accedere fino al termine.",
-    "backup_login_blocked": "Backup completo in corso. Solo gli amministratori possono accedere in questo momento."
+    "backup_login_blocked": "Backup completo in corso. Solo gli amministratori possono accedere in questo momento.",
+    "backup_readonly_banner": "Backup completo del sistema in corso — le operazioni di scrittura sono temporaneamente bloccate (sola lettura) fino al termine.",
+    "backup_view_progress_btn": "Visualizza avanzamento",
+    "backup_readonly_toast_title": "Sola lettura durante il backup",
+    "backup_readonly_toast_detail": "Backup completo in corso. Le modifiche sono temporaneamente bloccate per garantire la coerenza dei dati."
   },
   "workflow_center": {
     "status_completed": "Completed",

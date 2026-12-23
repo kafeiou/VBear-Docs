@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Nenhum snapshot corresponde à pesquisa."
       },
       "note_label": "Nota de cópia de segurança (Opcional)",
-      "note_placeholder": "ex. Cópia antes da atualização v4.0, fecho mensal (máx. 200 caracteres)",
+      "note_placeholder": "ex. Cópia antes da atualização v4.0, cópia mensal de rotina (máx. 200 caracteres)",
       "maintenance_mode_reset_hint": "Lembrete: Lembre-se de repor maintenance.mode=false em server.properties após verificar o sistema restaurado."
     },
     "menu_plugins": "Plugins",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "O sistema está em manutenção para restauro de dados. Tente novamente mais tarde.",
     "backup_title": "Manutenção do sistema: cópia completa em curso",
     "backup_admin_only": "Está a decorrer uma cópia de segurança completa. Todas as sessões de não administradores foram encerradas; apenas administradores podem iniciar sessão até à conclusão.",
-    "backup_login_blocked": "Cópia de segurança completa em curso. Apenas administradores podem iniciar sessão agora."
+    "backup_login_blocked": "Cópia de segurança completa em curso. Apenas administradores podem iniciar sessão agora.",
+    "backup_readonly_banner": "Cópia de segurança completa em curso — as escritas estão temporariamente bloqueadas (somente leitura) até concluir.",
+    "backup_view_progress_btn": "Ver progresso",
+    "backup_readonly_toast_title": "Somente leitura durante a cópia",
+    "backup_readonly_toast_detail": "Cópia de segurança completa em execução. As alterações estão temporariamente bloqueadas para consistência dos dados."
   },
   "workflow_center": {
     "status_completed": "Completed",

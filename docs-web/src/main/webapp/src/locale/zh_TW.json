@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "找不到符合條件的備份快照。"
       },
       "note_label": "備份備註（選填）",
-      "note_placeholder": "例如：升級 4.0 前備份、月底結帳快照（最多 200 字元）",
+      "note_placeholder": "例如：升級 4.0 前備份、每月例行備份（最多 200 字元）",
       "maintenance_mode_reset_hint": "提醒：確認還原後的系統運作正常後，請記得將 server.properties 中的 maintenance.mode 改回 false。"
     },
     "menu_plugins": "外掛管理",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "系統目前正在進行資料還原維護，暫時無法登入，請稍後再試。",
     "backup_title": "系統維護中：正在執行完整備份",
     "backup_admin_only": "系統目前正在執行完整備份，所有非管理員線上使用者已強制登出，備份完成前僅限管理員登入。",
-    "backup_login_blocked": "系統目前正在執行完整備份維護，僅限管理員登入，請稍後再試。"
+    "backup_login_blocked": "系統目前正在執行完整備份維護，僅限管理員登入，請稍後再試。",
+    "backup_readonly_banner": "系統正在執行完整備份 — 全站暫時進入唯讀鎖定狀態（禁止寫入與異動），待備份完成後自動解除。",
+    "backup_view_progress_btn": "查看備份進度",
+    "backup_readonly_toast_title": "備份期間暫時唯讀",
+    "backup_readonly_toast_detail": "系統正在進行完整備份，為確保資料庫與實體檔案一致，暫時禁止所有新增、修改與刪除操作。"
   },
   "workflow_center": {
     "status_completed": "已完成",

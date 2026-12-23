@@ -8,10 +8,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -19,9 +15,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <ul>
  *   <li><b>RESTORE</b>: blocks ALL non-whitelisted HTTP traffic with HTTP 503 ({@code SystemRestoring})
  *       before DB transactions open, and wipes ALL sessions upon completion.</li>
- *   <li><b>BACKUP</b>: immediately revokes all non-ADMIN sessions, blocks non-ADMIN users, anonymous
- *       share links, and non-ADMIN logins with HTTP 503 ({@code SystemBackingUp}), while keeping
- *       ADMIN access open to monitor progress.</li>
+ *   <li><b>BACKUP</b>: immediately revokes all sessions except the initiating backup operator token
+ *       and built-in {@code admin} ({@code USE_ID_C = 'admin'}), blocks all other accounts (including
+ *       other administrators/admin groups), API keys, and anonymous share links with HTTP 503
+ *       ({@code SystemBackingUp}), and enforces strict read-only mode ({@code 503 SystemBackupReadOnly})
+ *       on allowed operators while backup runs.</li>
  * </ul>
  */
 public final class SystemRestoreState {
@@ -31,6 +29,7 @@ public final class SystemRestoreState {
     private static final AtomicBoolean RESTORING = new AtomicBoolean(false);
     private static final AtomicBoolean BACKING_UP = new AtomicBoolean(false);
     private static volatile String initiatorToken = null;
+    private static volatile String backupInitiatorToken = null;
     private static volatile long startedAt = 0L;
     private static volatile String lastFinishedInitiatorToken = null;
     private static volatile long finishedGraceUntil = 0L;
@@ -42,6 +41,17 @@ public final class SystemRestoreState {
      * Enters global backup maintenance mode (mutually exclusive with restore).
      */
     public static boolean beginBackup() {
+        return beginBackup(null);
+    }
+
+    /**
+     * Enters global backup maintenance mode (mutually exclusive with restore),
+     * preserving the initiating operator's session token alongside built-in {@code admin}.
+     *
+     * @param authToken Auth token of the direct administrator who triggered the backup (may be null)
+     * @return true if entered, false if a backup or restore is already in progress
+     */
+    public static boolean beginBackup(String authToken) {
         if (RESTORING.get()) {
             return false;
         }
@@ -52,6 +62,7 @@ public final class SystemRestoreState {
             BACKING_UP.set(false);
             return false;
         }
+        backupInitiatorToken = authToken;
         startedAt = System.currentTimeMillis();
         return true;
     }
@@ -60,11 +71,17 @@ public final class SystemRestoreState {
      * Exits global backup maintenance mode.
      */
     public static void endBackup() {
+        backupInitiatorToken = null;
         BACKING_UP.set(false);
     }
 
     public static boolean isBackingUp() {
         return BACKING_UP.get();
+    }
+
+    public static boolean isBackupInitiatorToken(String token) {
+        String current = backupInitiatorToken;
+        return BACKING_UP.get() && current != null && !current.isEmpty() && current.equals(token);
     }
 
     /**
@@ -164,85 +181,18 @@ public final class SystemRestoreState {
     }
 
     /**
-     * Immediately revokes all authentication tokens belonging to non-ADMIN users (plus any
-     * impersonated sessions) via direct JDBC at the start of a full backup, while keeping
-     * direct and group-inherited ADMIN sessions intact.
+     * Immediately revokes all authentication tokens EXCEPT the initiating backup operator's session
+     * token and direct (non-impersonated) built-in {@code admin} ({@code USE_ID_C = 'admin'}) sessions.
+     * All other accounts — including other administrators, {@code administrators} group members,
+     * regular users, and impersonated sessions — are kicked immediately.
      */
     public static void clearNonAdminAuthenticationTokens() {
+        String keepToken = backupInitiatorToken;
         Connection conn = null;
         try {
             conn = EMF.obtainConnection();
             conn.setAutoCommit(true);
 
-            // 1. Roles granting ADMIN
-            Set<String> adminRoles = new HashSet<>();
-            try (Statement stmt = conn.createStatement();
-                 ResultSet rs = stmt.executeQuery(
-                         "SELECT RBF_IDROLE_C FROM T_ROLE_BASE_FUNCTION WHERE RBF_IDBASEFUNCTION_C = 'ADMIN'")) {
-                while (rs.next()) {
-                    String roleId = rs.getString(1);
-                    if (roleId != null) {
-                        adminRoles.add(roleId);
-                    }
-                }
-            }
-
-            // 2. Groups granting ADMIN directly or via ancestor group
-            Map<String, String> groupParent = new HashMap<>();
-            Map<String, String> groupRole = new HashMap<>();
-            try (Statement stmt = conn.createStatement();
-                 ResultSet rs = stmt.executeQuery(
-                         "SELECT GRP_ID_C, GRP_IDPARENT_C, GRP_IDROLE_C FROM T_GROUP WHERE GRP_DELETEDATE_D IS NULL")) {
-                while (rs.next()) {
-                    String gid = rs.getString(1);
-                    if (gid != null) {
-                        groupParent.put(gid, rs.getString(2));
-                        groupRole.put(gid, rs.getString(3));
-                    }
-                }
-            }
-            Set<String> adminGroups = new HashSet<>();
-            for (String gid : groupRole.keySet()) {
-                String cur = gid;
-                Set<String> visited = new HashSet<>();
-                while (cur != null && visited.add(cur)) {
-                    String roleId = groupRole.get(cur);
-                    if (roleId != null && adminRoles.contains(roleId)) {
-                        adminGroups.add(gid);
-                        break;
-                    }
-                    cur = groupParent.get(cur);
-                }
-            }
-
-            // 3. Users with direct ADMIN role or membership in any admin group
-            Set<String> adminUserIds = new HashSet<>();
-            try (Statement stmt = conn.createStatement();
-                 ResultSet rs = stmt.executeQuery(
-                         "SELECT USE_ID_C, USE_IDROLE_C FROM T_USER WHERE USE_DELETEDATE_D IS NULL")) {
-                while (rs.next()) {
-                    String uid = rs.getString(1);
-                    String roleId = rs.getString(2);
-                    if (uid != null && roleId != null && adminRoles.contains(roleId)) {
-                        adminUserIds.add(uid);
-                    }
-                }
-            }
-            if (!adminGroups.isEmpty()) {
-                try (Statement stmt = conn.createStatement();
-                     ResultSet rs = stmt.executeQuery(
-                             "SELECT UGP_IDUSER_C, UGP_IDGROUP_C FROM T_USER_GROUP WHERE UGP_DELETEDATE_D IS NULL")) {
-                    while (rs.next()) {
-                        String uid = rs.getString(1);
-                        String gid = rs.getString(2);
-                        if (uid != null && gid != null && adminGroups.contains(gid)) {
-                            adminUserIds.add(uid);
-                        }
-                    }
-                }
-            }
-
-            // 4. Delete tokens of non-admin users (and any impersonated sessions)
             int removed = 0;
             try (Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery(
@@ -254,15 +204,17 @@ public final class SystemRestoreState {
                     String uid = rs.getString(2);
                     String impersonator = rs.getString(3);
                     boolean isImpersonated = impersonator != null && !impersonator.isEmpty();
-                    if (isImpersonated || uid == null || !adminUserIds.contains(uid)) {
+                    boolean isInitiator = keepToken != null && !keepToken.isEmpty() && keepToken.equals(tokenId);
+                    boolean isBuiltInAdmin = "admin".equals(uid);
+                    if (isImpersonated || (!isInitiator && !isBuiltInAdmin)) {
                         delPs.setString(1, tokenId);
                         removed += delPs.executeUpdate();
                     }
                 }
             }
-            log.info("Revoked {} non-admin/impersonated authentication tokens for full backup maintenance", removed);
+            log.info("Revoked {} non-operator/non-admin authentication tokens for full backup maintenance", removed);
         } catch (Exception e) {
-            log.warn("Could not clear non-admin authentication tokens before backup: {}", e.getMessage());
+            log.warn("Could not clear non-operator authentication tokens before backup: {}", e.getMessage());
         } finally {
             if (conn != null) {
                 try {

@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Không tìm thấy bản chụp phù hợp."
       },
       "note_label": "Ghi chú sao lưu (Tùy chọn)",
-      "note_placeholder": "VD: Sao lưu trước nâng cấp v4.0, chốt sổ cuối tháng (tối đa 200 ký tự)",
+      "note_placeholder": "VD: Sao lưu trước nâng cấp v4.0, sao lưu định kỳ hàng tháng (tối đa 200 ký tự)",
       "maintenance_mode_reset_hint": "Lưu ý: Sau khi xác nhận hệ thống đã khôi phục hoạt động bình thường, hãy đặt lại maintenance.mode=false trong server.properties."
     },
     "menu_plugins": "Quản lý Plugin",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Hệ thống đang bảo trì khôi phục dữ liệu. Vui lòng thử lại sau ít phút.",
     "backup_title": "Hệ thống đang bảo trì: Đang sao lưu toàn bộ",
     "backup_admin_only": "Hệ thống đang thực hiện sao lưu toàn bộ. Tất cả phiên không phải quản trị viên đã bị đăng xuất và chỉ quản trị viên mới có thể đăng nhập cho đến khi hoàn tất.",
-    "backup_login_blocked": "Hệ thống đang bảo trì sao lưu toàn bộ. Hiện chỉ quản trị viên mới có thể đăng nhập."
+    "backup_login_blocked": "Hệ thống đang bảo trì sao lưu toàn bộ. Hiện chỉ quản trị viên mới có thể đăng nhập.",
+    "backup_readonly_banner": "Hệ thống đang sao lưu toàn bộ — tạm thời khóa ở chế độ chỉ đọc (cấm ghi/sửa đổi) cho đến khi hoàn tất.",
+    "backup_view_progress_btn": "Xem tiến trình sao lưu",
+    "backup_readonly_toast_title": "Chỉ đọc trong khi sao lưu",
+    "backup_readonly_toast_detail": "Đang sao lưu toàn hệ thống. Các thao tác ghi tạm thời bị chặn để đảm bảo đồng bộ dữ liệu."
   },
   "workflow_center": {
     "status_completed": "Completed",

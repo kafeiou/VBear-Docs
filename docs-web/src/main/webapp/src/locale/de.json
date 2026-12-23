@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Keine passenden Snapshots gefunden."
       },
       "note_label": "Backup-Notiz (Optional)",
-      "note_placeholder": "z. B. Backup vor Upgrade v4.0, Monatsabschluss (max. 200 Zeichen)",
+      "note_placeholder": "z. B. Backup vor Upgrade v4.0, monatliche Routinesicherung (max. 200 Zeichen)",
       "maintenance_mode_reset_hint": "Hinweis: Denken Sie daran, nach der Überprüfung des wiederhergestellten Systems maintenance.mode=false in server.properties zurückzusetzen."
     },
     "menu_plugins": "Plugins",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Das System befindet sich wegen Datenwiederherstellung im Wartungsmodus. Bitte versuchen Sie es später erneut.",
     "backup_title": "Systemwartung: Vollsicherung läuft",
     "backup_admin_only": "Derzeit läuft eine vollständige Systemsicherung. Alle Nicht-Administrator-Sitzungen wurden abgemeldet; bis zum Abschluss können sich nur Administratoren anmelden.",
-    "backup_login_blocked": "Es läuft derzeit eine Systemsicherung. Nur Administratoren können sich aktuell anmelden."
+    "backup_login_blocked": "Es läuft derzeit eine Systemsicherung. Nur Administratoren können sich aktuell anmelden.",
+    "backup_readonly_banner": "Vollständige Systemsicherung läuft — Schreibvorgänge sind bis zum Abschluss vorübergehend gesperrt (Schreibschutzmodus).",
+    "backup_view_progress_btn": "Sicherungsfortschritt anzeigen",
+    "backup_readonly_toast_title": "Schreibgeschützt während der Sicherung",
+    "backup_readonly_toast_detail": "Eine vollständige Systemsicherung läuft. Schreibvorgänge sind zur Wahrung der Datenkonsistenz vorübergehend gesperrt."
   },
   "workflow_center": {
     "status_completed": "Completed",

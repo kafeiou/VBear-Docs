@@ -91,6 +91,9 @@ public class WebhookDeliveryService extends AbstractScheduledService {
 
     @Override
     protected void runOneIteration() {
+        if (SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp()) {
+            return;
+        }
         try {
             List<String> dueIds = new ArrayList<>();
             TransactionUtil.handle(() -> {

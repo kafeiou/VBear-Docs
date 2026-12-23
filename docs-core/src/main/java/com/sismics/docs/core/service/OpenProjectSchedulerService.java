@@ -32,6 +32,9 @@ public class OpenProjectSchedulerService extends AbstractScheduledService {
 
     @Override
     protected void runOneIteration() {
+        if (SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp()) {
+            return;
+        }
         try {
             TransactionUtil.handle(() -> {
                 Plugin plugin = new PluginDao().getById(OpenProjectPluginHandler.PLUGIN_ID);

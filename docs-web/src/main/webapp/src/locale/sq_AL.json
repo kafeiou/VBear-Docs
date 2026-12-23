@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "Nuk u gjet asnjë snapshot që përputhet."
       },
       "note_label": "Shënim i kopjes rezervë (Opsional)",
-      "note_placeholder": "p.sh. Kopje para përditësimit v4.0, mbyllje mujore (maks. 200 karaktere)",
+      "note_placeholder": "p.sh. Kopje para përditësimit v4.0, kopje mujore rutinë (maks. 200 karaktere)",
       "maintenance_mode_reset_hint": "Kujtesë: Mos harroni të vendosni përsëri maintenance.mode=false në server.properties pasi të verifikoni sistemin e rikthyer."
     },
     "menu_plugins": "Shtojcat",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "Sistemi është në mirëmbajtje për rikthimin e të dhënave. Ju lutemi provoni përsëri më vonë.",
     "backup_title": "Mirëmbajtje sistemi: Rezervimi i plotë në proces",
     "backup_admin_only": "Po kryhet një rezervim i plotë i sistemit. Të gjitha sesionet jo-administrator janë çkyçur dhe vetëm administratorët mund të hyjnë deri në përfundim.",
-    "backup_login_blocked": "Rezervimi i plotë është në proces. Aktualisht mund të hyjnë vetëm administratorët."
+    "backup_login_blocked": "Rezervimi i plotë është në proces. Aktualisht mund të hyjnë vetëm administratorët.",
+    "backup_readonly_banner": "Kopja rezervë e plotë është në proces — veprimet e shkrimit janë bllokuar përkohësisht (vetëm lexim) derisa të përfundojë.",
+    "backup_view_progress_btn": "Shiko progresin",
+    "backup_readonly_toast_title": "Vetëm lexim gjatë kopjes rezervë",
+    "backup_readonly_toast_detail": "Po kryhet kopja rezervë e plotë. Veprimet e shkrimit bllokohen përkohësisht për integritetin e të dhënave."
   },
   "workflow_center": {
     "status_completed": "Completed",

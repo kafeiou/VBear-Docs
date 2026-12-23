@@ -1265,7 +1265,7 @@
         "no_matching_snapshots": "条件に一致するスナップショットはありません。"
       },
       "note_label": "バックアップメモ（任意）",
-      "note_placeholder": "例：v4.0 アップグレード前バックアップ、月末スナップショット（最大 200 文字）",
+      "note_placeholder": "例：v4.0 アップグレード前バックアップ、月次定期バックアップ（最大 200 文字）",
       "maintenance_mode_reset_hint": "リマインダー：復元後のシステム動作を確認したら、server.properties の maintenance.mode を false に戻すことを忘れないでください。"
     },
     "menu_plugins": "プラグイン管理",
@@ -1594,7 +1594,11 @@
     "restore_login_blocked": "データ復元メンテナンス中のためログインできません。しばらくしてから再度お試しください。",
     "backup_title": "システムメンテナンス中：フルバックアップ実行中",
     "backup_admin_only": "現在システムフルバックアップを実行中です。管理者以外の全ユーザーは強制ログアウトされ、完了まで管理者のみログイン可能です。",
-    "backup_login_blocked": "システムフルバックアップ中のため、管理者以外はログインできません。しばらくしてから再度お試しください。"
+    "backup_login_blocked": "システムフルバックアップ中のため、管理者以外はログインできません。しばらくしてから再度お試しください。",
+    "backup_readonly_banner": "フルバックアップを実行中です — 完了するまでシステムは一時的に読み取り専用（書き込み禁止）となります。",
+    "backup_view_progress_btn": "バックアップ進捗を確認",
+    "backup_readonly_toast_title": "バックアップ中は読み取り専用です",
+    "backup_readonly_toast_detail": "データ整合性を保つため、フルバックアップ完了まで書き込み・変更操作は一時停止されています。"
   },
   "workflow_center": {
     "status_completed": "完了",
