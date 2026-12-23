@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Tài liệu \"{doc}\" đã được kéo từ \"{from}\" sang \"{to}\". Bạn muốn chuyển sang thẻ này (gỡ thẻ cũ) hay gắn thêm thẻ này?",
       "btn_move_tag": "Chuyển sang thẻ này"
     },
-    "no_matching_tags": "Không tìm thấy thẻ phù hợp."
+    "no_matching_tags": "Không tìm thấy thẻ phù hợp.",
+    "expand_branch": "Mở rộng nhánh này",
+    "collapse_branch": "Thu gọn nhánh này"
   },
   "group": {
     "profile": {

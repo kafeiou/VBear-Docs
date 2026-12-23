@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Dokument \"{doc}\" wurde von \"{from}\" auf \"{to}\" gezogen. Möchten Sie es verschieben (altes Tag entfernen) oder das Tag zusätzlich hinzufügen?",
       "btn_move_tag": "In dieses Tag verschieben"
     },
-    "no_matching_tags": "Keine passenden Tags gefunden."
+    "no_matching_tags": "Keine passenden Tags gefunden.",
+    "expand_branch": "Zweig aufklappen",
+    "collapse_branch": "Zweig zuklappen"
   },
   "group": {
     "profile": {

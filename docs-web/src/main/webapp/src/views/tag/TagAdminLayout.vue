@@ -23,8 +23,10 @@ import {
 import { getDocument, importEmlDocument, updateDocument } from '@/api/document'
 import { extractApiError } from '@/api/client'
 import {
+  buildTagMap,
   getAncestorIds,
   getChildrenTags,
+  getSubtreeTagIds,
   getTagBreadcrumb,
   hasChildTags,
   isDescendantOf,
@@ -140,22 +142,34 @@ const emlMenuItems = computed(() => [
   },
 ])
 
-const hasAnyNestedTags = computed(() =>
-  tags.value.some(
-    (item) =>
-      Boolean(item.parent)
-      || (showTreeDocuments.value && (item.direct_document_count ?? 0) > 0),
-  ),
+const expandTargetTagId = computed(() => activeTagId.value || focusRootId.value)
+
+const expandTargetTag = computed(() =>
+  expandTargetTagId.value
+    ? tags.value.find((item) => item.id === expandTargetTagId.value) || null
+    : null,
 )
 
-const areAllTagsExpanded = computed(() => {
-  const expandable = tags.value.filter(
-    (item) =>
-      hasChildTags(tags.value, item.id)
-      || (showTreeDocuments.value && (item.direct_document_count ?? 0) > 0),
-  )
-  if (expandable.length === 0) return false
-  return expandable.every((item) => Boolean(expandedMap[item.id]))
+const expandableSubtreeIds = computed(() => {
+  const rootId = expandTargetTagId.value
+  if (!rootId) return []
+  const byId = buildTagMap(tags.value)
+  return getSubtreeTagIds(tags.value, rootId).filter((id) => {
+    const item = byId.get(id)
+    if (!item) return false
+    return (
+      hasChildTags(tags.value, id)
+      || (showTreeDocuments.value && (item.direct_document_count ?? 0) > 0)
+    )
+  })
+})
+
+const canToggleSelectedTagBranch = computed(() => expandableSubtreeIds.value.length > 0)
+
+const isSelectedTagBranchExpanded = computed(() => {
+  const ids = expandableSubtreeIds.value
+  if (ids.length === 0) return false
+  return ids.every((id) => Boolean(expandedMap[id]))
 })
 
 function expandAncestors(tagId: string) {
@@ -275,23 +289,23 @@ function toggleUntaggedExpand() {
   }
 }
 
-function toggleExpandAllTags() {
-  if (areAllTagsExpanded.value) {
-    for (const k of Object.keys(expandedMap)) {
-      delete expandedMap[k]
+function toggleExpandSelectedTagBranch() {
+  const rootId = expandTargetTagId.value
+  if (!rootId) return
+  if (isSelectedTagBranchExpanded.value) {
+    for (const id of getSubtreeTagIds(tags.value, rootId)) {
+      delete expandedMap[id]
     }
-    untaggedExpanded.value = false
   } else {
-    for (const item of tags.value) {
-      if (
-        hasChildTags(tags.value, item.id)
-        || (showTreeDocuments.value && (item.direct_document_count ?? 0) > 0)
-      ) {
-        expandedMap[item.id] = true
+    expandAncestors(rootId)
+    for (const id of expandableSubtreeIds.value) {
+      expandedMap[id] = true
+      if (showTreeDocuments.value) {
+        const bucket = tagDocs[id]
+        if (!bucket || (!bucket.loaded && !bucket.loading)) {
+          void loadTagDocuments(id, false)
+        }
       }
-    }
-    if (showTreeDocuments.value) {
-      void refreshExpandedTagDocuments()
     }
   }
 }
@@ -872,14 +886,16 @@ onMounted(async () => {
               @click="exportDialogOpen = true"
             />
             <Button
-              v-if="hasAnyNestedTags"
+              v-if="canToggleSelectedTagBranch"
               type="button"
               size="small"
               severity="secondary"
               outlined
-              :icon="areAllTagsExpanded ? 'pi pi-minus-circle' : 'pi pi-plus-circle'"
-              :label="areAllTagsExpanded ? t('tag.collapse_all') : t('tag.expand_all')"
-              @click="toggleExpandAllTags"
+              :icon="isSelectedTagBranchExpanded ? 'pi pi-minus-circle' : 'pi pi-plus-circle'"
+              :label="isSelectedTagBranchExpanded ? t('tag.collapse_branch') : t('tag.expand_branch')"
+              :title="expandTargetTag ? `${isSelectedTagBranchExpanded ? t('tag.collapse_branch') : t('tag.expand_branch')}: ${expandTargetTag.name}` : undefined"
+              data-testid="tag-toggle-branch-expand-btn"
+              @click="toggleExpandSelectedTagBranch"
             />
           </div>
         </div>

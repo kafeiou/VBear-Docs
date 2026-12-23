@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "O documento \"{doc}\" foi arrastado de \"{from}\" para \"{to}\". Deseja movê-lo (remover a tag anterior) ou adicionar também esta tag?",
       "btn_move_tag": "Mover para esta tag"
     },
-    "no_matching_tags": "Nenhuma etiqueta correspondente encontrada."
+    "no_matching_tags": "Nenhuma etiqueta correspondente encontrada.",
+    "expand_branch": "Expandir ramo",
+    "collapse_branch": "Recolher ramo"
   },
   "group": {
     "profile": {

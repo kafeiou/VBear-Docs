@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Document \"{doc}\" was dragged from \"{from}\" to \"{to}\". Would you like to move it to this tag (removing the old tag) or add this tag as well?",
       "btn_move_tag": "Move to this tag"
     },
-    "no_matching_tags": "No matching tags found."
+    "no_matching_tags": "No matching tags found.",
+    "expand_branch": "Expand branch",
+    "collapse_branch": "Collapse branch"
   },
   "group": {
     "profile": {

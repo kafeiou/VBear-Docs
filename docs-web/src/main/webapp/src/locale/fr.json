@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Le document « {doc} » a été glissé de « {from} » vers « {to} ». Voulez-vous le déplacer (retirer l'ancienne étiquette) ou ajouter aussi cette étiquette ?",
       "btn_move_tag": "Déplacer vers cette étiquette"
     },
-    "no_matching_tags": "Aucun tag correspondant trouvé."
+    "no_matching_tags": "Aucun tag correspondant trouvé.",
+    "expand_branch": "Déplier cette branche",
+    "collapse_branch": "Replier cette branche"
   },
   "group": {
     "profile": {

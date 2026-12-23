@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Dokumenti \"{doc}\" u tërhoq nga \"{from}\" te \"{to}\". Dëshironi ta zhvendosni (duke hequr etiketën e vjetër) apo ta shtoni edhe këtë etiketë?",
       "btn_move_tag": "Zhvendos te kjo etiketë"
     },
-    "no_matching_tags": "Nuk u gjetën etiketa që përputhen."
+    "no_matching_tags": "Nuk u gjetën etiketa që përputhen.",
+    "expand_branch": "Zgjero degën",
+    "collapse_branch": "Palos degën"
   },
   "group": {
     "profile": {

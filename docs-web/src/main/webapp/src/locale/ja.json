@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "ドキュメント「{doc}」を「{from}」から「{to}」へドロップしました。このタグへ移動（元タグを削除）しますか？それとも追加しますか？",
       "btn_move_tag": "このタグへ移動"
     },
-    "no_matching_tags": "一致するタグが見つかりません。"
+    "no_matching_tags": "一致するタグが見つかりません。",
+    "expand_branch": "このタグを展開",
+    "collapse_branch": "このタグを折りたたむ"
   },
   "group": {
     "profile": {

@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "已将文档“{doc}”从“{from}”拖动至“{to}”。请问要移动到此标签（移除原标签），还是保留原标签并同时添加此标签？",
       "btn_move_tag": "移动到此标签"
     },
-    "no_matching_tags": "未找到匹配的标签。"
+    "no_matching_tags": "未找到匹配的标签。",
+    "expand_branch": "展开此标签",
+    "collapse_branch": "收合此标签"
   },
   "group": {
     "profile": {

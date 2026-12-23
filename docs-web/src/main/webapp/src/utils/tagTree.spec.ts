@@ -5,6 +5,7 @@ import {
   flattenTagsWithOutline,
   getChildrenTags,
   getSubtreeHeight,
+  getSubtreeTagIds,
   getTagBreadcrumb,
   getTagDepth,
   isDescendantOf,
@@ -107,5 +108,18 @@ describe('tagTree utilities', () => {
       code: '3.1',
       pathText: 'Container > LeafInsideContainer',
     })
+  })
+
+  it('collects subtree tag IDs safely without leaking siblings or looping on cycles', () => {
+    expect(getSubtreeTagIds(sampleTags, 't2')).toEqual(['t2', 't3', 't7', 't4', 't5'])
+    expect(getSubtreeTagIds(sampleTags, 't6')).toEqual(['t6'])
+    expect(getSubtreeTagIds(sampleTags, 'nonexistent')).toEqual([])
+    expect(getSubtreeTagIds(sampleTags, null)).toEqual([])
+
+    const cyclic: TagItem[] = [
+      { id: 'a', name: 'A', parent: 'b' },
+      { id: 'b', name: 'B', parent: 'a' },
+    ]
+    expect(getSubtreeTagIds(cyclic, 'a')).toEqual(['a', 'b'])
   })
 })

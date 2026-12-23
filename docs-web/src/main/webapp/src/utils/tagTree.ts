@@ -136,6 +136,41 @@ export function wouldExceedMaxDepth(
 }
 
 /**
+ * Returns the root tag ID together with all recursive descendant tag IDs (cycle-safe).
+ */
+export function getSubtreeTagIds(tags: TagItem[], rootId?: string | null): string[] {
+  if (!rootId) return []
+  const byId = buildTagMap(tags)
+  if (!byId.has(rootId)) return []
+  const childrenByParent = new Map<string, string[]>()
+  for (const t of tags) {
+    if (t.parent) {
+      const list = childrenByParent.get(t.parent) || []
+      list.push(t.id)
+      childrenByParent.set(t.parent, list)
+    }
+  }
+  const result: string[] = []
+  const visited = new Set<string>()
+  const queue: string[] = [rootId]
+  while (queue.length > 0) {
+    const cur = queue.shift()!
+    if (visited.has(cur)) continue
+    visited.add(cur)
+    result.push(cur)
+    const kids = childrenByParent.get(cur)
+    if (kids) {
+      for (const kid of kids) {
+        if (!visited.has(kid)) {
+          queue.push(kid)
+        }
+      }
+    }
+  }
+  return result
+}
+
+/**
  * Checks if `tagId` is equal to or a descendant of `ancestorId`.
  */
 export function isDescendantOf(tags: TagItem[], tagId: string, ancestorId: string): boolean {

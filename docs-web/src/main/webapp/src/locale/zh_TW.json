@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "已將文件「{doc}」從「{from}」拖曳至「{to}」。請問要將文件搬移至此標籤（移除原標籤），還是保留原標籤並同時加掛此標籤？",
       "btn_move_tag": "搬移至此標籤"
     },
-    "no_matching_tags": "找不到符合的標籤。"
+    "no_matching_tags": "找不到符合的標籤。",
+    "expand_branch": "展開此標籤",
+    "collapse_branch": "收合此標籤"
   },
   "group": {
     "profile": {

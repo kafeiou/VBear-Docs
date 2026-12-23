@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Se arrastró el documento \"{doc}\" de \"{from}\" a \"{to}\". ¿Desea moverlo (quitar la etiqueta anterior) o agregar también esta etiqueta?",
       "btn_move_tag": "Mover a esta etiqueta"
     },
-    "no_matching_tags": "No se encontraron etiquetas coincidentes."
+    "no_matching_tags": "No se encontraron etiquetas coincidentes.",
+    "expand_branch": "Expandir rama",
+    "collapse_branch": "Contraer rama"
   },
   "group": {
     "profile": {

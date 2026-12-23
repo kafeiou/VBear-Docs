@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Il documento \"{doc}\" è stato trascinato da \"{from}\" a \"{to}\". Vuoi spostarlo (rimuovendo il vecchio tag) o aggiungere anche questo tag?",
       "btn_move_tag": "Sposta in questo tag"
     },
-    "no_matching_tags": "Nessun tag corrispondente trovato."
+    "no_matching_tags": "Nessun tag corrispondente trovato.",
+    "expand_branch": "Espandi ramo",
+    "collapse_branch": "Comprimi ramo"
   },
   "group": {
     "profile": {

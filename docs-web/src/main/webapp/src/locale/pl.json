@@ -415,7 +415,9 @@
       "confirm_doc_move_or_add": "Dokument \"{doc}\" przeciągnięto z \"{from}\" do \"{to}\". Przenieść go (usuwając stary tag) czy dodać również ten tag?",
       "btn_move_tag": "Przenieś do tego tagu"
     },
-    "no_matching_tags": "Nie znaleziono pasujących tagów."
+    "no_matching_tags": "Nie znaleziono pasujących tagów.",
+    "expand_branch": "Rozwiń gałąź",
+    "collapse_branch": "Zwiń gałąź"
   },
   "group": {
     "profile": {
