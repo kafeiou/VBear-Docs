@@ -56,10 +56,14 @@ flowchart TD
 官方 VBear Docker 映像檔已內建 `restic`，`docs.home` 為 `/data`，Restic 預設儲存庫路徑為 `/backup`。
 
 ```yaml
-volumes:
-  - ./docs/data:/data
-  # 建議掛載到獨立磁碟或 NAS，存放 Restic 加密去重快照
-  - ./docs/backup:/backup
+services:
+  vbear-docs:
+    # 強烈建議設定固定 hostname，避免升級重建容器時 Restic 的 Host 變成隨機 12 碼容器 ID
+    hostname: vbear-docs
+    volumes:
+      - ./docs/data:/data
+      # 建議掛載到獨立磁碟或 NAS，存放 Restic 加密去重快照
+      - ./docs/backup:/backup
 ```
 
 - **容器內路徑**：`/data/storage`（實體檔案）、`/data/delete`（回收桶）、`/backup`（Restic 預設儲存庫）
@@ -151,6 +155,22 @@ sequenceDiagram
 3. 點擊 **「設定儲存庫與密碼」**，填入掛載的路徑與原本的 Restic 密碼並儲存（系統會驗證解鎖而不覆蓋任何舊快照）。
 4. 歷史快照清單立即顯示於網頁 ➔ 選擇最新（或指定時間點）快照點擊 **「還原」** 並輸入短 ID ➔ 資料庫與所有實體檔案一次復原完成！
 5. 驗證還原結果正常後，將 `<data>/server.properties` 改回 **`maintenance.mode=false`**。
+
+### 3.5 Restic CLI 快照欄位說明（`Host` 與 `Tags`）
+若直接在伺服器終端機執行 `restic -r /backup snapshots` 檢視快照，會看到類似下方的 `Host` 與 `Tags` 欄位，設計用意如下：
+
+- **`vbear-full` 標籤**：標記該顆快照是由 VBear 網頁觸發的系統完整備份（同時含 `storage/` 與 `vbear-db-backup.zip`），方便在同一個 Restic 儲存庫中與其他外部或手動快照區隔。
+- **`note-b64:<編碼字串>` 標籤（備份備註）**：
+  - VBear 會將您輸入的備份備註以 **UTF-8 轉 Base64URL（純 ASCII 英數）** 寫入快照標籤，網頁介面讀取時會自動解碼還原為原本的多語系文字（亦相容手動 CLI 下 `--tag note:純文字` 的明文備註）。
+  - **為何不直接寫明文中文**：`restic backup --tag` 會以英文逗號 `,` 切割多標籤，且不同作業系統（Windows Big5／精簡版非 UTF-8 容器）傳遞多語系參數容易亂碼或被特殊符號截斷；採用純 ASCII `note-b64:` 可 100% 避免逗號、空白、引號與多語系亂碼問題，並讓備註直接跟著儲存庫走（換機復原不遺失），同時搭配 `--group-by host,paths` 確保不影響父快照去重速度。
+  - 若在 Linux 終端機臨時想直接解碼檢視該備註明文，可執行：
+    ```bash
+    echo '<note-b64:後面的字串>' | tr '_-' '/+' | base64 -d; echo
+    ```
+- **`Host` 欄位（Docker 環境常見 12 碼英數）**：
+  - Docker 容器未設定 `hostname` 時會自動以 12 碼容器 ID（例如 `a8a056e6b293`）作為主機名稱，每次升級映像檔重建容器時此 ID 都會更換。
+  - **對空間無影響**：Restic 的去重機制屬於全儲存庫內容雜湊層級，即使更換 `Host`，重複的檔案區塊依然**不會**重複佔用硬碟空間。
+  - **對備份速度的影響**：由於備份採 `--group-by host,paths`，更換 `Host` 後第一次備份會因找不到同 `Host` 父快照而重新掃描比對一次 `storage/`；於 `docker-compose.yml` 設定固定 `hostname: vbear-docs` 即可讓快照清單易讀，且升級容器後仍直接命中父快照維持秒級增量速度。
 
 ---
 

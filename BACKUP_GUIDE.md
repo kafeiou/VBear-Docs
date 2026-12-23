@@ -56,10 +56,14 @@ flowchart TD
 In the official VBear Docker image (`Dockerfile` includes `restic` pre-installed), `docs.home` is `/data` and the default Restic repository path is `/backup`.
 
 ```yaml
-volumes:
-  - ./docs/data:/data
-  # Mount an external disk / NAS path here for Restic encrypted snapshots
-  - ./docs/backup:/backup
+services:
+  vbear-docs:
+    # Recommended: set a fixed hostname so Restic snapshots keep a stable Host name across container upgrades
+    hostname: vbear-docs
+    volumes:
+      - ./docs/data:/data
+      # Mount an external disk / NAS path here for Restic encrypted snapshots
+      - ./docs/backup:/backup
 ```
 
 - **Container paths**: `/data/storage` (files), `/data/delete` (trash), `/backup` (default Restic repo)
@@ -151,6 +155,22 @@ When rebuilding on a brand-new server:
 3. Click **"Set Password & Repo"**, enter the mounted repository path and your existing Restic password, and save.
 4. Your historical snapshots immediately appear in the **Backup Snapshots** table — click **"Restore"** on the snapshot you want, type its short ID, and VBear restores both `storage/` and the database automatically!
 5. After verifying the restored server, set **`maintenance.mode=false`** in `<data>/server.properties`.
+
+### 3.5 Understanding Restic CLI Snapshot Fields (`Host` & `Tags`)
+When inspecting the repository directly from the command line (`restic -r /backup snapshots`), you will see the following `Tags` and `Host` values:
+
+- **`vbear-full` tag**: Identifies snapshots created by VBear's full backup workflow (containing both `storage/` and `vbear-db-backup.zip`), making them easy to distinguish if the repository is shared with other backups.
+- **`note-b64:<encoded>` tag (Backup Note)**:
+  - Backup notes are encoded as **UTF-8 Base64URL (pure ASCII)** directly on the Restic snapshot metadata and automatically decoded back to human-readable text in the VBear Web UI (plain CLI tags formatted as `--tag note:<text>` are also supported).
+  - **Why Base64URL instead of raw text**: `restic backup --tag` splits tags on commas (`,`), and passing multi-language strings (Chinese, Japanese, Vietnamese, quotes, spaces) via process arguments can break or garble under Windows codepages or minimal non-UTF-8 containers. Pure-ASCII `note-b64:` guarantees zero character corruption across all platforms, keeps notes self-contained inside the repository for cross-machine disaster recovery, and works with `--group-by host,paths` so varying notes never slow down parent-snapshot deduplication.
+  - To decode a `note-b64:` tag directly in a Linux terminal:
+    ```bash
+    echo '<value-after-note-b64:>' | tr '_-' '/+' | base64 -d; echo
+    ```
+- **`Host` column (12-character hex ID in Docker)**:
+  - When a Docker container does not specify `hostname`, Docker assigns the container's 12-character Container ID (e.g., `a8a056e6b293`) as its hostname, which changes whenever the container is recreated during an upgrade.
+  - **Disk space is unaffected**: Restic deduplication operates repository-wide by content hash, so changing `Host` never duplicates stored data blocks.
+  - **Incremental scan speed**: Because backups run with `--group-by host,paths`, a changed `Host` causes the first backup after recreation to re-read `storage/` to verify hashes instead of skipping unchanged files via the parent snapshot. Setting a fixed `hostname: vbear-docs` in `docker-compose.yml` keeps `restic snapshots` readable and preserves fast parent-snapshot lookup across upgrades.
 
 ---
 
