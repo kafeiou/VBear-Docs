@@ -637,7 +637,15 @@
       "initial_setup_desc": "开始使用系统前，请先完成以下两项必要设置；若未完成，下次登录将再次提示。",
       "initial_setup_lang_title": "系统默认语言（新文档默认语言）",
       "initial_setup_lang_hint": "将同步设为“新文档默认语言”，并自动导入对应语言的 3 个内置示例工作流。",
-      "initial_setup_submit": "确认并完成初始化"
+      "initial_setup_submit": "确认并完成初始化",
+      "notification_settings_title": "通知与邮件策略设置",
+      "notification_settings_desc": "站内消息通知一律不依赖 SMTP 直接送达；外部 Email 同步默认全部关闭，避免邮件轰炸。",
+      "notification_email_switches": "Email 同步开关",
+      "item_notify_email_enabled": "允许文档／标签手动通知同步发送 Email",
+      "item_notify_email_enabled_help": "关闭（默认）时仅发送站内通知；开启且已配置 SMTP 时，发送弹窗会显示可选的“同时发送 Email”复选框（默认不勾选）。",
+      "notification_retention_days": "已读个人通知保留天数",
+      "notification_retention_days_help": "后台定期自动清理超过天数的“已读”个人通知（默认 90 天；设为 0 表示永不自动清理）。未读通知与系统公告永不自动删除。",
+      "notification_settings_saved": "通知设置已保存。"
     },
     "menu_personal_settings": "个人设置",
     "menu_user_account": "用户帐号",
@@ -1257,7 +1265,8 @@
         "no_matching_snapshots": "未找到符合条件的备份快照。"
       },
       "note_label": "备份备注（选填）",
-      "note_placeholder": "例如：升级 4.0 前备份、月底结账快照（最多 200 字符）"
+      "note_placeholder": "例如：升级 4.0 前备份、月底结账快照（最多 200 字符）",
+      "maintenance_mode_reset_hint": "提醒：确认还原后的系统运行正常后，请记得将 server.properties 中的 maintenance.mode 改回 false。"
     },
     "menu_plugins": "插件管理",
     "plugins": {
@@ -1365,7 +1374,8 @@
       "col_workflow": "工作流程",
       "col_initiator": "发起人",
       "wf_revoke_confirm": "确定要撤销工作流程“{workflow}”（文档：{title}）的公开 PDF 分享链接吗？撤销后原链接将立即失效。"
-    }
+    },
+    "menu_announcements": "系统公告"
   },
   "feedback": {
     "title": "欢迎提供反馈意见",
@@ -1411,7 +1421,8 @@
       "log_restored": "还原",
       "filter_all": "全部操作类型",
       "filter_class_all": "全部对象类型",
-      "empty": "没有符合条件的活动记录。"
+      "empty": "没有符合条件的活动记录。",
+      "SystemAnnouncement": "系统公告"
     },
     "selectrelation": {
       "typeahead": "请输入文档名称"
@@ -1925,8 +1936,8 @@
     "version_history_steps": "审批节点"
   },
   "notify": {
-    "button": "Email 通知",
-    "title": "发送 Email 通知",
+    "button": "发送通知",
+    "title": "发送站内通知",
     "recipients": "收件账号（仅限个人账号）",
     "fill_authorized": "一键带入已授权账号",
     "search_placeholder": "搜索姓名、账号或邮箱...",
@@ -1939,9 +1950,13 @@
     "recipients_unauthorized": "以下账号当前无读取权限，已阻止发送：{users}",
     "smtp_not_configured": "尚未配置 SMTP 邮件服务器，请先联系管理员完成邮件设置。",
     "send_failed": "Email 通知发送失败。",
-    "sent_summary": "已发送通知给 {count} 个账号。",
+    "sent_summary": "已发送站内通知给 {count} 位账号。",
     "skipped_no_email": "已跳过 {count} 个无邮箱账号。",
-    "skipped_disabled": "已跳过 {count} 个停用账号。"
+    "skipped_disabled": "已跳过 {count} 个停用账号。",
+    "also_send_email": "同时发送 Email 通知（选填）",
+    "emailed_summary": "并已同步发信给 {count} 位账号。",
+    "in_app_delivery_hint": "通知将直接送达收件人的站内小铃铛（无需配置 SMTP），仍严格维持原有读取权限控制。",
+    "email_disabled_by_config": "系统设置当前未开启手动通知同步发送 Email。"
   },
   "workflow_flow": {
     "initiator": "发起人",
@@ -1950,5 +1965,84 @@
     "read": "已读",
     "unread": "未读",
     "read_progress": "已读 {read}/{total}"
+  },
+  "notifications": {
+    "title": "站内通知",
+    "center_title": "通知与公告中心",
+    "tab_personal": "个人通知",
+    "filter_all": "全部",
+    "filter_unread": "仅看未读",
+    "mark_read": "标记已读",
+    "mark_all_read": "全部已读",
+    "all_marked_read": "已将所有个人通知标记为已读。",
+    "clear_read_btn": "清除已读",
+    "clear_read_confirm": "确定要清除所有已读的个人通知吗？",
+    "read_cleared": "已清除所有已读个人通知。",
+    "empty_all": "暂无个人站内通知。",
+    "empty_unread": "暂无未读通知。",
+    "type_document": "文档通知",
+    "type_tag": "标签通知",
+    "from_sender": "发送者：{sender}",
+    "view_all_link": "查看全部通知与公告",
+    "impersonation_readonly_hint": "当前为模拟只读视图：禁止替该员工标记已读、关闭横幅、删除通知、管理公告或发送通知。"
+  },
+  "announcements": {
+    "tab_history": "系统公告",
+    "tab_manage": "公告管理",
+    "level_info": "信息",
+    "level_warn": "提醒",
+    "level_urgent": "紧急",
+    "scope_all": "全体用户",
+    "scope_groups": "指定群组",
+    "status_active": "生效中",
+    "status_scheduled": "已排期",
+    "status_expired": "已过期",
+    "status_disabled": "已停用",
+    "dismissed_badge": "已关闭",
+    "login_page_badge": "登录页显示",
+    "published_by": "发布者：{author}",
+    "view_detail": "查看详情",
+    "dismiss_banner_btn": "关闭横幅",
+    "prev_banner": "上一条公告",
+    "next_banner": "下一条公告",
+    "empty_history": "暂无系统公告。",
+    "empty_manage": "尚未创建任何公告。",
+    "new_btn": "发布新公告",
+    "include_disabled": "显示已停用",
+    "col_level": "等级",
+    "col_title": "标题",
+    "col_scope": "对象范围",
+    "col_status": "状态",
+    "col_schedule": "排期时间",
+    "col_actions": "操作",
+    "immediate": "立即生效",
+    "no_expiry": "永久有效",
+    "enable_btn": "启用",
+    "disable_btn": "停用",
+    "create_dialog_title": "发布系统公告",
+    "edit_dialog_title": "编辑系统公告",
+    "field_title": "公告标题",
+    "field_level": "严重等级",
+    "field_scope": "对象范围",
+    "field_target_groups": "目标群组",
+    "select_groups_placeholder": "请选择一个或多个群组...",
+    "field_show_on_login": "同时公开显示于登录页（仅限全体公告）",
+    "field_enabled": "启用公告",
+    "field_start_date": "生效时间（选填，留空立即生效）",
+    "field_end_date": "到期时间（选填，留空永不到期）",
+    "field_content": "公告正文（支持简易安全 Markdown）",
+    "content_markdown_hint": "支持 **粗体**、*斜体*、`代码`、列表（- / 1.）与 [链接](https://...)。",
+    "show_preview": "预览排版",
+    "hide_preview": "收起预览",
+    "error_title_required": "请输入公告标题。",
+    "error_content_required": "请输入公告正文。",
+    "error_groups_required": "请至少选择一个目标群组。",
+    "error_schedule_range": "到期时间不能早于生效时间。",
+    "created_toast": "系统公告已发布。",
+    "updated_toast": "系统公告已更新。",
+    "deleted_toast": "系统公告已删除。",
+    "save_failed": "保存公告失败。",
+    "delete_confirm_title": "删除系统公告",
+    "delete_confirm_msg": "确定要删除公告“{title}”吗？"
   }
 }

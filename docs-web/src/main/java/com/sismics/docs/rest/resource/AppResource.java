@@ -990,6 +990,69 @@ public class AppResource extends BaseResource {
     }
 
     /**
+     * Returns centralized notification and email policy configuration (Admin only).
+     */
+    @GET
+    @Path("config_notification")
+    public Response getConfigNotification() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        boolean wfEmail = ConfigUtil.getConfigBooleanValue(ConfigType.WORKFLOW_EMAIL_ENABLED, false);
+        boolean itemEmail = ConfigUtil.getConfigBooleanValue(ConfigType.ITEM_NOTIFY_EMAIL_ENABLED, false);
+        int retentionDays = com.sismics.docs.core.service.NotificationCleanupService.getConfiguredRetentionDays();
+
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("workflow_email_enabled", wfEmail)
+                .add("item_notify_email_enabled", itemEmail)
+                .add("notification_retention_days", retentionDays)
+                .add("smtp_configured", EmailUtil.isSmtpConfigured())
+                .build()).build();
+    }
+
+    /**
+     * Updates centralized notification and email policy configuration (Admin only).
+     */
+    @POST
+    @Path("config_notification")
+    public Response saveConfigNotification(
+            @FormParam("workflow_email_enabled") Boolean workflowEmailEnabled,
+            @FormParam("item_notify_email_enabled") Boolean itemNotifyEmailEnabled,
+            @FormParam("notification_retention_days") String retentionDaysStr) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+        checkNotApiKeyForSensitiveAction();
+
+        ConfigDao configDao = new ConfigDao();
+        if (workflowEmailEnabled != null) {
+            configDao.update(ConfigType.WORKFLOW_EMAIL_ENABLED, String.valueOf(workflowEmailEnabled));
+        }
+        if (itemNotifyEmailEnabled != null) {
+            configDao.update(ConfigType.ITEM_NOTIFY_EMAIL_ENABLED, String.valueOf(itemNotifyEmailEnabled));
+        }
+        if (retentionDaysStr != null && !retentionDaysStr.trim().isEmpty()) {
+            int days;
+            try {
+                days = Integer.parseInt(retentionDaysStr.trim());
+            } catch (NumberFormatException e) {
+                throw new ClientException("ValidationError", "notification_retention_days must be an integer");
+            }
+            if (days < 0 || days > com.sismics.docs.core.service.NotificationCleanupService.MAX_RETENTION_DAYS) {
+                throw new ClientException("ValidationError",
+                        "notification_retention_days must be between 0 and "
+                                + com.sismics.docs.core.service.NotificationCleanupService.MAX_RETENTION_DAYS);
+            }
+            configDao.update(ConfigType.NOTIFICATION_RETENTION_DAYS, String.valueOf(days));
+        }
+
+        return getConfigNotification();
+    }
+
+    /**
      * Configure global workflow webhook security policy (Admin only).
      */
     @POST

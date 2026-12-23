@@ -162,6 +162,19 @@ public abstract class SecurityFilter implements Filter {
         String path = (ctx != null && !ctx.isEmpty() && uri.startsWith(ctx)) ? uri.substring(ctx.length()) : uri;
         String method = request.getMethod();
 
+        // Return empty public announcements without 503 noise on the login page during backup maintenance
+        if ("GET".equalsIgnoreCase(method)
+                && ("/api/announcement/public".equals(path) || "/announcement/public".equals(path))) {
+            if (response instanceof HttpServletResponse) {
+                HttpServletResponse httpResp = (HttpServletResponse) response;
+                httpResp.setStatus(HttpServletResponse.SC_OK);
+                httpResp.setContentType("application/json; charset=UTF-8");
+                httpResp.getWriter().write("{\"announcements\":[]}");
+                httpResp.getWriter().flush();
+                return true;
+            }
+        }
+
         // Always allow status polling, branding assets, login (enforces ADMIN-only inside UserResource), and logout
         if (("GET".equalsIgnoreCase(method) && ("/api/app".equals(path) || path.startsWith("/api/theme")))
                 || ("POST".equalsIgnoreCase(method) && ("/api/user/login".equals(path) || "/api/user/logout".equals(path)))) {

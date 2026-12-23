@@ -89,6 +89,10 @@ const restoreConfirmInput = ref('')
 const restoreStarting = ref(false)
 const restoreDialogError = ref('')
 
+const canRestore = computed(
+  () => authStore.isDirectAdmin && Boolean(info.value.maintenance_mode || restic.value.maintenance_mode),
+)
+
 const canSubmitResticRestore = computed(() => {
   if (!restoreTarget.value || restoreStarting.value) return false
   return restoreConfirmInput.value.trim().toLowerCase() === restoreTarget.value.short_id.trim().toLowerCase()
@@ -626,8 +630,8 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- 3. Restore Lightweight Backup ZIP -->
-    <section class="bak-card restore-card">
+    <!-- 3. Restore Lightweight Backup ZIP (Direct ADMIN + server.properties maintenance.mode=true only) -->
+    <section v-if="canRestore || restoring || restoreSuccess" class="bak-card restore-card" data-testid="zip-restore-section">
       <h2><i class="pi pi-history" /> {{ t('settings.backup.restore_section_title') }}</h2>
       <Message severity="warn" :closable="false">
         <strong>{{ t('settings.backup.warning_title') }}</strong>
@@ -660,6 +664,7 @@ onUnmounted(() => {
       <Message v-if="restoreSuccess" severity="success" :closable="false">
         <strong>{{ t('settings.backup.restore_success_title') }}</strong>
         <p class="msg-p">{{ t('settings.backup.restore_success_message') }}</p>
+        <p class="msg-p">{{ t('settings.backup.maintenance_mode_reset_hint') }}</p>
         <Button
           :label="`${t('settings.backup.goto_login_button')} (${countdown}s)`"
           icon="pi pi-sign-in"
@@ -822,6 +827,7 @@ onUnmounted(() => {
           <strong>{{ t('settings.backup.restic.pre_restore_preserved_label') }}：</strong>
           <code class="path-code">{{ resticPreRestorePath }}</code>
         </p>
+        <p class="msg-p">{{ t('settings.backup.maintenance_mode_reset_hint') }}</p>
         <Button
           :label="`${t('settings.backup.goto_login_button')} (${resticCountdown}s)`"
           icon="pi pi-sign-in"
@@ -949,7 +955,7 @@ onUnmounted(() => {
               <code class="path-code" :title="(data.paths || []).join(', ')">{{ formatSnapshotPaths(data.paths) }}</code>
             </template>
           </Column>
-          <Column :header="t('settings.backup.restic.col_actions')" style="width: 105px">
+          <Column v-if="canRestore" :header="t('settings.backup.restic.col_actions')" style="width: 105px">
             <template #body="{ data }">
               <Button
                 :label="t('settings.backup.restic.restore_btn')"

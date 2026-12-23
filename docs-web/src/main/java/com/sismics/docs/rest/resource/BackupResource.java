@@ -14,6 +14,7 @@ import com.sismics.docs.core.service.ResticBackupService.PasswordRequiredExcepti
 import com.sismics.docs.core.service.ResticBackupService.ResticStatus;
 import com.sismics.docs.core.service.ResticBackupService.SnapshotItem;
 import com.sismics.docs.core.service.SystemRestoreState;
+import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.rest.exception.ForbiddenClientException;
 import com.sismics.rest.exception.ServerException;
@@ -67,7 +68,8 @@ public class BackupResource extends BaseResource {
                 .add("document_count", info.documentCount)
                 .add("file_count", info.fileCount)
                 .add("storage_size_bytes", info.storageSizeBytes)
-                .add("storage_path", info.storagePath != null ? info.storagePath : "");
+                .add("storage_path", info.storagePath != null ? info.storagePath : "")
+                .add("maintenance_mode", isDirectAdminMaintenanceEnabled());
 
         return Response.ok(response.build()).build();
     }
@@ -144,7 +146,7 @@ public class BackupResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
-        checkDirectAdmin();
+        checkMaintenanceModeForRestore();
 
         if (fileBodyPart == null) {
             throw new ServerException("MissingParameter", "No backup archive file was provided");
@@ -185,6 +187,22 @@ public class BackupResource extends BaseResource {
             throw new ServerException("RestoreError", e.getMessage());
         } finally {
             SystemRestoreState.endRestore(false);
+        }
+    }
+
+    /**
+     * Enforce direct ADMIN session AND server.properties maintenance.mode=true for destructive restore endpoints.
+     */
+    private void checkMaintenanceModeForRestore() {
+        checkDirectAdmin();
+        if (!ConfigUtil.isMaintenanceModeEnabled()) {
+            throw new WebApplicationException(
+                    Response.status(Response.Status.FORBIDDEN)
+                            .entity(Json.createObjectBuilder()
+                                    .add("type", "MaintenanceModeRequired")
+                                    .add("message", "System restore is only available when maintenance.mode=true in server.properties")
+                                    .build())
+                            .build());
         }
     }
 
@@ -296,6 +314,7 @@ public class BackupResource extends BaseResource {
                 .add("repo_exists_on_disk", st.repoExistsOnDisk)
                 .add("running", st.running)
                 .add("restoring", st.restoring)
+                .add("maintenance_mode", isDirectAdminMaintenanceEnabled())
                 .add("last_operation", st.lastOperation != null ? st.lastOperation : "NONE")
                 .add("last_status", st.lastStatus != null ? st.lastStatus : "IDLE")
                 .add("last_phase", st.lastPhase != null ? st.lastPhase : "IDLE")
@@ -549,7 +568,7 @@ public class BackupResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
-        checkDirectAdmin();
+        checkMaintenanceModeForRestore();
 
         ResticBackupService resticService = new ResticBackupService();
         try {
