@@ -95,6 +95,14 @@ public enum ConfigType {
      */
     WORKFLOW_EMAIL_ENABLED,
     /**
+     * Whether manual document/tag notifications are allowed to also send Email (default false).
+     */
+    ITEM_NOTIFY_EMAIL_ENABLED,
+    /**
+     * Retention days for read personal in-app notifications before automatic cleanup (default 90; 0 = never).
+     */
+    NOTIFICATION_RETENTION_DAYS,
+    /**
      * Comma-separated list of group IDs delegated full workflow management permissions.
      */
     WORKFLOW_MANAGER_GROUPS,

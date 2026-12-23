@@ -183,6 +183,11 @@ public class RequestContextFilter implements Filter {
             return true;
         }
         if ("GET".equalsIgnoreCase(method)
+                && ("/api/announcement/public".equals(path) || "/announcement/public".equals(path))) {
+            writeJsonResponse(httpResp, HttpServletResponse.SC_OK, "{\"announcements\":[]}");
+            return true;
+        }
+        if ("GET".equalsIgnoreCase(method)
                 && "/api/backup/restic/status".equals(path)
                 && SystemRestoreState.isInitiatorToken(authToken)) {
             writeJsonResponse(httpResp, HttpServletResponse.SC_OK, ResticBackupService.getInMemoryStatusJson());

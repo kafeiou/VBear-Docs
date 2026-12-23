@@ -178,6 +178,43 @@ public abstract class BaseResource {
                             .build());
         }
     }
+
+    /**
+     * Returns true if the current HTTP request uses an admin impersonation session cookie.
+     */
+    protected boolean isCurrentRequestImpersonating() {
+        if (request == null || request.getCookies() == null) {
+            return false;
+        }
+        String authTokenValue = null;
+        for (jakarta.servlet.http.Cookie cookie : request.getCookies()) {
+            if ("auth_token".equals(cookie.getName())) {
+                authTokenValue = cookie.getValue();
+                break;
+            }
+        }
+        if (Strings.isNullOrEmpty(authTokenValue)) {
+            return false;
+        }
+        com.sismics.docs.core.model.jpa.AuthenticationToken token =
+                new com.sismics.docs.core.dao.AuthenticationTokenDao().get(authTokenValue);
+        return token != null && !Strings.isNullOrEmpty(token.getImpersonatorUserId());
+    }
+
+    /**
+     * Blocks mutating actions while an administrator is impersonating another user.
+     */
+    protected void checkNotImpersonating() {
+        if (isCurrentRequestImpersonating()) {
+            throw new jakarta.ws.rs.WebApplicationException(
+                    jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.FORBIDDEN)
+                            .entity(jakarta.json.Json.createObjectBuilder()
+                                    .add("type", "ImpersonationActionForbidden")
+                                    .add("message", "This action is not allowed while impersonating another user")
+                                    .build())
+                            .build());
+        }
+    }
     
     /**
      * Returns a list of ACL target ID.

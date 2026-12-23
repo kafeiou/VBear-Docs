@@ -5,10 +5,12 @@ import { getActiveLocale } from '@/i18n'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Chip from 'primevue/chip'
+import Checkbox from 'primevue/checkbox'
 import Textarea from 'primevue/textarea'
 import Message from 'primevue/message'
 import { useToast } from 'primevue/usetoast'
 import UserTargetPicker, { type SelectedTarget } from '@/components/UserTargetPicker.vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   getAuthorizedRecipients,
   sendEmailNotification,
@@ -28,16 +30,20 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const toast = useToast()
+const authStore = useAuthStore()
 
 const pickerValue = ref<SelectedTarget | null>(null)
 const recipients = ref<SelectedTarget[]>([])
 const customMessage = ref('')
 const loadingAuthorized = ref(false)
 const sending = ref(false)
-const smtpConfigured = ref(true)
+const smtpConfigured = ref(false)
+const itemNotifyEmailEnabled = ref(false)
+const alsoSendEmail = ref(false)
 const errorText = ref('')
 
 const excludedNames = computed(() => recipients.value.map((r) => r.name))
+const canOfferEmail = computed(() => itemNotifyEmailEnabled.value && smtpConfigured.value)
 
 const dialogVisible = computed({
   get: () => props.visible,
@@ -52,6 +58,7 @@ watch(
     pickerValue.value = null
     recipients.value = []
     customMessage.value = ''
+    alsoSendEmail.value = false
     await checkAuthorized(false)
   },
 )
@@ -81,7 +88,8 @@ async function checkAuthorized(fillList: boolean) {
   loadingAuthorized.value = true
   try {
     const res = await getAuthorizedRecipients(props.targetType, props.targetId)
-    smtpConfigured.value = res.smtp_configured !== false
+    smtpConfigured.value = Boolean(res.smtp_configured)
+    itemNotifyEmailEnabled.value = Boolean(res.item_notify_email_enabled)
     if (fillList) {
       let added = 0
       for (const u of res.users || []) {
@@ -113,6 +121,7 @@ async function checkAuthorized(fillList: boolean) {
 }
 
 async function handleSend() {
+  if (authStore.isImpersonating) return
   errorText.value = ''
   if (recipients.value.length === 0) {
     errorText.value = t('notify.recipients_required')
@@ -120,15 +129,21 @@ async function handleSend() {
   }
   sending.value = true
   try {
+    const sendMail = canOfferEmail.value && alsoSendEmail.value
     const res = await sendEmailNotification({
       type: props.targetType,
       id: props.targetId,
       targets: recipients.value.map((r) => ({ type: 'USER' as const, name: r.name })),
       message: customMessage.value.trim(),
       locale: getActiveLocale(),
+      also_send_email: sendMail,
     })
-    const parts: string[] = [t('notify.sent_summary', { count: res.sent_count })]
-    if (res.skipped_no_email > 0) {
+    const count = res.notified_count ?? res.sent_count
+    const parts: string[] = [t('notify.sent_summary', { count })]
+    if (sendMail && (res.emailed_count ?? 0) > 0) {
+      parts.push(t('notify.emailed_summary', { count: res.emailed_count ?? 0 }))
+    }
+    if (sendMail && res.skipped_no_email > 0) {
       parts.push(t('notify.skipped_no_email', { count: res.skipped_no_email }))
     }
     if (res.skipped_disabled > 0) {
@@ -147,6 +162,8 @@ async function handleSend() {
       errorText.value = t('notify.recipients_unauthorized', {
         users: data.unauthorized.join(', '),
       })
+    } else if (data?.type === 'ItemNotifyEmailDisabled') {
+      errorText.value = t('notify.email_disabled_by_config')
     } else if (data?.type === 'SmtpNotConfigured') {
       errorText.value = t('notify.smtp_not_configured')
     } else {
@@ -171,8 +188,8 @@ async function handleSend() {
         <strong>{{ targetName }}</strong>
       </div>
 
-      <Message v-if="!smtpConfigured" severity="warn" :closable="false">
-        {{ t('notify.smtp_not_configured') }}
+      <Message v-if="authStore.isImpersonating" severity="warn" :closable="false">
+        {{ t('notifications.impersonation_readonly_hint') }}
       </Message>
 
       <Message v-if="errorText" severity="error" :closable="false">
@@ -224,8 +241,15 @@ async function handleSend() {
         />
       </div>
 
+      <div v-if="canOfferEmail" class="notify-email-opt">
+        <label class="notify-check-label">
+          <Checkbox v-model="alsoSendEmail" binary input-id="notify-also-email" data-testid="notify-also-email-cb" />
+          <span>{{ t('notify.also_send_email') }}</span>
+        </label>
+      </div>
+
       <small class="notify-hint">
-        <i class="pi pi-lock" /> {{ t('notify.login_required_hint') }}
+        <i class="pi pi-bell" /> {{ t('notify.in_app_delivery_hint') }}
       </small>
     </div>
 
@@ -241,8 +265,9 @@ async function handleSend() {
         type="button"
         icon="pi pi-send"
         :label="t('notify.send_btn')"
-        :disabled="!smtpConfigured || sending"
+        :disabled="authStore.isImpersonating || sending"
         :loading="sending"
+        data-testid="notify-send-btn"
         @click="handleSend"
       />
     </template>
@@ -262,12 +287,8 @@ async function handleSend() {
   gap: 8px;
   padding: 8px 12px;
   border-radius: 6px;
-  background: var(--p-surface-100);
-  color: var(--p-text-color);
-}
-
-:global(html.dark-mode) .notify-target-box {
-  background: var(--p-surface-800);
+  background: var(--fbv-surface-alt);
+  color: var(--fbv-text);
 }
 
 .notify-field {
@@ -300,5 +321,19 @@ async function handleSend() {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.notify-email-opt {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--fbv-surface-alt);
+}
+
+.notify-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
 }
 </style>

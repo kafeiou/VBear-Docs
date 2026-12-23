@@ -40,6 +40,7 @@ const entityClassOptions = computed(() => [
   { value: 'Tag', label: t('directive.auditlog.Tag') },
   { value: 'User', label: t('directive.auditlog.User') },
   { value: 'Group', label: t('directive.auditlog.Group') },
+  { value: 'SystemAnnouncement', label: t('directive.auditlog.SystemAnnouncement') },
 ])
 
 const actionTypeOptions = computed(() => [

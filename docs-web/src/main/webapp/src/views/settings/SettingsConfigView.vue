@@ -19,11 +19,13 @@ import { listGroups, type GroupItem } from '@/api/group'
 import {
   createSystemWebhook,
   deleteSystemWebhook,
+  getNotificationConfig,
   getOcrConfig,
   getSmtpConfig,
   getWorkflowManagerGroups,
   listSystemWebhooks,
   lockFileEncryptMode,
+  saveNotificationConfig,
   saveOcrConfig,
   saveSmtpConfig,
   saveWatermarkConfig,
@@ -42,6 +44,7 @@ import {
   updateThemeConfig,
   uploadThemeImage,
   type AiOcrTestResult,
+  type NotificationConfigData,
   type OcrConfigData,
   type SmtpConfigData,
   type SystemWebhookItem,
@@ -212,6 +215,15 @@ const smtpSecurityOptions = computed(() => [
 ])
 const testingSmtp = ref(false)
 const smtpTestError = ref('')
+
+// Centralized Notification & Email Policy
+const notifConfig = reactive<NotificationConfigData>({
+  workflow_email_enabled: false,
+  item_notify_email_enabled: false,
+  notification_retention_days: 90,
+  smtp_configured: false,
+})
+const savingNotifConfig = ref(false)
 
 // Webhooks
 const webhooks = ref<SystemWebhookItem[]>([])
@@ -563,10 +575,34 @@ async function handleUploadImage(type: 'logo' | 'background') {
 
 async function handleSaveSmtp() {
   try {
-    await saveSmtpConfig(smtp)
+    await saveSmtpConfig({
+      ...smtp,
+      workflow_email_enabled: notifConfig.workflow_email_enabled,
+    })
     showSavedToast(t('settings.config.smtp_updated'))
+    const refreshed = await getNotificationConfig().catch(() => null)
+    if (refreshed) Object.assign(notifConfig, refreshed)
   } catch (err) {
     showErrorToast(err)
+  }
+}
+
+async function handleSaveNotificationConfig() {
+  if (savingNotifConfig.value) return
+  savingNotifConfig.value = true
+  try {
+    const saved = await saveNotificationConfig({
+      workflow_email_enabled: notifConfig.workflow_email_enabled,
+      item_notify_email_enabled: notifConfig.item_notify_email_enabled,
+      notification_retention_days: Math.max(0, Math.min(3650, Number(notifConfig.notification_retention_days ?? 90))),
+    })
+    Object.assign(notifConfig, saved)
+    smtp.workflow_email_enabled = saved.workflow_email_enabled
+    showSavedToast(t('settings.config.notification_settings_saved'))
+  } catch (err) {
+    showErrorToast(err)
+  } finally {
+    savingNotifConfig.value = false
   }
 }
 
@@ -661,6 +697,10 @@ onMounted(async () => {
       if (!smtp.test_to && authStore.user.email) {
         smtp.test_to = authStore.user.email
       }
+    }).catch(() => {}),
+    getNotificationConfig().then((nc) => {
+      Object.assign(notifConfig, nc)
+      smtp.workflow_email_enabled = nc.workflow_email_enabled
     }).catch(() => {}),
     listSystemWebhooks().then((list) => { webhooks.value = list }).catch(() => {}),
   ])
@@ -1328,16 +1368,6 @@ onUnmounted(() => {
           <label class="form-label">{{ t('settings.config.smtp_from') }}</label>
           <div class="form-col"><InputText v-model="smtp.from" type="email" fluid /></div>
         </div>
-        <div class="form-row">
-          <span class="form-label" />
-          <div class="form-col">
-            <label class="check-label">
-              <Checkbox v-model="smtp.workflow_email_enabled" binary />
-              <span>{{ t('settings.config.workflow_email_enabled') }}</span>
-            </label>
-            <small class="help-text">{{ t('settings.config.workflow_email_enabled_help') }}</small>
-          </div>
-        </div>
         <div class="form-actions">
           <Button type="submit" :label="t('save')" icon="pi pi-check" size="small" />
         </div>
@@ -1364,6 +1394,62 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- 8b. Centralized Notification & Email Policy Settings -->
+    <section class="cfg-card" data-testid="config-notifications">
+      <h2><i class="pi pi-bell" /> {{ t('settings.config.notification_settings_title') }}</h2>
+      <p class="desc-text">{{ t('settings.config.notification_settings_desc') }}</p>
+
+      <form class="cfg-form" @submit.prevent="handleSaveNotificationConfig">
+        <div class="form-row">
+          <span class="form-label">{{ t('settings.config.notification_email_switches') }}</span>
+          <div class="form-col" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="check-field">
+              <label class="check-label">
+                <Checkbox v-model="notifConfig.workflow_email_enabled" binary data-testid="cfg-workflow-email-cb" />
+                <span>{{ t('settings.config.workflow_email_enabled') }}</span>
+              </label>
+              <small class="help-text">{{ t('settings.config.workflow_email_enabled_help') }}</small>
+            </div>
+            <div class="check-field">
+              <label class="check-label">
+                <Checkbox v-model="notifConfig.item_notify_email_enabled" binary data-testid="cfg-item-notify-email-cb" />
+                <span>{{ t('settings.config.item_notify_email_enabled') }}</span>
+              </label>
+              <small class="help-text">{{ t('settings.config.item_notify_email_enabled_help') }}</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">{{ t('settings.config.notification_retention_days') }}</label>
+          <div class="form-col">
+            <div class="short-col">
+              <InputNumber
+                v-model="notifConfig.notification_retention_days"
+                :min="0"
+                :max="3650"
+                :use-grouping="false"
+                fluid
+                data-testid="cfg-notification-retention-input"
+              />
+            </div>
+            <small class="help-text">{{ t('settings.config.notification_retention_days_help') }}</small>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <Button
+            type="submit"
+            :label="t('save')"
+            icon="pi pi-check"
+            size="small"
+            :loading="savingNotifConfig"
+            data-testid="cfg-notification-save-btn"
+          />
+        </div>
+      </form>
     </section>
 
     <!-- 9. System Webhooks & Loopback Toggle -->
@@ -1534,8 +1620,16 @@ onUnmounted(() => {
 }
 
 .help-text {
+  display: block;
   color: var(--fbv-text-muted);
   font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.check-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .check-label {

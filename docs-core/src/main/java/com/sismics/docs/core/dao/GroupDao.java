@@ -371,5 +371,123 @@ public class GroupDao {
         }
         return leaves.isEmpty() ? direct : leaves;
     }
+
+    /**
+     * Returns all active groups managed directly by {@code managerUserId} ({@code GRP_IDMANAGER_C = managerUserId})
+     * plus all active descendant child groups recursively (cycle-safe, max depth 20).
+     */
+    @SuppressWarnings("unchecked")
+    public List<GroupDto> findManagedGroupsRecursive(String managerUserId) {
+        if (managerUserId == null || managerUserId.isEmpty()) {
+            return new ArrayList<>();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<Group> allActive = em.createQuery("select g from Group g where g.deleteDate is null", Group.class)
+                .getResultList();
+
+        java.util.Map<String, List<Group>> childrenByParent = new java.util.HashMap<>();
+        java.util.Deque<Group> queue = new java.util.ArrayDeque<>();
+        java.util.Map<String, Integer> depthById = new java.util.HashMap<>();
+        Set<String> visited = new java.util.LinkedHashSet<>();
+
+        for (Group g : allActive) {
+            if (g.getParentId() != null && !g.getParentId().isEmpty()) {
+                childrenByParent.computeIfAbsent(g.getParentId(), k -> new ArrayList<>()).add(g);
+            }
+            if (managerUserId.equals(g.getManagerId()) && visited.add(g.getId())) {
+                queue.add(g);
+                depthById.put(g.getId(), 0);
+            }
+        }
+
+        List<GroupDto> result = new ArrayList<>();
+        while (!queue.isEmpty()) {
+            Group current = queue.poll();
+            int depth = depthById.getOrDefault(current.getId(), 0);
+            GroupDto dto = new GroupDto()
+                    .setId(current.getId())
+                    .setName(current.getName())
+                    .setParentId(current.getParentId())
+                    .setDepartment(current.isDepartment())
+                    .setOrgLevel(current.getOrgLevel())
+                    .setManagerId(current.getManagerId())
+                    .setDisplayNames(current.getDisplayNames());
+            result.add(dto);
+            if (depth >= 20) {
+                continue;
+            }
+            for (Group child : childrenByParent.getOrDefault(current.getId(), java.util.Collections.emptyList())) {
+                if (visited.add(child.getId())) {
+                    depthById.put(child.getId(), depth + 1);
+                    queue.add(child);
+                }
+            }
+        }
+
+        result.sort((a, b) -> {
+            int cmp = Integer.compare(b.getOrgLevel(), a.getOrgLevel());
+            if (cmp != 0) return cmp;
+            String na = a.getName() != null ? a.getName() : "";
+            String nb = b.getName() != null ? b.getName() : "";
+            return na.compareToIgnoreCase(nb);
+        });
+        return result;
+    }
+
+    /**
+     * Computes all active group IDs whose group-scoped announcements should be visible to {@code userId}:
+     * union of direct group memberships, groups where {@code userId} is department manager,
+     * and all recursive active parent groups (cycle-safe, max depth 20).
+     */
+    @SuppressWarnings("unchecked")
+    public Set<String> findVisibleGroupIdsForUser(String userId) {
+        Set<String> visible = new java.util.LinkedHashSet<>();
+        if (userId == null || userId.isEmpty()) {
+            return visible;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<Group> allActive = em.createQuery("select g from Group g where g.deleteDate is null", Group.class)
+                .getResultList();
+        java.util.Map<String, Group> byId = new java.util.HashMap<>();
+        for (Group g : allActive) {
+            byId.put(g.getId(), g);
+        }
+
+        List<String> directGroupIds = em.createNativeQuery(
+                "select distinct ug.UGP_IDGROUP_C from T_USER_GROUP ug "
+                        + "join T_GROUP g on g.GRP_ID_C = ug.UGP_IDGROUP_C and g.GRP_DELETEDATE_D is null "
+                        + "where ug.UGP_IDUSER_C = :userId and ug.UGP_DELETEDATE_D is null")
+                .setParameter("userId", userId)
+                .getResultList();
+
+        java.util.Deque<String> seedIds = new java.util.ArrayDeque<>();
+        for (String gid : directGroupIds) {
+            if (gid != null && byId.containsKey(gid) && visible.add(gid)) {
+                seedIds.add(gid);
+            }
+        }
+        for (Group g : allActive) {
+            if (userId.equals(g.getManagerId()) && visible.add(g.getId())) {
+                seedIds.add(g.getId());
+            }
+        }
+
+        while (!seedIds.isEmpty()) {
+            String curId = seedIds.poll();
+            int hops = 0;
+            Group cur = byId.get(curId);
+            while (cur != null && cur.getParentId() != null && !cur.getParentId().isEmpty() && hops++ < 20) {
+                String pid = cur.getParentId();
+                if (!byId.containsKey(pid)) {
+                    break;
+                }
+                if (visible.add(pid)) {
+                    seedIds.add(pid);
+                }
+                cur = byId.get(pid);
+            }
+        }
+        return visible;
+    }
 }
 

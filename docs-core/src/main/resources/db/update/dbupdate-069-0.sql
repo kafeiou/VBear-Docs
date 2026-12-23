@@ -1,0 +1,10 @@
+create table T_SYSTEM_ANNOUNCEMENT (ANN_ID_C varchar(36) not null, ANN_TITLE_C varchar(200) not null, ANN_CONTENT_C longvarchar not null, ANN_LEVEL_C varchar(20) not null, ANN_SCOPE_C varchar(20) not null, ANN_SHOWONLOGIN_B boolean default false not null, ANN_ENABLED_B boolean default true not null, ANN_STARTDATE_D timestamp, ANN_ENDDATE_D timestamp, ANN_IDUSER_C varchar(36) not null, ANN_CREATEDATE_D timestamp not null, ANN_UPDATEDATE_D timestamp not null, ANN_DELETEDATE_D timestamp, primary key (ANN_ID_C));
+create index IDX_ANN_ACTIVE on T_SYSTEM_ANNOUNCEMENT (ANN_DELETEDATE_D, ANN_ENABLED_B, ANN_SCOPE_C, ANN_SHOWONLOGIN_B);
+create table T_ANNOUNCEMENT_GROUP (ANG_ID_C varchar(36) not null, ANG_IDANNOUNCEMENT_C varchar(36) not null, ANG_IDGROUP_C varchar(36) not null, primary key (ANG_ID_C));
+create index IDX_ANG_ANN on T_ANNOUNCEMENT_GROUP (ANG_IDANNOUNCEMENT_C);
+create index IDX_ANG_GRP on T_ANNOUNCEMENT_GROUP (ANG_IDGROUP_C);
+create table T_ANNOUNCEMENT_DISMISS (AND_ID_C varchar(36) not null, AND_IDANNOUNCEMENT_C varchar(36) not null, AND_IDUSER_C varchar(36) not null, AND_DISMISSDATE_D timestamp not null, primary key (AND_ID_C));
+create index IDX_AND_USER_ANN on T_ANNOUNCEMENT_DISMISS (AND_IDUSER_C, AND_IDANNOUNCEMENT_C);
+create table T_NOTIFICATION (NTF_ID_C varchar(36) not null, NTF_IDUSER_C varchar(36) not null, NTF_IDSENDER_C varchar(36), NTF_TYPE_C varchar(40) not null, NTF_TITLE_C varchar(250) not null, NTF_MESSAGE_C varchar(2000), NTF_TARGETTYPE_C varchar(30), NTF_TARGETID_C varchar(36), NTF_READDATE_D timestamp, NTF_CREATEDATE_D timestamp not null, NTF_DELETEDATE_D timestamp, primary key (NTF_ID_C));
+create index IDX_NTF_USER_READ on T_NOTIFICATION (NTF_IDUSER_C, NTF_DELETEDATE_D, NTF_READDATE_D, NTF_CREATEDATE_D);
+update T_CONFIG set CFG_VALUE_C = '69' where CFG_ID_C = 'DB_VERSION';

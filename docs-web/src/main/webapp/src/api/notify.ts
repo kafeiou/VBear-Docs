@@ -11,12 +11,15 @@ export interface NotifyRecipientTarget {
 
 export interface AuthorizedRecipientsResponse {
   smtp_configured: boolean
+  item_notify_email_enabled?: boolean
   users: NotifyRecipientTarget[]
 }
 
 export interface SendNotifyResponse {
   status: string
+  notified_count?: number
   sent_count: number
+  emailed_count?: number
   skipped_no_email: number
   skipped_disabled: number
 }
@@ -37,6 +40,7 @@ export async function sendEmailNotification(payload: {
   targets: { type: 'USER'; name: string }[]
   message?: string
   locale?: string
+  also_send_email?: boolean
 }): Promise<SendNotifyResponse> {
   const { data } = await http.post<SendNotifyResponse>(
     '/notify/send',
@@ -46,6 +50,7 @@ export async function sendEmailNotification(payload: {
       targets: JSON.stringify(payload.targets),
       message: payload.message ?? '',
       locale: payload.locale ?? '',
+      also_send_email: Boolean(payload.also_send_email),
     }),
   )
   return data

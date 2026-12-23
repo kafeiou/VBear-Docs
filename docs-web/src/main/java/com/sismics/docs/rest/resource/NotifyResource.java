@@ -3,11 +3,13 @@ package com.sismics.docs.rest.resource;
 import com.google.common.base.Strings;
 import com.sismics.docs.core.constant.AclType;
 import com.sismics.docs.core.constant.AuditLogType;
+import com.sismics.docs.core.constant.ConfigType;
 import com.sismics.docs.core.constant.PermType;
 import com.sismics.docs.core.dao.AclDao;
 import com.sismics.docs.core.dao.DocumentDao;
 import com.sismics.docs.core.dao.FileDao;
 import com.sismics.docs.core.dao.GroupDao;
+import com.sismics.docs.core.dao.NotificationDao;
 import com.sismics.docs.core.dao.RoleBaseFunctionDao;
 import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.UserDao;
@@ -22,6 +24,7 @@ import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.model.jpa.Group;
 import com.sismics.docs.core.model.jpa.Loggable;
+import com.sismics.docs.core.model.jpa.Notification;
 import com.sismics.docs.core.model.jpa.Tag;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.AuditLogUtil;
@@ -129,12 +132,14 @@ public class NotifyResource extends BaseResource {
 
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("smtp_configured", EmailUtil.isSmtpConfigured())
+                .add("item_notify_email_enabled", ConfigUtil.getConfigBooleanValue(ConfigType.ITEM_NOTIFY_EMAIL_ENABLED, false))
                 .add("users", usersArr)
                 .build()).build();
     }
 
     /**
-     * Sends login-required email notifications for a document or tag to selected users/groups.
+     * Sends in-app notifications (and optionally Email when enabled in system config and requested)
+     * for a document or tag to selected individual users.
      * Strictly requires every resolved active recipient to have READ permission on the target.
      */
     @POST
@@ -144,16 +149,25 @@ public class NotifyResource extends BaseResource {
             @FormParam("id") String id,
             @FormParam("targets") String targetsJson,
             @FormParam("message") String customMessage,
-            @FormParam("locale") String localeParam) {
+            @FormParam("locale") String localeParam,
+            @FormParam("also_send_email") Boolean alsoSendEmail) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
+        checkNotImpersonating();
+
         String normType = normalizeType(type);
         ValidationUtil.validateRequired(id, "id");
         ValidationUtil.validateRequired(targetsJson, "targets");
 
-        if (!EmailUtil.isSmtpConfigured()) {
-            throw new ClientException("SmtpNotConfigured", "SMTP server is not configured");
+        boolean wantEmail = Boolean.TRUE.equals(alsoSendEmail);
+        if (wantEmail) {
+            if (!ConfigUtil.getConfigBooleanValue(ConfigType.ITEM_NOTIFY_EMAIL_ENABLED, false)) {
+                throw new ClientException("ItemNotifyEmailDisabled", "Manual email notifications are disabled by system configuration");
+            }
+            if (!EmailUtil.isSmtpConfigured()) {
+                throw new ClientException("SmtpNotConfigured", "SMTP server is not configured");
+            }
         }
 
         Object entity = verifyReadPermission(normType, id);
@@ -227,24 +241,22 @@ public class NotifyResource extends BaseResource {
                     .build();
         }
 
-        // Filter out recipients without email addresses
+        // Filter recipients with email addresses ONLY when also_send_email=true
         List<UserDto> emailRecipients = new ArrayList<>();
         int skippedNoEmail = 0;
-        for (User u : resolvedActiveUsers.values()) {
-            if (Strings.isNullOrEmpty(u.getEmail()) || u.getEmail().trim().isEmpty()) {
-                skippedNoEmail++;
-                continue;
+        if (wantEmail) {
+            for (User u : resolvedActiveUsers.values()) {
+                if (Strings.isNullOrEmpty(u.getEmail()) || u.getEmail().trim().isEmpty()) {
+                    skippedNoEmail++;
+                    continue;
+                }
+                UserDto dto = new UserDto();
+                dto.setId(u.getId());
+                dto.setUsername(u.getUsername());
+                dto.setName(u.getName());
+                dto.setEmail(u.getEmail().trim());
+                emailRecipients.add(dto);
             }
-            UserDto dto = new UserDto();
-            dto.setId(u.getId());
-            dto.setUsername(u.getUsername());
-            dto.setName(u.getName());
-            dto.setEmail(u.getEmail().trim());
-            emailRecipients.add(dto);
-        }
-
-        if (emailRecipients.isEmpty()) {
-            throw new ClientException("ValidationError", "None of the selected recipients have an email address");
         }
 
         // Resolve email locale from sender UI locale param (or fall back to system default)
@@ -311,75 +323,102 @@ public class NotifyResource extends BaseResource {
                 ? senderUser.getName().trim() + " (" + senderUser.getUsername() + ")"
                 : principal.getName();
         String trimmedMessage = customMessage != null ? customMessage.trim() : "";
+        String safeTitle = itemTitle.length() > 250 ? itemTitle.substring(0, 250) : itemTitle;
+        String safeMessage = trimmedMessage.length() > 2000 ? trimmedMessage.substring(0, 2000) : trimmedMessage;
+        String notifType = TYPE_DOCUMENT.equals(normType) ? Notification.TYPE_DOCUMENT_NOTIFY : Notification.TYPE_TAG_NOTIFY;
+
+        // 1. Always write in-app notifications for every authorized active recipient (zero SMTP dependency)
+        NotificationDao notificationDao = new NotificationDao();
+        for (User recipient : resolvedActiveUsers.values()) {
+            Notification ntf = new Notification()
+                    .setUserId(recipient.getId())
+                    .setSenderId(principal.getId())
+                    .setType(notifType)
+                    .setTitle(safeTitle)
+                    .setMessage(safeMessage.isEmpty() ? null : safeMessage)
+                    .setTargetType(normType)
+                    .setTargetId(id);
+            notificationDao.create(ntf);
+        }
 
         // Record in Audit Log
-        String recipientSummary = emailRecipients.stream()
+        String recipientSummary = resolvedActiveUsers.values().stream()
                 .limit(20)
-                .map(UserDto::getUsername)
+                .map(User::getUsername)
                 .collect(Collectors.joining(", "));
-        if (emailRecipients.size() > 20) {
-            recipientSummary += " (+" + (emailRecipients.size() - 20) + ")";
+        if (resolvedActiveUsers.size() > 20) {
+            recipientSummary += " (+" + (resolvedActiveUsers.size() - 20) + ")";
         }
-        String auditMsg = "Email notification sent to " + emailRecipients.size() + " user(s) [" + recipientSummary + "]";
+        String auditMsg = (wantEmail && !emailRecipients.isEmpty()
+                ? "In-app & email notification sent to "
+                : "In-app notification sent to ")
+                + resolvedActiveUsers.size() + " user(s) [" + recipientSummary + "]";
+        if (wantEmail) {
+            auditMsg += " (emailed=" + emailRecipients.size() + ")";
+        }
         if (!targetAuditLabels.isEmpty()) {
             auditMsg += " via targets [" + String.join(", ", targetAuditLabels.stream().limit(15).collect(Collectors.toList())) + "]";
         }
         AuditLogUtil.create(loggable, AuditLogType.UPDATE, principal.getId(), auditMsg);
 
-        // Dispatch emails asynchronously
-        final String finalSubject = subject;
-        final String finalHeading = heading;
-        final String finalLabelTitle = labelTitle;
-        final String finalLabelMeta = labelMeta;
-        final String finalItemTitle = itemTitle;
-        final String finalItemDesc = itemDescription;
-        final String finalItemMeta = itemMeta;
-        final String finalItemUrl = itemUrl;
-        final String finalSenderDisplay = senderDisplay;
-        final String finalCustomMessage = trimmedMessage;
-        final String finalNormType = normType;
+        // 2. Optionally dispatch emails asynchronously ONLY when explicitly enabled & requested
+        if (wantEmail && !emailRecipients.isEmpty()) {
+            final String finalSubject = subject;
+            final String finalHeading = heading;
+            final String finalLabelTitle = labelTitle;
+            final String finalLabelMeta = labelMeta;
+            final String finalItemTitle = itemTitle;
+            final String finalItemDesc = itemDescription;
+            final String finalItemMeta = itemMeta;
+            final String finalItemUrl = itemUrl;
+            final String finalSenderDisplay = senderDisplay;
+            final String finalCustomMessage = trimmedMessage;
+            final String finalNormType = normType;
 
-        Thread t = new Thread(() -> TransactionUtil.handle(() -> {
-            for (UserDto recipient : emailRecipients) {
-                try {
-                    String recipientDisplay = !Strings.isNullOrEmpty(recipient.getName())
-                            ? recipient.getName().trim()
-                            : recipient.getUsername();
-                    Map<String, Object> params = new HashMap<>();
-                    params.put("heading", finalHeading);
-                    params.put("greeting", MessageUtil.getMessage(emailLocale, "email.template.item_notify.greeting", recipientDisplay));
-                    params.put("intro", MessageUtil.getMessage(emailLocale,
-                            TYPE_DOCUMENT.equals(finalNormType)
-                                    ? "email.template.item_notify.doc_intro"
-                                    : "email.template.item_notify.tag_intro",
-                            finalSenderDisplay));
-                    params.put("custom_message", finalCustomMessage);
-                    params.put("label_title", finalLabelTitle);
-                    params.put("item_title", finalItemTitle);
-                    params.put("label_description", MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_description"));
-                    params.put("item_description", finalItemDesc);
-                    params.put("label_meta", finalLabelMeta);
-                    params.put("item_meta", finalItemMeta);
-                    params.put("label_sender", MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_sender"));
-                    params.put("sender_display", finalSenderDisplay);
-                    params.put("label_open_link", MessageUtil.getMessage(emailLocale,
-                            TYPE_DOCUMENT.equals(finalNormType)
-                                    ? "email.template.item_notify.open_document"
-                                    : "email.template.item_notify.open_tag"));
-                    params.put("item_url", finalItemUrl);
-                    params.put("login_required_note", MessageUtil.getMessage(emailLocale, "email.template.item_notify.login_required_note"));
-                    EmailUtil.sendEmailWithSubject("item_notify", recipient, finalSubject, params, emailLocale);
-                } catch (Exception e) {
-                    log.error("Failed to send notification email to " + recipient.getUsername(), e);
+            Thread t = new Thread(() -> TransactionUtil.handle(() -> {
+                for (UserDto recipient : emailRecipients) {
+                    try {
+                        String recipientDisplay = !Strings.isNullOrEmpty(recipient.getName())
+                                ? recipient.getName().trim()
+                                : recipient.getUsername();
+                        Map<String, Object> params = new HashMap<>();
+                        params.put("heading", finalHeading);
+                        params.put("greeting", MessageUtil.getMessage(emailLocale, "email.template.item_notify.greeting", recipientDisplay));
+                        params.put("intro", MessageUtil.getMessage(emailLocale,
+                                TYPE_DOCUMENT.equals(finalNormType)
+                                        ? "email.template.item_notify.doc_intro"
+                                        : "email.template.item_notify.tag_intro",
+                                finalSenderDisplay));
+                        params.put("custom_message", finalCustomMessage);
+                        params.put("label_title", finalLabelTitle);
+                        params.put("item_title", finalItemTitle);
+                        params.put("label_description", MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_description"));
+                        params.put("item_description", finalItemDesc);
+                        params.put("label_meta", finalLabelMeta);
+                        params.put("item_meta", finalItemMeta);
+                        params.put("label_sender", MessageUtil.getMessage(emailLocale, "email.template.item_notify.label_sender"));
+                        params.put("sender_display", finalSenderDisplay);
+                        params.put("label_open_link", MessageUtil.getMessage(emailLocale,
+                                TYPE_DOCUMENT.equals(finalNormType)
+                                        ? "email.template.item_notify.open_document"
+                                        : "email.template.item_notify.open_tag"));
+                        params.put("item_url", finalItemUrl);
+                        params.put("login_required_note", MessageUtil.getMessage(emailLocale, "email.template.item_notify.login_required_note"));
+                        EmailUtil.sendEmailWithSubject("item_notify", recipient, finalSubject, params, emailLocale);
+                    } catch (Exception e) {
+                        log.error("Failed to send notification email to " + recipient.getUsername(), e);
+                    }
                 }
-            }
-        }), "vbear-notify-email");
-        t.setDaemon(true);
-        t.start();
+            }), "vbear-notify-email");
+            t.setDaemon(true);
+            t.start();
+        }
 
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("status", "ok")
-                .add("sent_count", emailRecipients.size())
+                .add("notified_count", resolvedActiveUsers.size())
+                .add("sent_count", resolvedActiveUsers.size())
+                .add("emailed_count", emailRecipients.size())
                 .add("skipped_no_email", skippedNoEmail)
                 .add("skipped_disabled", skippedDisabled)
                 .build()).build();

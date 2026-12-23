@@ -11,6 +11,7 @@ import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.service.FileService;
 import com.sismics.docs.core.service.FileSizeService;
 import com.sismics.docs.core.service.InboxService;
+import com.sismics.docs.core.service.NotificationCleanupService;
 import com.sismics.docs.core.service.OpenProjectSchedulerService;
 import com.sismics.docs.core.service.WebhookDeliveryService;
 import com.sismics.docs.core.util.PdfUtil;
@@ -84,6 +85,11 @@ public class AppContext {
     private WebhookDeliveryService webhookDeliveryService;
 
     /**
+     * Periodic cleanup service for expired read personal notifications.
+     */
+    private NotificationCleanupService notificationCleanupService;
+
+    /**
      * Asynchronous executors.
      */
     private List<ThreadPoolExecutor> asyncExecutorList;
@@ -134,6 +140,11 @@ public class AppContext {
         webhookDeliveryService = new WebhookDeliveryService();
         webhookDeliveryService.startAsync();
         webhookDeliveryService.awaitRunning();
+
+        // Start notification cleanup service
+        notificationCleanupService = new NotificationCleanupService();
+        notificationCleanupService.startAsync();
+        notificationCleanupService.awaitRunning();
 
         // Ensure external server.properties exists with safe defaults
         com.sismics.docs.core.util.ConfigUtil.ensureServerPropertiesFile();
@@ -300,6 +311,10 @@ public class AppContext {
 
         if (webhookDeliveryService != null) {
             webhookDeliveryService.stopAsync();
+        }
+
+        if (notificationCleanupService != null) {
+            notificationCleanupService.stopAsync();
         }
 
         instance = null;

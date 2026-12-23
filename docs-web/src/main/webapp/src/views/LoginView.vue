@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
@@ -16,6 +16,8 @@ import { useThemeStore } from '@/stores/theme'
 import { requestPasswordLost } from '@/api/user'
 import { extractApiError } from '@/api/client'
 import type { ReindexingStatus } from '@/api/app'
+import { getPublicAnnouncements, type AnnouncementItem } from '@/api/announcement'
+import { renderSafeMarkdown } from '@/utils/safeMarkdown'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -36,6 +38,7 @@ const lostDialogVisible = ref(false)
 const lostUsername = ref('')
 const lostSubmitting = ref(false)
 const lostError = ref('')
+const publicAnnouncements = ref<AnnouncementItem[]>([])
 
 const showReindexBanner = computed(
   () => appStore.isReindexing && !appStore.isStartupMaintenance && !appStore.isRestoring && !appStore.isBackingUp,
@@ -43,8 +46,38 @@ const showReindexBanner = computed(
 const showRestoreBanner = computed(() => appStore.isRestoring)
 const showBackupBanner = computed(() => appStore.isBackingUp && !appStore.isRestoring)
 
-onMounted(() => {
-  void appStore.refresh()
+async function loadPublicAnnouncements() {
+  if (appStore.isRestoring || appStore.isBackingUp) {
+    publicAnnouncements.value = []
+    return
+  }
+  try {
+    publicAnnouncements.value = await getPublicAnnouncements()
+  } catch {
+    publicAnnouncements.value = []
+  }
+}
+
+function publicAnnouncementSeverity(level?: string): 'error' | 'warn' | 'info' {
+  if (level === 'URGENT') return 'error'
+  if (level === 'WARN') return 'warn'
+  return 'info'
+}
+
+watch(
+  () => appStore.isRestoring || appStore.isBackingUp,
+  (inMaint) => {
+    if (inMaint) {
+      publicAnnouncements.value = []
+    } else {
+      void loadPublicAnnouncements()
+    }
+  },
+)
+
+onMounted(async () => {
+  await appStore.refresh()
+  await loadPublicAnnouncements()
 })
 
 async function handleLogin() {
@@ -149,7 +182,7 @@ async function handlePasswordLost() {
           </div>
 
           <div class="login-brand-wrap">
-            <img :src="'img/title.png'" alt="VBear" class="login-title-img" />
+            <img :src="'img/title.png'" alt="VBear" class="login-title-img" :class="{ 'is-dark': themeStore.isDark }" />
           </div>
 
           <Message v-if="showRestoreBanner" severity="warn" :closable="false" style="margin-bottom: 14px;" data-testid="login-restore-maintenance-banner">
@@ -166,6 +199,20 @@ async function handlePasswordLost() {
             <div><strong>{{ t('maintenance.reindex_title') }}</strong></div>
             <div style="font-size: 0.85rem; margin-top: 4px;">{{ t('maintenance.reindex_admin_only') }}</div>
           </Message>
+
+          <div v-if="publicAnnouncements.length > 0" class="login-ann-list">
+            <Message
+              v-for="ann in publicAnnouncements"
+              :key="ann.id"
+              :severity="publicAnnouncementSeverity(ann.level)"
+              :closable="false"
+              style="margin-bottom: 10px;"
+              data-testid="login-public-announcement"
+            >
+              <div><strong>{{ ann.title }}</strong></div>
+              <div class="login-ann-body" v-html="renderSafeMarkdown(ann.content)" />
+            </Message>
+          </div>
 
           <Message v-if="errorMsg" severity="error" :closable="false" style="margin-bottom: 14px;">
             {{ errorMsg }}
@@ -319,7 +366,7 @@ async function handlePasswordLost() {
   border-radius: 8px;
 }
 
-:global(html.dark-mode) .login-title-img {
+.login-title-img.is-dark {
   background: rgba(255, 255, 255, 0.93);
   padding: 8px 14px;
 }
@@ -347,6 +394,44 @@ async function handlePasswordLost() {
 .field label {
   font-weight: 600;
   font-size: 0.9rem;
+}
+
+.login-ann-list {
+  max-height: 290px;
+  overflow-y: auto;
+  margin-bottom: 6px;
+}
+
+.login-ann-body {
+  font-size: 0.84rem;
+  margin-top: 4px;
+}
+
+.login-ann-body :deep(p) {
+  margin: 0 0 4px;
+}
+
+.login-ann-body :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.login-ann-body :deep(ul),
+.login-ann-body :deep(ol) {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.login-ann-body :deep(code) {
+  background: rgba(128, 128, 128, 0.16);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.login-ann-body :deep(a) {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 @media (max-width: 767px) {

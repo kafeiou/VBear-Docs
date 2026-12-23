@@ -326,6 +326,44 @@ export async function saveSmtpConfig(payload: SmtpConfigData): Promise<void> {
   await api.post('/app/config_smtp', toFormBody(payload as unknown as Record<string, unknown>))
 }
 
+export interface NotificationConfigData {
+  workflow_email_enabled: boolean
+  item_notify_email_enabled: boolean
+  notification_retention_days: number
+  smtp_configured?: boolean
+}
+
+export async function getNotificationConfig(): Promise<NotificationConfigData> {
+  const { data } = await api.get<Partial<NotificationConfigData>>('/app/config_notification')
+  return {
+    workflow_email_enabled: Boolean(data?.workflow_email_enabled),
+    item_notify_email_enabled: Boolean(data?.item_notify_email_enabled),
+    notification_retention_days:
+      typeof data?.notification_retention_days === 'number' ? data.notification_retention_days : 90,
+    smtp_configured: Boolean(data?.smtp_configured),
+  }
+}
+
+export async function saveNotificationConfig(payload: {
+  workflow_email_enabled: boolean
+  item_notify_email_enabled: boolean
+  notification_retention_days: number
+}): Promise<NotificationConfigData> {
+  const { data } = await api.post<Partial<NotificationConfigData>>(
+    '/app/config_notification',
+    toFormBody(payload),
+  )
+  return {
+    workflow_email_enabled: Boolean(data?.workflow_email_enabled),
+    item_notify_email_enabled: Boolean(data?.item_notify_email_enabled),
+    notification_retention_days:
+      typeof data?.notification_retention_days === 'number'
+        ? data.notification_retention_days
+        : payload.notification_retention_days,
+    smtp_configured: Boolean(data?.smtp_configured),
+  }
+}
+
 export async function testSmtpConfig(payload: {
   to: string
   hostname: string

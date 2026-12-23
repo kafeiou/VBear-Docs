@@ -20,6 +20,7 @@ const generalLinks = [
   { to: '/settings/group', labelKey: 'settings.menu_groups', icon: 'pi pi-sitemap' },
   { to: '/settings/vocabulary', labelKey: 'settings.menu_vocabularies', icon: 'pi pi-book' },
   { to: '/settings/config', labelKey: 'settings.menu_configuration', icon: 'pi pi-sliders-h' },
+  { to: '/notifications?tab=manage', labelKey: 'settings.menu_announcements', icon: 'pi pi-megaphone' },
   { to: '/settings/metadata', labelKey: 'settings.menu_metadata', icon: 'pi pi-list' },
   { to: '/settings/inbox', labelKey: 'settings.menu_inbox', icon: 'pi pi-inbox' },
   { to: '/settings/ldap', labelKey: 'settings.menu_ldap', icon: 'pi pi-server' },

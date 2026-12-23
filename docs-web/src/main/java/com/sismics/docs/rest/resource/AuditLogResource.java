@@ -53,6 +53,7 @@ public class AuditLogResource extends BaseResource {
         m.put("webhook", Collections.singletonList("Webhook"));
         m.put("apikey", Collections.singletonList("ApiKey"));
         m.put("metadata", Collections.singletonList("Metadata"));
+        m.put("systemannouncement", Collections.singletonList("SystemAnnouncement"));
         ALLOWED_ENTITY_CLASSES = Collections.unmodifiableMap(m);
     }
     /**
