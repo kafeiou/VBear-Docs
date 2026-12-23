@@ -2,7 +2,7 @@
 
 # VBear-Docs Batch Folder Importer (`FileImporter.java`)
 
-Zero-dependency single-file Java 21 CLI tool that calls the VBear-Docs REST API to batch-import a local directory hierarchy into **Tag Hierarchy + Documents + Files**.
+Zero-dependency single-file Java 25 CLI tool that calls the VBear-Docs REST API to batch-import a local directory hierarchy into **Tag Hierarchy + Documents + Files**.
 
 ## Features
 
@@ -21,7 +21,7 @@ Zero-dependency single-file Java 21 CLI tool that calls the VBear-Docs REST API 
 
 ## Requirements
 
-- **JDK 21** (or JDK 11+, built-in `java.net.http.HttpClient`, no external JARs required)
+- **JDK 25+** for prebuilt `file-importer.jar` (or JDK 11+ when running `FileImporter.java` source directly via `java.net.http.HttpClient`)
 
 ## Usage
 

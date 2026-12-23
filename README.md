@@ -33,7 +33,7 @@ password : Demo@2026
 
 ## Features
 
-- **Modern Architecture & Portable Deployment**: Built on Java 21 (LTS), Eclipse Jetty 12, and a modern Vue 3 + PrimeVue 4 + Vite 7 + TypeScript frontend (with Light/Dark themes and full offline support), supporting standard WAR deployment, Docker containers, and a zero-install Standalone Portable Edition.
+- **Modern Architecture & Portable Deployment**: Built on Java 25 (LTS), Eclipse Jetty 12, and a modern Vue 3 + PrimeVue 4 + Vite 7 + TypeScript frontend (with Light/Dark themes and full offline support), supporting standard WAR deployment, Docker containers, and a zero-install Standalone Portable Edition.
 - **Multi-Format & Interactive Office Previews**: Supports images, videos, PDF, ODT, DOCX, PPTX, Markdown, HTML, and plain text with in-browser previewing, dynamic anti-leak watermark overlay, and bundled Pan-CJK font rendering.
 - **Full-Text Search & Extensible AI OCR**: Powered by Apache Lucene (with instant suggestions and highlighting) and an extensible OCR pipeline supporting local Tesseract, Ollama Vision AI, and OpenAI-compatible Vision APIs with smart per-page PDF text detection and automatic fallback.
 - **Hierarchical Tags, Permission Inheritance & Report Export**: Multi-level nested tag tree navigation with automatic ancestor permission inheritance, customizable security boundaries, and hierarchical tag report/archive export (PDF, HTML, Excel, and JSON ZIP).
@@ -50,7 +50,7 @@ password : Demo@2026
 
 ### Prerequisites
 
-- **JDK 21**
+- **JDK 25**
 - **Apache Maven 3.8+**
 - **Tesseract 4+**, **ffmpeg**, and **mediainfo**
 
@@ -71,7 +71,7 @@ mvn clean package -DskipTests
 ```
 *(or `mvn clean install -DskipTests`)*
 
-This build uses `frontend-maven-plugin` to automatically download a portable Node.js runtime into `target/`, bundle and minify the frontend assets into `dist/`, and generate the clean, deployable WAR archive (`docs-web-4.0.0-SNAPSHOT.war`, without raw `src/` directories) — **requiring only JDK 21 and Maven on the host machine**:
+This build uses `frontend-maven-plugin` to automatically download a portable Node.js runtime into `target/`, bundle and minify the frontend assets into `dist/`, and generate the clean, deployable WAR archive (`docs-web-4.0.0-SNAPSHOT.war`, without raw `src/` directories) — **requiring only JDK 25 and Maven on the host machine**:
 
 ```text
 docs-web/target/docs-web-4.0.0-SNAPSHOT.war
@@ -95,7 +95,7 @@ This automatically downloads the base Jetty 12 ZIP into `tools/jetty/` if absent
 target/VBear-Docs-4.0.0-SNAPSHOT-portable.zip
 ```
 
-Simply unzip this package on any computer with Java 21 and run `start.bat` or `./start.sh`!
+Simply unzip this package on any computer with Java 25 and run `start.bat` or `./start.sh`!
 
 ### Run Development Server (Jetty 12.1 EE10)
 
@@ -119,7 +119,7 @@ mvn clean package -DskipTests
 docker build -t vbear-docs:4.0.0-SNAPSHOT .
 ```
 
-A `Dockerfile` is included to build a self-contained container image with OpenJDK 21, Jetty 12.1 (`ee10`), Tesseract OCR, `ffmpeg`, and `mediainfo`, listening on port `8080`.
+A `Dockerfile` is included to build a self-contained container image based on Ubuntu 26.04 LTS with OpenJDK 25, Jetty 12.1 (`ee10`), Tesseract OCR, `ffmpeg`, and `mediainfo`, listening on port `8080`.
 
 If no PostgreSQL configuration is provided, an embedded H2 2.3 database is used (suitable for testing only; use PostgreSQL for production deployments).
 

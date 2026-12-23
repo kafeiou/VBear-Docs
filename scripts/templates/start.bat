@@ -9,13 +9,13 @@ cd /d "%~dp0"
 set "BASE_DIR=%~dp0"
 
 rem ----------------------------------------------------
-rem 1. Check for Java 21+ Runtime (from JAVA_HOME or PATH)
+rem 1. Check for Java 25+ Runtime (from JAVA_HOME or PATH)
 rem ----------------------------------------------------
 set "JAVA_CMD="
 
 rem Check JAVA_HOME first
 if defined JAVA_HOME if exist "%JAVA_HOME%\bin\java.exe" (
-    "%JAVA_HOME%\bin\java.exe" -version 2>&1 | findstr /r "version..2[1-9] version..[3-9][0-9] version..[1-9][0-9][0-9]" >nul 2>&1
+    "%JAVA_HOME%\bin\java.exe" -version 2>&1 | findstr /r "version..2[5-9] version..[3-9][0-9] version..[1-9][0-9][0-9]" >nul 2>&1
     if not errorlevel 1 set "JAVA_CMD=%JAVA_HOME%\bin\java.exe"
 )
 
@@ -23,7 +23,7 @@ rem Fall back to system PATH
 if not defined JAVA_CMD (
     where java.exe >nul 2>&1
     if not errorlevel 1 (
-        java.exe -version 2>&1 | findstr /r "version..2[1-9] version..[3-9][0-9] version..[1-9][0-9][0-9]" >nul 2>&1
+        java.exe -version 2>&1 | findstr /r "version..2[5-9] version..[3-9][0-9] version..[1-9][0-9][0-9]" >nul 2>&1
         if not errorlevel 1 set "JAVA_CMD=java.exe"
     )
 )
@@ -33,13 +33,13 @@ goto java_ok
 
 :no_java
 echo ========================================================
-echo   [ERROR] Java 21+ (JDK 21) Runtime Not Found!
+echo   [ERROR] Java 25+ (JDK 25) Runtime Not Found!
 echo ========================================================
-echo   VBear requires Java 21 or higher to run.
-echo   Please install and configure Java 21:
+echo   VBear requires Java 25 or higher to run.
+echo   Please install and configure Java 25:
 echo.
-echo   1. Download and install OpenJDK 21 or higher:
-echo      https://adoptium.net/temurin/releases/?version=21
+echo   1. Download and install OpenJDK 25 or higher:
+echo      https://adoptium.net/temurin/releases/?version=25
 echo.
 echo   2. Set JAVA_HOME environment variable to the installation directory,
 echo      or add java.exe directory to system PATH.

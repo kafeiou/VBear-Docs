@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Standalone Java 21 CLI & embeddable SDK for VBear External Workflow Trigger API.
+ * Standalone Java 25 CLI & embeddable SDK for VBear External Workflow Trigger API.
  * Zero external dependencies — run directly with:
  *   java tools/workflow-api-client/VBearWorkflowClient.java --help
  *
@@ -290,7 +290,7 @@ public class VBearWorkflowClient {
 
     private static void printHelp() {
         System.out.println("""
-                VBear Standalone Workflow API Client (Java 21, Zero Dependencies)
+                VBear Standalone Workflow API Client (Java 25, Zero Dependencies)
 
                 Usage:
                   java VBearWorkflowClient.java --url <baseUrl> --api-key <fbv_...> <command> [options]

@@ -1,10 +1,10 @@
 [ English ](README.md) | [ 繁體中文 ](README.zh-TW.md)
 
-# VBear 獨立工作流程 API 用戶端（Java 21）
+# VBear 獨立工作流程 API 用戶端（Java 25）
 
-零外部相依的 Java 21 CLI 工具與可內嵌 SDK（使用內建 `java.net.http.HttpClient`），用於查詢已開放外部 API 的工作流程、即時檢視動態表單結構（Schema）、透過純 JSON 或 Multipart 含附件觸發簽核（支援本人或代理員工發起），以及執行端到端 API 與本機 Webhook 驗證。
+零外部相依的 Java 25 CLI 工具與可內嵌 SDK（使用內建 `java.net.http.HttpClient`），用於查詢已開放外部 API 的工作流程、即時檢視動態表單結構（Schema）、透過純 JSON 或 Multipart 含附件觸發簽核（支援本人或代理員工發起），以及執行端到端 API 與本機 Webhook 驗證。
 
-## 快速開始（單檔直跑，JDK 21+）
+## 快速開始（單檔直跑，JDK 25+）
 
 ```bash
 # 1. 列出所有已啟用外部 API 的工作流程

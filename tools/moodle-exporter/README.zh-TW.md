@@ -20,7 +20,7 @@
 | **Moodle 版本** | Moodle **4.0 ～ 4.5** & **5.x**（版本化題庫架構：`quiz_slots` → `question_references` → `question_bank_entries` → `question_versions` → `question`） |
 | **來源資料庫** | MySQL 5.7 / 8.x、MariaDB 10.x / 11.x、PostgreSQL 12+ |
 | **目標資料庫** | FormosaBearV Online Exam（H2、PostgreSQL、MariaDB / MySQL） |
-| **執行環境** | Java 21+ |
+| **執行環境** | Java 25+ |
 
 ---
 

@@ -1,10 +1,10 @@
 [ English ](README.md) | [ 繁體中文 ](README.zh-TW.md)
 
-# VBear Standalone Workflow API Client (Java 21)
+# VBear Standalone Workflow API Client (Java 25)
 
-Zero-dependency Java 21 CLI and embeddable SDK (`java.net.http.HttpClient`) for discovering API-enabled workflows, inspecting live dynamic form schemas, triggering workflows (pure JSON or multipart with file attachments, self or on-behalf-of), and running end-to-end API verification.
+Zero-dependency Java 25 CLI and embeddable SDK (`java.net.http.HttpClient`) for discovering API-enabled workflows, inspecting live dynamic form schemas, triggering workflows (pure JSON or multipart with file attachments, self or on-behalf-of), and running end-to-end API verification.
 
-## Quick Start (Single-File Execution, JDK 21+)
+## Quick Start (Single-File Execution, JDK 25+)
 
 ```bash
 # 1. List API-enabled workflows

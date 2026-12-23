@@ -20,7 +20,7 @@ One-stop CLI tool to export quizzes, questions, and each examinee's **latest att
 | **Moodle Version** | Moodle **4.0 – 4.5** & **5.x** (versioned question bank schema: `quiz_slots` → `question_references` → `question_bank_entries` → `question_versions` → `question`) |
 | **Source DB** | MySQL 5.7 / 8.x, MariaDB 10.x / 11.x, PostgreSQL 12+ |
 | **Target DB** | FormosaBearV Online Exam (H2, PostgreSQL, MariaDB / MySQL) |
-| **Runtime** | Java 21+ |
+| **Runtime** | Java 25+ |
 
 ---
 

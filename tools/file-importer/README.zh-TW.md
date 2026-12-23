@@ -2,7 +2,7 @@
 
 # VBear-Docs 資料夾批次匯入工具 (`FileImporter.java`)
 
-零外部相依的單檔 Java 21 CLI 工具，直接呼叫 VBear-Docs 現有 REST API，將本機資料夾階層批次匯入為「標籤階層 + 文件 + 檔案」。
+零外部相依的單檔 Java 25 CLI 工具，直接呼叫 VBear-Docs 現有 REST API，將本機資料夾階層批次匯入為「標籤階層 + 文件 + 檔案」。
 
 ## 功能特色
 
@@ -21,7 +21,7 @@
 
 ## 系統需求
 
-- **JDK 21**（或 JDK 11+，內建 `java.net.http.HttpClient`，免編譯、免安裝任何 JAR）
+- 預編譯 `file-importer.jar` 需 **JDK 25+**（直接執行 `FileImporter.java` 原始碼則相容 JDK 11+，內建 `java.net.http.HttpClient`，免安裝任何外部 JAR）
 
 ## 使用方式
 

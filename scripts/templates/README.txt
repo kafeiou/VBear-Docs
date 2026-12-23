@@ -3,9 +3,9 @@
 ================================================================================
 
 【環境需求】
-  - 本系統需要 Java 21 (JDK 21) 或以上執行環境。
-  - 若您的電腦尚未安裝 Java 21，請至以下官方網站下載安裝（免費用戶首選）：
-    https://adoptium.net/temurin/releases/?version=21
+  - 本系統需要 Java 25 (JDK 25) 或以上執行環境。
+  - 若您的電腦尚未安裝 Java 25，請至以下官方網站下載安裝（免費用戶首選）：
+    https://adoptium.net/temurin/releases/?version=25
 
 【啟動系統】
   - Windows: 雙擊執行 start.bat（預設會自動開啟瀏覽器連線至 http://localhost:8080）
@@ -42,9 +42,9 @@
 ================================================================================
 
 [System Requirements]
-  - Java 21 (JDK 21) or higher is required to run this application.
-  - If Java 21 is not installed on your system, please download it from:
-    https://adoptium.net/temurin/releases/?version=21
+  - Java 25 (JDK 25) or higher is required to run this application.
+  - If Java 25 is not installed on your system, please download it from:
+    https://adoptium.net/temurin/releases/?version=25
 
 [Starting the Server]
   - Windows: Double-click start.bat (automatically opens http://localhost:8080 in your browser).
@@ -81,9 +81,9 @@
 ================================================================================
 
 【环境需求】
-  - 本系统需要 Java 21 (JDK 21) 或以上运行环境。
-  - 若您的电脑尚未安装 Java 21，请前往以下官方网站下载安装：
-    https://adoptium.net/temurin/releases/?version=21
+  - 本系统需要 Java 25 (JDK 25) 或以上运行环境。
+  - 若您的电脑尚未安装 Java 25，请前往以下官方网站下载安装：
+    https://adoptium.net/temurin/releases/?version=25
 
 【启动系统】
   - Windows: 双击运行 start.bat（默认会自动开启浏览器访问 http://localhost:8080）
@@ -120,9 +120,9 @@
 ================================================================================
 
 【動作環境】
-  - 本システムの実行には Java 21 (JDK 21) 以上の実行環境が必要です。
-  - Java 21 がインストールされていない場合は、下記公式サイトよりダウンロードしてください：
-    https://adoptium.net/temurin/releases/?version=21
+  - 本システムの実行には Java 25 (JDK 25) 以上の実行環境が必要です。
+  - Java 25 がインストールされていない場合は、下記公式サイトよりダウンロードしてください：
+    https://adoptium.net/temurin/releases/?version=25
 
 【起動方法】
   - Windows: start.bat をダブルクリックして起動します（通常は自動的にブラウザで http://localhost:8080 が開きます）。
@@ -158,9 +158,9 @@
 ================================================================================
 
 [Yêu cầu hệ thống]
-  - Hệ thống yêu cầu môi trường thực thi Java 21 (JDK 21) trở lên.
-  - Nếu máy tính của bạn chưa cài đặt Java 21, vui lòng tải xuống tại:
-    https://adoptium.net/temurin/releases/?version=21
+  - Hệ thống yêu cầu môi trường thực thi Java 25 (JDK 25) trở lên.
+  - Nếu máy tính của bạn chưa cài đặt Java 25, vui lòng tải xuống tại:
+    https://adoptium.net/temurin/releases/?version=25
 
 [Khởi động hệ thống]
   - Windows: Nhấp đúp vào tệp start.bat (hệ thống sẽ tự động mở trình duyệt tới http://localhost:8080).

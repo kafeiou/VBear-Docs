@@ -21,6 +21,9 @@
   - **CLI 工具統一雙語文件與英文輸出（`tools/`）**：將 `file-importer`、`moodle-exporter`、`workflow-api-client` 統一整理為英文為主（`README.md`）＋繁體中文（`README.zh-TW.md`），並將 `FileImporter.java`／`file-importer.jar` 改為固定英文終端與 Log 標籤，徹底避免 Windows CMD 亂碼。
 - **資安清理 — 移除上游遺留實驗性 `JwtBasedSecurityFilter`（`web.xml`、`docs-web-common/pom.xml`）**：
   - 完整移除預設關閉之上游遺留 `JwtBasedSecurityFilter`（其直接信任未驗章之 JWT `iss` 欄位抓取 JWKS、缺乏白名單防護且寫死 `RSA256`），同步清除 `web.xml` 註冊與已無引用之 `com.auth0:java-jwt` 相依套件，縮減攻擊面與 SBOM 依賴，為後續導入標準 OIDC 預留乾淨架構。
+- **底座全面升級 — Java 25 LTS、Ubuntu 26.04 LTS 與 Jetty 12.1.16 基線（`pom.xml`、`docs-web/pom.xml`、`Dockerfile`、`.github/workflows/`、`scripts/`、`tools/`）**：
+  - 將全專案編譯與執行基準由 Java 21 升級至 **Java 25 (LTS)**（`<release>25</release>`、升級 `net.bytebuddy:byte-buddy` 至 `1.18.17` 與 Eclipse Jersey 至 **`3.1.12`** 含 ASM 9.8+ 以完整支援 Java 25 class file v69 之 Hibernate／JAX-RS 掃描，並同步重編 `tools/file-importer/file-importer.jar` 與 `tools/moodle-exporter/moodle-exporter.jar`），原生具備 JDK 後量子密碼學（ML-KEM / ML-DSA 與 SunJSSE TLS 1.3 `X25519MLKEM768` 混合金鑰交換）。
+  - 將 `Dockerfile` 升級為 **`ubuntu:26.04` + `openjdk-25-jdk`**（內建 OpenSSL 3.5+ 系統級後量子 TLS），同步將 `pom.xml` Jetty 升級至 **`12.1.16`**、GitHub Actions CI（`build-deploy`、`codeql`、`dast`）升至 Temurin 25，並強化 Portable 打包與啟動腳本（`package-portable.ps1`、`package-portable.sh`、`start/stop/demo.{bat,sh}`）檢核為 Java 25+，且每次打包自動檢查並下載最新穩定版 Jetty 12（離線優雅降級本機快取，不擅改 `pom.xml` 僅印出版本落差提醒）。
 
 ---
 

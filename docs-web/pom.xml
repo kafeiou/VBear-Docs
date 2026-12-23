@@ -211,7 +211,7 @@
               <goal>compile</goal>
             </goals>
             <configuration>
-              <release>21</release>
+              <release>25</release>
               <encoding>UTF-8</encoding>
               <compileSourceRoots>
                 <compileSourceRoot>${project.basedir}/../tools/file-importer</compileSourceRoot>
@@ -226,7 +226,7 @@
               <goal>compile</goal>
             </goals>
             <configuration>
-              <release>21</release>
+              <release>25</release>
               <encoding>UTF-8</encoding>
               <compileSourceRoots>
                 <compileSourceRoot>${project.basedir}/../tools/moodle-exporter</compileSourceRoot>

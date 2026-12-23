@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 # Run Debian in non interactive mode
 ENV DEBIAN_FRONTEND=noninteractive
@@ -6,15 +6,15 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Configure env
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
-ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64/
+ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64/
 ENV JAVA_OPTIONS="-Dfile.encoding=UTF-8 -Xmx1g"
 ARG JETTY_VERSION=latest
 ENV JETTY_HOME=/opt/jetty
 
 # Install packages
-RUN apt-get update && apt-get upgrade libgnutls30 -y -q && \
+RUN apt-get update && apt-get upgrade -y -q && \
     apt-get -y -q --no-install-recommends install \
-    vim less procps unzip wget tzdata restic openjdk-21-jdk fontconfig fonts-dejavu-core \
+    vim less procps unzip wget tzdata restic openjdk-25-jdk fontconfig fonts-dejavu-core \
     ffmpeg \
     mediainfo \
     tesseract-ocr \

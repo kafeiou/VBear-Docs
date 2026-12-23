@@ -21,40 +21,72 @@ OUTPUT_ZIP="$OUTPUT_DIR/VBear-Docs-${APP_VERSION}-portable.zip"
 STAGING_ROOT="$OUTPUT_DIR/portable-staging"
 BUNDLE_DIR="$STAGING_ROOT/VBear-Docs-${APP_VERSION}-portable"
 
-# 1. Resolve highest-version local Jetty ZIP or download latest from jetty.org / Maven Central
+# 1. Always check latest stable Jetty 12 online first; download if newer than local cache, fall back to local cache when offline
 mkdir -p "$JETTY_DIR"
-JETTY_ZIP=$(find "$JETTY_DIR" -maxdepth 1 -type f -name "jetty-home-*.zip" -size +0c 2>/dev/null | sort -V | tail -n 1 || true)
+LOCAL_JETTY_ZIP=$(find "$JETTY_DIR" -maxdepth 1 -type f -name "jetty-home-*.zip" -size +0c 2>/dev/null | sort -V | tail -n 1 || true)
+LOCAL_JETTY_VER=""
+if [ -n "$LOCAL_JETTY_ZIP" ]; then
+    LOCAL_JETTY_VER=$(basename "$LOCAL_JETTY_ZIP" | sed -E 's/^jetty-home-([0-9]+(\.[0-9]+)+)\.zip$/\1/')
+fi
 
-if [ -z "$JETTY_ZIP" ] || [ ! -f "$JETTY_ZIP" ]; then
-    echo "[1/5] $JETTY_DIR 內無現有 Jetty ZIP，正在從 https://jetty.org/download.html 查詢最新版本..."
-    LATEST_VER=$(curl -fsSL --max-time 15 "https://jetty.org/download.html" 2>/dev/null | grep -oE 'jetty-home-12\.[0-9]+\.[0-9]+\.zip' | sed -E 's/jetty-home-(.*)\.zip/\1/' | sort -V | tail -n 1 || true)
-    if [ -z "$LATEST_VER" ]; then
-        echo "       改從 Maven Central metadata 查詢最新 Jetty 12 版本..."
-        LATEST_VER=$(curl -fsSL --max-time 15 "https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/maven-metadata.xml" 2>/dev/null | grep -oE '<version>12\.[0-9]+\.[0-9]+</version>' | sed -E 's/<\/?version>//g' | sort -V | tail -n 1 || true)
-    fi
-    if [ -z "$LATEST_VER" ]; then
-        echo "[ERROR] 無法從 https://jetty.org/download.html 或 Maven Central 取得最新 Jetty 12 版本號！"
-        exit 1
-    fi
-    JETTY_ZIP="$JETTY_DIR/jetty-home-${LATEST_VER}.zip"
-    DOWNLOAD_URL="https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/${LATEST_VER}/jetty-home-${LATEST_VER}.zip"
-    echo "       正在下載 jetty-home-${LATEST_VER}.zip ($DOWNLOAD_URL)..."
-    if curl -fL --retry 2 -o "$JETTY_ZIP" "$DOWNLOAD_URL"; then
-        echo "       已成功下載並快取基底 Jetty ZIP 至 $JETTY_ZIP"
+echo "[1/5] Checking latest stable Jetty 12 release online..."
+LATEST_VER=$(curl -fsSL --max-time 15 "https://jetty.org/download.html" 2>/dev/null | grep -oE 'jetty-home-12\.[0-9]+\.[0-9]+\.zip' | sed -E 's/jetty-home-(.*)\.zip/\1/' | sort -V | tail -n 1 || true)
+if [ -z "$LATEST_VER" ]; then
+    LATEST_VER=$(curl -fsSL --max-time 15 "https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/maven-metadata.xml" 2>/dev/null | grep -oE '<version>12\.[0-9]+\.[0-9]+</version>' | sed -E 's/<\/?version>//g' | sort -V | tail -n 1 || true)
+fi
+
+JETTY_ZIP=""
+RESOLVED_JETTY_VER=""
+if [ -n "$LATEST_VER" ]; then
+    HIGHEST_VER=$(printf '%s\n%s\n' "$LOCAL_JETTY_VER" "$LATEST_VER" | grep -v '^$' | sort -V | tail -n 1)
+    if [ -n "$LOCAL_JETTY_ZIP" ] && [ "$LOCAL_JETTY_VER" = "$HIGHEST_VER" ]; then
+        JETTY_ZIP="$LOCAL_JETTY_ZIP"
+        RESOLVED_JETTY_VER="$LOCAL_JETTY_VER"
+        echo "       Local Jetty ZIP is already up to date (v${LOCAL_JETTY_VER}): $JETTY_ZIP"
     else
-        rm -f "$JETTY_ZIP"
-        mvn dependency:get "-Dartifact=org.eclipse.jetty:jetty-home:${LATEST_VER}:zip" -Dtransitive=false
-        M2_ZIP="$HOME/.m2/repository/org/eclipse/jetty/jetty-home/${LATEST_VER}/jetty-home-${LATEST_VER}.zip"
-        if [ -f "$M2_ZIP" ]; then
-            cp "$M2_ZIP" "$JETTY_ZIP"
-            echo "       已成功快取基底 Jetty ZIP 至 $JETTY_ZIP"
+        JETTY_ZIP="$JETTY_DIR/jetty-home-${LATEST_VER}.zip"
+        RESOLVED_JETTY_VER="$LATEST_VER"
+        DOWNLOAD_URL="https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/${LATEST_VER}/jetty-home-${LATEST_VER}.zip"
+        if [ -n "$LOCAL_JETTY_VER" ]; then
+            echo "       Newer Jetty 12 detected (local: ${LOCAL_JETTY_VER} -> latest: ${LATEST_VER}). Downloading $DOWNLOAD_URL ..."
         else
-            echo "[ERROR] 下載 jetty-home-${LATEST_VER}.zip 失敗！"
-            exit 1
+            echo "       No local Jetty ZIP found. Downloading jetty-home-${LATEST_VER}.zip ($DOWNLOAD_URL)..."
+        fi
+        if curl -fL --retry 2 -o "$JETTY_ZIP" "$DOWNLOAD_URL"; then
+            echo "       Successfully downloaded and cached Jetty ZIP to $JETTY_ZIP"
+        else
+            rm -f "$JETTY_ZIP"
+            mvn dependency:get "-Dartifact=org.eclipse.jetty:jetty-home:${LATEST_VER}:zip" -Dtransitive=false || true
+            M2_ZIP="$HOME/.m2/repository/org/eclipse/jetty/jetty-home/${LATEST_VER}/jetty-home-${LATEST_VER}.zip"
+            if [ -f "$M2_ZIP" ]; then
+                cp "$M2_ZIP" "$JETTY_ZIP"
+                echo "       Successfully cached Jetty ZIP to $JETTY_ZIP"
+            elif [ -n "$LOCAL_JETTY_ZIP" ]; then
+                echo "[WARNING] Failed to download jetty-home-${LATEST_VER}.zip; falling back to local cache: $LOCAL_JETTY_ZIP"
+                JETTY_ZIP="$LOCAL_JETTY_ZIP"
+                RESOLVED_JETTY_VER="$LOCAL_JETTY_VER"
+            else
+                echo "[ERROR] Failed to download jetty-home-${LATEST_VER}.zip!"
+                exit 1
+            fi
         fi
     fi
+elif [ -n "$LOCAL_JETTY_ZIP" ]; then
+    JETTY_ZIP="$LOCAL_JETTY_ZIP"
+    RESOLVED_JETTY_VER="$LOCAL_JETTY_VER"
+    echo "       Offline or unable to query latest version; using highest-version local Jetty ZIP: $JETTY_ZIP"
 else
-    echo "[1/5] 使用最高版本基底 Jetty ZIP: $JETTY_ZIP"
+    echo "[ERROR] Unable to determine latest Jetty 12 version online and no local cache found in $JETTY_DIR!"
+    exit 1
+fi
+
+# Advisory check: warn if pom.xml Jetty version lags behind bundled Portable Jetty (never mutates pom.xml)
+POM_JETTY_VER=$(grep -m 1 -o '<org\.eclipse\.jetty\.jetty-server\.version>[^<]*</org\.eclipse\.jetty\.jetty-server\.version>' "$DIR/pom.xml" | sed 's/<[^>]*>//g' | tr -d '[:space:]' || true)
+if [ -n "$POM_JETTY_VER" ] && [ -n "$RESOLVED_JETTY_VER" ]; then
+    NEWER_VER=$(printf '%s\n%s\n' "$POM_JETTY_VER" "$RESOLVED_JETTY_VER" | sort -V | tail -n 1)
+    if [ "$POM_JETTY_VER" != "$NEWER_VER" ]; then
+        echo "[NOTICE] pom.xml Jetty version (${POM_JETTY_VER}) is older than bundled Portable Jetty (${RESOLVED_JETTY_VER}). Consider updating pom.xml before release."
+    fi
 fi
 
 # 0. Stop any lingering Jetty process running inside target/ (prevents Windows file locks on mvn clean)

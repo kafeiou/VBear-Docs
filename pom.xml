@@ -11,9 +11,9 @@
   <name>Docs Parent</name>
 
   <properties>
-    <maven.compiler.source>21</maven.compiler.source>
-    <maven.compiler.target>21</maven.compiler.target>
-    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.source>25</maven.compiler.source>
+    <maven.compiler.target>25</maven.compiler.target>
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <!-- Dependencies version (external) -->
@@ -37,6 +37,7 @@
     <org.bouncycastle.bcprov-jdk18on.version>1.85</org.bouncycastle.bcprov-jdk18on.version>
     <joda-time.joda-time.version>2.12.2</joda-time.joda-time.version>
     <org.hibernate.hibernate.version>6.3.1.Final</org.hibernate.hibernate.version>
+    <net.bytebuddy.byte-buddy.version>1.18.17</net.bytebuddy.byte-buddy.version>
     <fr.opensagres.xdocreport.version>2.0.4</fr.opensagres.xdocreport.version>
     <org.apache.poi.version>5.2.0</org.apache.poi.version>
     <net.java.dev.jna.jna.version>5.13.0</net.java.dev.jna.jna.version>
@@ -51,11 +52,11 @@
     <org.apache.directory.api.version>2.1.8</org.apache.directory.api.version>
     <org.apache.directory.server.apacheds-all.version>2.0.0.AM27</org.apache.directory.server.apacheds-all.version>
 
-    <org.glassfish.jersey.version>3.1.10</org.glassfish.jersey.version>
+    <org.glassfish.jersey.version>3.1.12</org.glassfish.jersey.version>
     <jakarta.servlet.jakarta.servlet-api.version>6.0.0</jakarta.servlet.jakarta.servlet-api.version>
-    <org.eclipse.jetty.jetty-server.version>12.1.14</org.eclipse.jetty.jetty-server.version>
-    <org.eclipse.jetty.jetty-webapp.version>12.1.14</org.eclipse.jetty.jetty-webapp.version>
-    <org.eclipse.jetty.jetty-servlet.version>12.1.14</org.eclipse.jetty.jetty-servlet.version>
+    <org.eclipse.jetty.jetty-server.version>12.1.16</org.eclipse.jetty.jetty-server.version>
+    <org.eclipse.jetty.jetty-webapp.version>12.1.16</org.eclipse.jetty.jetty-webapp.version>
+    <org.eclipse.jetty.jetty-servlet.version>12.1.16</org.eclipse.jetty.jetty-servlet.version>
 
     <!-- Plugins version -->
     <org.apache.maven.plugins.maven-compiler-plugin.version>3.13.0</org.apache.maven.plugins.maven-compiler-plugin.version>
@@ -64,7 +65,7 @@
     <org.apache.maven.plugins.maven-jar-plugin.version>3.3.0</org.apache.maven.plugins.maven-jar-plugin.version>
     <org.apache.maven.plugins.maven-war-plugin.version>3.3.2</org.apache.maven.plugins.maven-war-plugin.version>
     <org.apache.maven.plugins.maven-surefire-plugin.version>3.2.5</org.apache.maven.plugins.maven-surefire-plugin.version>
-    <org.eclipse.jetty.jetty-maven-plugin.version>12.1.14</org.eclipse.jetty.jetty-maven-plugin.version>
+    <org.eclipse.jetty.jetty-maven-plugin.version>12.1.16</org.eclipse.jetty.jetty-maven-plugin.version>
   </properties>
 
   <scm>
@@ -92,7 +93,7 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>${org.apache.maven.plugins.maven-compiler-plugin.version}</version>
         <configuration>
-          <release>21</release>
+          <release>25</release>
         </configuration>
       </plugin>
 
@@ -342,6 +343,12 @@
         <artifactId>jersey-test-framework-provider-bundle</artifactId>
         <type>pom</type>
         <version>${org.glassfish.jersey.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.glassfish.jersey.test-framework.providers</groupId>
+            <artifactId>jersey-test-framework-provider-helidon</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
 
       <dependency>
@@ -378,6 +385,12 @@
         <groupId>org.hibernate.orm</groupId>
         <artifactId>hibernate-core</artifactId>
         <version>${org.hibernate.hibernate.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>net.bytebuddy</groupId>
+        <artifactId>byte-buddy</artifactId>
+        <version>${net.bytebuddy.byte-buddy.version}</version>
       </dependency>
 
       <dependency>

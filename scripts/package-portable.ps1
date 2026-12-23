@@ -1,4 +1,4 @@
-# VBear Portable Distribution Packaging Script (PowerShell)
+﻿# VBear Portable Distribution Packaging Script (PowerShell)
 param(
     [string]$JettyZipPath = "",
     [string]$WarFilePath = "",
@@ -80,15 +80,45 @@ if (-not (Test-Path $JettyDir)) {
 }
 
 $JettyZip = $null
+$ResolvedJettyVer = $null
 if (-not [string]::IsNullOrWhiteSpace($JettyZipPath)) {
     $Resolved = Resolve-Path $JettyZipPath -ErrorAction SilentlyContinue
     $JettyZip = if ($Resolved) { $Resolved.Path } else { [System.IO.Path]::GetFullPath($JettyZipPath) }
+    $ResolvedJettyVer = Get-JettySortVersion (Split-Path $JettyZip -Leaf)
 } else {
     $LocalJettyZips = Get-ChildItem -Path $JettyDir -Filter "jetty-home-*.zip" -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Length -gt 0 } |
         Sort-Object -Property @{ Expression = { Get-JettySortVersion $_.Name } }, Name
-    if ($LocalJettyZips -and $LocalJettyZips.Count -gt 0) {
-        $JettyZip = ($LocalJettyZips | Select-Object -Last 1).FullName
+    $LocalBestZip = if ($LocalJettyZips -and $LocalJettyZips.Count -gt 0) { ($LocalJettyZips | Select-Object -Last 1).FullName } else { $null }
+    $LocalBestVer = if ($LocalBestZip) { Get-JettySortVersion (Split-Path $LocalBestZip -Leaf) } else { [version]"0.0.0" }
+
+    # Always check online for the latest stable Jetty 12 release first; fall back to local cache when offline
+    $OnlineVerStr = $null
+    try {
+        $OnlineVerStr = Get-LatestJetty12VersionFromWeb
+    } catch {
+        Write-Host "       Warning: Offline or unable to check latest Jetty 12 online ($($_.Exception.Message))." -ForegroundColor Yellow
+    }
+
+    if ($OnlineVerStr) {
+        $OnlineVer = [version]$OnlineVerStr
+        if ($LocalBestZip -and ($LocalBestVer -ge $OnlineVer)) {
+            $JettyZip = $LocalBestZip
+            $ResolvedJettyVer = $LocalBestVer
+            Write-Host "[1/5] Local Jetty ZIP is already up to date (v$LocalBestVer): $JettyZip" -ForegroundColor Green
+        } else {
+            $JettyZip = "$JettyDir\jetty-home-$OnlineVerStr.zip"
+            $ResolvedJettyVer = $OnlineVer
+            if ($LocalBestZip) {
+                Write-Host "[1/5] Newer Jetty 12 detected (local: $LocalBestVer -> latest: $OnlineVerStr). Downloading..." -ForegroundColor Yellow
+            } else {
+                Write-Host "[1/5] No local Jetty ZIP found. Downloading latest jetty-home-$OnlineVerStr.zip..." -ForegroundColor Yellow
+            }
+        }
+    } elseif ($LocalBestZip) {
+        $JettyZip = $LocalBestZip
+        $ResolvedJettyVer = $LocalBestVer
+        Write-Host "[1/5] Using highest-version local Jetty ZIP (offline fallback): $JettyZip" -ForegroundColor Yellow
     }
 }
 
@@ -100,9 +130,10 @@ if (-not $JettyZip -or -not (Test-Path $JettyZip)) {
         $TargetVer = Get-LatestJetty12VersionFromWeb
         $JettyZip = "$JettyDir\jetty-home-$TargetVer.zip"
     }
+    $ResolvedJettyVer = [version]$TargetVer
 
     $DownloadUrl = "https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/$TargetVer/jetty-home-$TargetVer.zip"
-    Write-Host "[1/5] No local Jetty ZIP found. Downloading jetty-home-$TargetVer.zip from $DownloadUrl ..." -ForegroundColor Yellow
+    Write-Host "       Downloading from $DownloadUrl ..." -ForegroundColor Yellow
     try {
         Invoke-WebRequest -Uri $DownloadUrl -OutFile $JettyZip -UseBasicParsing
         Write-Host "       Successfully downloaded and cached Jetty ZIP to $JettyZip" -ForegroundColor Green
@@ -118,8 +149,19 @@ if (-not $JettyZip -or -not (Test-Path $JettyZip)) {
             throw "Failed to download jetty-home-$TargetVer.zip."
         }
     }
-} else {
-    Write-Host "[1/5] Using highest-version local Jetty ZIP: $JettyZip" -ForegroundColor Green
+} elseif (-not [string]::IsNullOrWhiteSpace($JettyZipPath)) {
+    Write-Host "[1/5] Using specified Jetty ZIP: $JettyZip" -ForegroundColor Green
+}
+
+# Advisory check: warn if pom.xml Jetty version lags behind the bundled Portable Jetty version (never mutates pom.xml)
+$PomJettyVerStr = $PomXml.project.properties.'org.eclipse.jetty.jetty-server.version'
+if ($PomJettyVerStr -and $ResolvedJettyVer -and ($ResolvedJettyVer -gt [version]"0.0.0")) {
+    try {
+        $PomJettyVer = [version]$PomJettyVerStr.Trim()
+        if ($PomJettyVer -lt $ResolvedJettyVer) {
+            Write-Host "[NOTICE] pom.xml Jetty version ($PomJettyVer) is older than bundled Portable Jetty ($ResolvedJettyVer). Consider updating pom.xml before release." -ForegroundColor Yellow
+        }
+    } catch {}
 }
 
 # 2. Check or Build docs-web WAR
@@ -162,16 +204,14 @@ Remove-Item -Path $TempExtract -Recurse -Force
 Write-Host "[4/5] Initializing Jetty base modules & deploying application..." -ForegroundColor Yellow
 Push-Location $BundleDir
 try {
-    # Find Java 21+ for start.d initialization
+    # Find Java 25+ for start.d initialization
     $CandidateJdks = @()
     if ($env:JAVA_HOME) { $CandidateJdks += "$env:JAVA_HOME\bin\java.exe" }
     $CandidateJdks += @(
-        "W:\developer\jdk-21.0.9\bin\java.exe",
-        "W:\developer\jdk-21\bin\java.exe",
-        "$ProjectRoot\jdk-21.0.9\bin\java.exe",
-        "$ProjectRoot\jdk-21\bin\java.exe",
-        "$env:ProgramFiles\Eclipse Adoptium\jdk-21*\bin\java.exe",
-        "$env:ProgramFiles\Java\jdk-21*\bin\java.exe"
+        "W:\developer\jdk-25*\bin\java.exe",
+        "$ProjectRoot\jdk-25*\bin\java.exe",
+        "$env:ProgramFiles\Eclipse Adoptium\jdk-25*\bin\java.exe",
+        "$env:ProgramFiles\Java\jdk-25*\bin\java.exe"
     )
     $JavaCmd = Get-Command java.exe -ErrorAction SilentlyContinue
     if ($JavaCmd) { $CandidateJdks += $JavaCmd.Source }
@@ -185,7 +225,7 @@ try {
             foreach ($r in $resolvedList) {
                 if (Test-Path $r.Path) {
                     $verOutput = cmd /c "`"$($r.Path)`" -version 2>&1"
-                    if ($verOutput -match 'version "(2[1-9]|[3-9][0-9])\.') {
+                    if ($verOutput -match 'version "(2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(\.|")') {
                         $JavaBin = $r.Path
                         break
                     }
@@ -197,7 +237,7 @@ try {
         $ErrorActionPreference = $prevEAP
     }
     if (-not $JavaBin) {
-        throw "Could not find a valid Java 21+ runtime for Jetty 12 initialization. Please set JAVA_HOME to JDK 21+."
+        throw "Could not find a valid Java 25+ runtime for Jetty 12 initialization. Please set JAVA_HOME to JDK 25+."
     }
     Write-Host "       Using Java runtime for initialization: $JavaBin" -ForegroundColor Gray
     & $JavaBin -jar "jetty-home\start.jar" --create-startd --add-modules=ee10-deploy,http

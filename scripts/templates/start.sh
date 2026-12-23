@@ -4,30 +4,30 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-# 1. Check for Java 21+ Runtime (from JAVA_HOME or PATH)
+# 1. Check for Java 25+ Runtime (from JAVA_HOME or PATH)
 JAVA_CMD=""
 
 if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
-    if "$JAVA_HOME/bin/java" -version 2>&1 | grep -qE 'version "(21|2[2-9])\.'; then
+    if "$JAVA_HOME/bin/java" -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(\.|")'; then
         JAVA_CMD="$JAVA_HOME/bin/java"
     fi
 fi
 
 if [ -z "$JAVA_CMD" ] && command -v java >/dev/null 2>&1; then
-    if java -version 2>&1 | grep -qE 'version "(21|2[2-9])\.'; then
+    if java -version 2>&1 | grep -qE 'version "(2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(\.|")'; then
         JAVA_CMD="java"
     fi
 fi
 
 if [ -z "$JAVA_CMD" ]; then
     echo "========================================================"
-    echo "  [ERROR] Java 21+ (JDK 21) Runtime Not Found!"
+    echo "  [ERROR] Java 25+ (JDK 25) Runtime Not Found!"
     echo "========================================================"
-    echo "  VBear requires Java 21 or higher to run."
-    echo "  Please install and configure Java 21:"
+    echo "  VBear requires Java 25 or higher to run."
+    echo "  Please install and configure Java 25:"
     echo ""
-    echo "  1. Download and install OpenJDK 21 or higher:"
-    echo "     https://adoptium.net/temurin/releases/?version=21"
+    echo "  1. Download and install OpenJDK 25 or higher:"
+    echo "     https://adoptium.net/temurin/releases/?version=25"
     echo ""
     echo "  2. Set JAVA_HOME environment variable to the installation directory,"
     echo "     or add java to system PATH."

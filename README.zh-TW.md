@@ -32,7 +32,7 @@ password : Demo@2026
 
 ## 核心功能特色
 
-- **現代化架構與跨平台免安裝部署**：基於 Java 21 (LTS)、Eclipse Jetty 12 與 Vue 3 + PrimeVue 4 + Vite 7 + TypeScript 現代化前端（支援深淺雙主題與完全離線運作）打造，支援標準 WAR、Docker 容器化與免安裝可攜綠色版（Portable Edition）即開即用。
+- **現代化架構與跨平台免安裝部署**：基於 Java 25 (LTS)、Eclipse Jetty 12 與 Vue 3 + PrimeVue 4 + Vite 7 + TypeScript 現代化前端（支援深淺雙主題與完全離線運作）打造，支援標準 WAR、Docker 容器化與免安裝可攜綠色版（Portable Edition）即開即用。
 - **多格式文件與 Office 線上互動預覽**：支援圖片、影片、PDF、ODT、DOCX、PPTX、Markdown、HTML 與純文字檔案，整合線上互動預覽、動態防洩漏浮水印覆蓋層與內建中日韓 (Pan-CJK) 字型渲染。
 - **全文檢索與可擴充 AI 光學文字辨識 (OCR)**：內建 Apache Lucene 全文搜尋（支援即時建議與關鍵字醒目標示）與可擴充 OCR 架構，支援本機 Tesseract、Ollama 視覺模型與 OpenAI 相容 Vision API，並具備 PDF 逐頁文字品質偵測與自動降級保底機制。
 - **階層式標籤、權限繼承與報表匯出**：支援多層次樹狀標籤導航、父子標籤權限自動繼承、獨立權限邊界控管，以及階層式標籤報表與歸檔匯出（PDF、HTML、Excel 與 JSON ZIP）。
@@ -49,7 +49,7 @@ password : Demo@2026
 
 ### 環境需求
 
-- **JDK 21**
+- **JDK 25**
 - **Apache Maven 3.8+**
 - **Tesseract 4+**、**ffmpeg** 與 **mediainfo**
 
@@ -70,7 +70,7 @@ mvn clean package -DskipTests
 ```
 *(或執行 `mvn clean install -DskipTests`)*
 
-本建置會利用 `frontend-maven-plugin` 自動下載輕量 Node.js 執行階段至 `target/`，打包並壓縮前端資源至 `dist/`，並封裝出乾淨、可直接部署的 WAR 檔（`docs-web-4.0.0-SNAPSHOT.war`，不含原始 `src/` 目錄）—— **主機上只需安裝 JDK 21 與 Maven 即可獨立完成**：
+本建置會利用 `frontend-maven-plugin` 自動下載輕量 Node.js 執行階段至 `target/`，打包並壓縮前端資源至 `dist/`，並封裝出乾淨、可直接部署的 WAR 檔（`docs-web-4.0.0-SNAPSHOT.war`，不含原始 `src/` 目錄）—— **主機上只需安裝 JDK 25 與 Maven 即可獨立完成**：
 
 ```text
 docs-web/target/docs-web-4.0.0-SNAPSHOT.war
@@ -94,7 +94,7 @@ chmod +x package-portable.sh && ./package-portable.sh
 target/VBear-Docs-4.0.0-SNAPSHOT-portable.zip
 ```
 
-解壓後只要電腦有安裝 Java 21，雙擊 `start.bat`（或執行 `./start.sh`）即可直接秒速啟動！
+解壓後只要電腦有安裝 Java 25，雙擊 `start.bat`（或執行 `./start.sh`）即可直接秒速啟動！
 
 ### 啟動本機開發伺服器 (Jetty 12.1 EE10)
 
@@ -118,7 +118,7 @@ mvn clean package -DskipTests
 docker build -t vbear-docs:4.0.0-SNAPSHOT .
 ```
 
-專案內建 `Dockerfile`，包含 OpenJDK 21、Jetty 12.1 (`ee10`)、Tesseract OCR、`ffmpeg` 與 `mediainfo`，預設接聽 `8080` 連接埠。
+專案內建 `Dockerfile`，基於 Ubuntu 26.04 LTS，包含 OpenJDK 25、Jetty 12.1 (`ee10`)、Tesseract OCR、`ffmpeg` 與 `mediainfo`，預設接聽 `8080` 連接埠。
 
 若未指定 PostgreSQL 連線資訊，系統預設使用嵌入式 H2 2.3 資料庫（建議僅供本機測試評估使用；正式生產環境強烈建議搭配外部 PostgreSQL）。
 
