@@ -19,6 +19,8 @@
 - **全文檢索穩定性與 CLI 工具雙語文件強化**：
   - **RAM Lucene 啟動自動重建索引與命中片段保留（`LuceneIndexingHandler.java`）**：記憶體索引（`RAM`）啟動時自動於背景執行純索引重建（`OcrMode.NONE`），避免重啟後文件標題與檔名搜尋為空；並修正同文件標題與附件同時命中時 `highlight` 片段被覆寫為 `null` 之問題。
   - **CLI 工具統一雙語文件與英文輸出（`tools/`）**：將 `file-importer`、`moodle-exporter`、`workflow-api-client` 統一整理為英文為主（`README.md`）＋繁體中文（`README.zh-TW.md`），並將 `FileImporter.java`／`file-importer.jar` 改為固定英文終端與 Log 標籤，徹底避免 Windows CMD 亂碼。
+- **資安清理 — 移除上游遺留實驗性 `JwtBasedSecurityFilter`（`web.xml`、`docs-web-common/pom.xml`）**：
+  - 完整移除預設關閉之上游遺留 `JwtBasedSecurityFilter`（其直接信任未驗章之 JWT `iss` 欄位抓取 JWKS、缺乏白名單防護且寫死 `RSA256`），同步清除 `web.xml` 註冊與已無引用之 `com.auth0:java-jwt` 相依套件，縮減攻擊面與 SBOM 依賴，為後續導入標準 OIDC 預留乾淨架構。
 
 ---
 

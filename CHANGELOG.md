@@ -19,6 +19,8 @@ This document details the notable changes, security enhancements, architecture i
 - **Backend Search Reliability & Bilingual CLI Tool Docs**:
   - **Automatic RAM Lucene Startup Reindex & Highlight Preservation (`LuceneIndexingHandler.java`)**: automatically schedules a background `OcrMode.NONE` index rebuild when starting with in-memory (`RAM`) Lucene storage so restarts never leave document titles or filenames unsearchable, and prevents document-level hits from overwriting file-level `highlight` snippets with `null`.
   - **CLI Tools Polish (`tools/`)**: standardized English primary (`README.md`) + Traditional Chinese (`README.zh-TW.md`) documentation across `file-importer`, `moodle-exporter`, and `workflow-api-client`, and updated `FileImporter.java` / `file-importer.jar` to always emit English CLI & log labels for consistent cross-platform terminal rendering.
+- **Security Hardening — Removal of Legacy Experimental `JwtBasedSecurityFilter` (`web.xml`, `docs-web-common/pom.xml`)**:
+  - Removed the disabled-by-default upstream `JwtBasedSecurityFilter` (which fetched JWKS directly from untrusted JWT `iss` claims without an issuer allowlist and relied on hardcoded `RSA256`) along with its `web.xml` registration and unused `com.auth0:java-jwt` dependency, reducing attack surface and SBOM footprint ahead of future standards-compliant OIDC support.
 
 ---
 
