@@ -30,6 +30,11 @@
   - **維護模式受控線上升級 Restic 執行檔（`GET /api/backup/restic/upgrade/check`、`POST /api/backup/restic/upgrade`）**：限定直屬管理員且處於 `maintenance.mode=true` 時執行；鎖定官方 GitHub Releases（`restic/restic`，優先無限流 Redirect 查版＋API fallback），強制比對官方 `SHA256SUMS`、複用 `commons-compress` 解壓 `.bz2`／JDK 解壓 `.zip`，先於 `<data>/bin/` 原地落地暫存檔設 `0755` 並執行 `version` 預檢（防 `noexec` 與架構不符），通過後才原子替換至 `<data>/bin/restic(.exe)`。
   - **Portable 打包自動內建雙平台 `restic`**：升級 `scripts/package-portable.ps1` 與 `package-portable.sh` 比照 Jetty 12 自動保鮮機制於 `tools/restic/` 快取並驗證 `SHA256SUMS`（離線降級沿用本機最高版快取），自動同時打包 Windows `bin/restic.exe`（PE 驗證）與 Linux x64 `bin/restic`（ELF 驗證，Windows 透過內嵌 Java + `commons-compress` 零外部工具解壓 `.bz2`），並於 `start.sh` 啟動前自動 `chmod +x bin/restic`。
 
+### 修復 (Fixed)
+- **修復全新 PostgreSQL 資料庫初始化失敗導致全部資料表回滾清空之致命錯誤（`dbupdate-067-0.sql`、`DialectUtil.java`、`DbOpenHelper.java`、`BackupService.java`、`DialectUtilTest.java`）**：
+  - 將 `dbupdate-067-0.sql` 中 `T_ROUTE_MODEL_VERSION` 誤用之 H2 專屬 `clob` 型別修正為跨資料庫標準 `longvarchar`，並於 `DialectUtil.transformToPostgresql()` 補上不區分大小寫的防禦性 `clob → text` 與方言關鍵字轉換；先前該語法錯誤會導致 PostgreSQL 在全新建庫時中止整筆交易並將 `000`～`066` 全部回滾，造成啟動後出現 `ERROR: relation "t_file" does not exist` 而無法登入。
+  - 強化 `DbOpenHelper.java` 改以明確 `UTF-8` 讀取腳本、每個遷移版本完成後獨立 `commit`，並於 PostgreSQL 遇到語法錯誤時立即中止拋錯而非持續執行於 aborted 交易；同步擴充 `BackupService.java` 還原資料表順序並以 `Savepoint` 保護 `SET LOCAL session_replication_role = 'replica'`（相容非 superuser 帳號，必要時自動降級 `TRUNCATE ... CASCADE`），並新增 `DialectUtilTest` 自動掃描全部 70 支遷移腳本防範回歸。
+
 ---
 
 ## [v3.0.3]

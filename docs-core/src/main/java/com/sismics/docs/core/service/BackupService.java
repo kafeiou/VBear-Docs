@@ -56,27 +56,42 @@ public class BackupService {
             "T_ROLE_BASE_FUNCTION",
             "T_USER",
             "T_AUTHENTICATION_TOKEN",
+            "T_API_KEY",
             "T_CONFIG",
             "T_GROUP",
             "T_USER_GROUP",
             "T_VOCABULARY",
             "T_VOCABULARY_TERM",
+            "T_METADATA",
             "T_CUSTOM_FIELD",
             "T_DOCUMENT",
+            "T_DOCUMENT_METADATA",
             "T_CUSTOM_FIELD_VALUE",
             "T_TAG",
             "T_DOCUMENT_TAG",
             "T_FILE",
+            "T_COMMENT",
+            "T_CONTRIBUTOR",
             "T_ACL",
             "T_SHARE",
             "T_AUDIT_LOG",
             "T_ROUTE_MODEL",
+            "T_ROUTE_MODEL_VERSION",
             "T_ROUTE_STEP_MODEL",
             "T_ROUTE",
             "T_ROUTE_STEP",
+            "T_ROUTE_STEP_READ",
             "T_ROUTE_STEP_VALIDATOR",
             "T_WEBHOOK",
-            "T_LDAP_CONFIG"
+            "T_WEBHOOK_DELIVERY",
+            "T_LDAP_CONFIG",
+            "T_PLUGIN",
+            "T_PLUGIN_TAG",
+            "T_PLUGIN_DATA",
+            "T_SYSTEM_ANNOUNCEMENT",
+            "T_ANNOUNCEMENT_GROUP",
+            "T_ANNOUNCEMENT_DISMISS",
+            "T_NOTIFICATION"
     );
 
     /**
@@ -384,18 +399,43 @@ public class BackupService {
                 conn.setAutoCommit(false);
 
                 try (Statement stmt = conn.createStatement()) {
+                    boolean replicationRoleSet = false;
                     if (EMF.isDriverPostgresql()) {
-                        stmt.execute("SET LOCAL session_replication_role = 'replica'");
+                        Savepoint spRepl = conn.setSavepoint("sp_repl_role");
+                        try {
+                            stmt.execute("SET LOCAL session_replication_role = 'replica'");
+                            replicationRoleSet = true;
+                            conn.releaseSavepoint(spRepl);
+                        } catch (SQLException e) {
+                            conn.rollback(spRepl);
+                            log.warn("Could not set PostgreSQL session_replication_role='replica' (non-superuser?); "
+                                    + "falling back to TRUNCATE CASCADE / FK-ordered restore: {}", e.getMessage());
+                        }
                     }
 
-                    // Clean all existing tables in reverse preferred order
+                    // Clean all existing tables
                     List<String> tables = getDatabaseTables(conn);
-                    for (int i = tables.size() - 1; i >= 0; i--) {
-                        String t = tables.get(i);
-                        try {
-                            stmt.executeUpdate("DELETE FROM " + t);
-                        } catch (Exception e) {
-                            log.warn("Could not delete from table " + t + ": " + e.getMessage());
+                    if (EMF.isDriverPostgresql() && !replicationRoleSet && !tables.isEmpty()) {
+                        stmt.execute("TRUNCATE TABLE " + String.join(", ", tables) + " CASCADE");
+                    } else {
+                        for (int i = tables.size() - 1; i >= 0; i--) {
+                            String t = tables.get(i);
+                            if (EMF.isDriverPostgresql()) {
+                                Savepoint spDel = conn.setSavepoint("sp_del_" + i);
+                                try {
+                                    stmt.executeUpdate("DELETE FROM " + t);
+                                    conn.releaseSavepoint(spDel);
+                                } catch (Exception e) {
+                                    conn.rollback(spDel);
+                                    log.warn("Could not delete from table " + t + ": " + e.getMessage());
+                                }
+                            } else {
+                                try {
+                                    stmt.executeUpdate("DELETE FROM " + t);
+                                } catch (Exception e) {
+                                    log.warn("Could not delete from table " + t + ": " + e.getMessage());
+                                }
+                            }
                         }
                     }
 
@@ -422,7 +462,7 @@ public class BackupService {
                         }
                     }
 
-                    if (EMF.isDriverPostgresql()) {
+                    if (EMF.isDriverPostgresql() && replicationRoleSet) {
                         stmt.execute("SET LOCAL session_replication_role = 'DEFAULT'");
                     }
 

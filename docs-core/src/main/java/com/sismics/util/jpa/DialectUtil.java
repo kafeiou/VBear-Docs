@@ -82,14 +82,15 @@ public class DialectUtil {
      * @return Transformed SQL
      */
     public static String transformToPostgresql(String sql) {
-        sql = sql.replaceAll("(cached|memory) table", "table");
-        sql = sql.replaceAll("datetime", "timestamp");
-        sql = sql.replaceAll("longvarchar", "text");
-        sql = sql.replaceAll("bit default 1", "bool default true");
-        sql = sql.replaceAll("bit default 0", "bool default false");
-        sql = sql.replaceAll("bit not null default 1", "bool not null default true");
-        sql = sql.replaceAll("bit not null default 0", "bool not null default false");
-        sql = sql.replaceAll("bit not null", "bool not null");
+        sql = sql.replaceAll("(?i)(cached|memory)\\s+table", "table");
+        sql = sql.replaceAll("(?i)\\bdatetime\\b", "timestamp");
+        sql = sql.replaceAll("(?i)\\blongvarchar\\b", "text");
+        sql = sql.replaceAll("(?i)\\bclob\\b", "text");
+        sql = sql.replaceAll("(?i)\\bbit\\s+default\\s+1\\b", "bool default true");
+        sql = sql.replaceAll("(?i)\\bbit\\s+default\\s+0\\b", "bool default false");
+        sql = sql.replaceAll("(?i)\\bbit\\s+not\\s+null\\s+default\\s+1\\b", "bool not null default true");
+        sql = sql.replaceAll("(?i)\\bbit\\s+not\\s+null\\s+default\\s+0\\b", "bool not null default false");
+        sql = sql.replaceAll("(?i)\\bbit\\s+not\\s+null\\b", "bool not null");
         return sql;
     }
 }

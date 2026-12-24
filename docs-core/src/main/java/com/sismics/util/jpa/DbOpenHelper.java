@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -71,6 +72,7 @@ abstract class DbOpenHelper {
 
             // Check if database is already created
             Integer oldVersion = null;
+            boolean probeFailed = false;
             try {
                 stmt = connection.createStatement();
                 ResultSet result = stmt.executeQuery("select c.CFG_VALUE_C from T_CONFIG c where c.CFG_ID_C='DB_VERSION'");
@@ -79,13 +81,21 @@ abstract class DbOpenHelper {
                     oldVersion = Integer.parseInt(oldVersionStr);
                 }
             } catch (Exception e) {
+                probeFailed = true;
                 if (DialectUtil.isObjectNotFound(e.getMessage())) {
                     log.info("Unable to get database version: Table T_CONFIG not found");
                 } else {
                     log.error("Unable to get database version", e);
                 }
             } finally {
-                connection.commit();
+                if (probeFailed) {
+                    try {
+                        connection.rollback();
+                    } catch (SQLException ignored) {
+                    }
+                } else {
+                    connection.commit();
+                }
                 if (stmt != null) {
                     stmt.close();
                     stmt = null;
@@ -97,6 +107,7 @@ abstract class DbOpenHelper {
                 // Execute creation script
                 log.info("Executing initial schema creation script");
                 onCreate();
+                connection.commit();
                 oldVersion = 0;
             }
 
@@ -105,18 +116,26 @@ abstract class DbOpenHelper {
             Integer currentVersion = Integer.parseInt(configBundle.getString("db.version"));
             log.info(MessageFormat.format("Found database version {0}, new version is {1}, executing database incremental update scripts", oldVersion, currentVersion));
             onUpgrade(oldVersion, currentVersion);
+            connection.commit();
             log.info("Database upgrade complete");
         } catch (Exception e) {
             exceptions.add(e);
             log.error("Unable to complete schema update", e);
+            if (connection != null) {
+                try {
+                    connection.rollback();
+                } catch (SQLException ignored) {
+                }
+            }
         } finally {
             try {
-                connection.commit();
                 if (stmt != null) {
                     stmt.close();
                     stmt = null;
                 }
-                jdbcConnectionAccess.releaseConnection(connection);
+                if (connection != null) {
+                    jdbcConnectionAccess.releaseConnection(connection);
+                }
             } catch (Exception e) {
                 exceptions.add(e);
                 log.error("Unable to close connection", e);
@@ -125,7 +144,9 @@ abstract class DbOpenHelper {
     }
 
     /**
-     * Execute all upgrade scripts in ascending order for a given version.
+     * Execute all upgrade scripts in ascending order for a given version,
+     * committing cleanly after each version so a failure in a later script
+     * never rolls back earlier schema migrations on PostgreSQL.
      *
      * @param version Version number
      * @throws Exception e
@@ -142,18 +163,23 @@ abstract class DbOpenHelper {
                 log.info(MessageFormat.format("Executing script: {0}", fileName));
             }
             InputStream is = getClass().getResourceAsStream("/db/update/" + fileName);
-            executeScript(is);
+            executeScript(fileName, is);
+        }
+        if (stmt != null && stmt.getConnection() != null && !stmt.getConnection().getAutoCommit()) {
+            stmt.getConnection().commit();
         }
     }
 
     /**
      * Execute a SQL script. All statements must be one line only.
      *
+     * @param fileName Script file name (for diagnostics)
      * @param inputScript Script to execute
      * @throws IOException e
+     * @throws SQLException e
      */
-    private void executeScript(InputStream inputScript) throws IOException {
-        List<String> lines = CharStreams.readLines(new InputStreamReader(inputScript));
+    private void executeScript(String fileName, InputStream inputScript) throws IOException, SQLException {
+        List<String> lines = CharStreams.readLines(new InputStreamReader(inputScript, StandardCharsets.UTF_8));
 
         for (String sql : lines) {
             if (Strings.isNullOrEmpty(sql) || sql.startsWith("--")) {
@@ -169,8 +195,13 @@ abstract class DbOpenHelper {
                 } catch (SQLException e) {
                     exceptions.add(e);
                     if (log.isErrorEnabled()) {
-                        log.error("Error executing SQL statement: {}", sql);
+                        log.error("Error executing SQL statement in {}: {}", fileName, sql);
                         log.error(e.getMessage());
+                    }
+                    // On PostgreSQL any SQL error aborts the current transaction block; fail fast instead of
+                    // continuing into cascading "current transaction is aborted" failures.
+                    if (EMF.isDriverPostgresql()) {
+                        throw e;
                     }
                 }
             }
