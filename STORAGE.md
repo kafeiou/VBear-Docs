@@ -45,6 +45,10 @@ The system automatically manages the following subdirectories under the base dat
   ├── log/              # Application execution logs (docs.log)
   ├── theme/            # Custom theme images (custom logo, login page background)
   ├── storage/          # [Core] Uploaded document files, web preview renders (_web), and thumbnails (_thumb)
+  ├── backup/           # Default built-in Restic encrypted backup repository (Docker defaults to /backup)
+  ├── bin/              # Persistent SHA-256-verified restic executable installed via maintenance-mode upgrade
+  ├── restic-cache/     # Local Restic metadata cache directory
+  ├── server.properties # Server configuration (includes hot-reloaded maintenance.mode toggle)
   └── delete/
       └── storage/      # [Trash] Stored files moved here when soft-delete mode (file.delete = false) is enabled
 ```

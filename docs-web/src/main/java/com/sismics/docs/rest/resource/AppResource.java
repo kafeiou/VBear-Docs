@@ -132,7 +132,12 @@ public class AppResource extends BaseResource {
             globalQuota = Long.valueOf(globalQuotaStr);
         }
 
-        boolean maintenanceAvailable = authenticate() && isDirectAdminMaintenanceEnabled();
+        boolean isAuthenticated = authenticate();
+        boolean isDirectAdmin = isAuthenticated
+                && hasBaseFunction(BaseFunction.ADMIN)
+                && !isApiKeyAuth()
+                && !isCurrentRequestImpersonating();
+        boolean maintenanceAvailable = isDirectAdmin && ConfigUtil.isMaintenanceModeEnabled();
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("current_version", currentVersion)
                 .add("min_version", minVersion)
@@ -168,6 +173,19 @@ public class AppResource extends BaseResource {
                 .add("webhook_allow_loopback", ConfigUtil.getConfigBooleanValue(ConfigType.WEBHOOK_ALLOW_LOOPBACK, false));
         if (globalQuota > 0) {
             response.add("global_storage_quota", globalQuota);
+        }
+        if (!ConfigUtil.isFileEncryptLocked() && isDirectAdmin) {
+            com.sismics.docs.core.service.ResticBackupService.MigrationDetectionSummary mig =
+                    new com.sismics.docs.core.service.ResticBackupService().getMigrationDetectionSummary();
+            response.add("restic_migration", Json.createObjectBuilder()
+                    .add("restic_installed", mig.resticInstalled)
+                    .add("restic_version", mig.resticVersion != null ? mig.resticVersion : "")
+                    .add("restic_semver", mig.resticSemver != null ? mig.resticSemver : "")
+                    .add("restic_binary", mig.resticBinary != null ? mig.resticBinary : "")
+                    .add("restic_source", mig.resticSource != null ? mig.resticSource : "none")
+                    .add("restic_binary_warning", mig.resticBinaryWarning != null ? mig.resticBinaryWarning : "")
+                    .add("default_repository", mig.defaultRepository != null ? mig.defaultRepository : "")
+                    .add("repo_detected", mig.repoDetected));
         }
 
         return Response.ok().entity(response.build()).build();

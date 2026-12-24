@@ -34,7 +34,10 @@
   - 本綠色版的所有資料（包括內建 H2 資料庫、上傳文件、全文檢索索引與日誌）
     預設全部儲存在本資料夾內的「data」目錄中。
   - 完全不會在您的系統暫存區或 AppData 殘留檔案。
-  - 要備份或搬遷至其他電腦，只需將整份資料夾複製帶走即可！
+  - 要備份或搬遷至其他電腦，只需將整份資料夾複製帶走，或僅將 data\backup（Restic 備份倉庫）
+    複製到全新伺服器後，於首次初始化精靈一鍵移轉還原即可！
+  - 本綠色版已內建 Windows (bin\restic.exe) 與 Linux x64 (bin/restic) 雙平台 Restic 執行檔，
+    開箱即支援完整加密備份、快照還原與維護模式線上升級。
 
 
 ================================================================================
@@ -73,7 +76,10 @@
   - All application data (embedded H2 database, uploaded files, search indexes, and logs)
     is completely self-contained within the "data" directory in this folder.
   - Zero residue in system AppData or temporary directories.
-  - To backup or migrate to another machine, simply copy the entire folder!
+  - To backup or migrate to another machine, copy the entire folder, or copy only data\backup
+    (Restic repository) to a fresh server and restore in one click via the Initial Setup Wizard!
+  - Dual-platform Restic binaries (Windows bin\restic.exe & Linux x64 bin/restic) are pre-bundled
+    for turnkey encrypted full backups, snapshot restore, and maintenance-mode verified upgrades.
 
 
 ================================================================================
@@ -112,7 +118,10 @@
   - 本便携版的所有数据（包括内置 H2 数据库、上传文件、全文检索索引与运行日志）
     默认全部保存在本文件夹内的“data”目录中。
   - 不会在系统临时目录或 AppData 中残留任何文件。
-  - 备份或迁移至其他电脑时，只需将整个文件夹直接复制即可！
+  - 备份或迁移至其他电脑时，可直接复制整个文件夹，或仅复制 data\backup（Restic 备份仓库）
+    到新服务器并在首次初始化向导中一键迁移还原！
+  - 本便携版已内置 Windows (bin\restic.exe) 与 Linux x64 (bin/restic) 双平台 Restic 可执行文件，
+    开箱即支持完整加密备份、快照还原与维护模式在线升级。
 
 
 ================================================================================
@@ -150,7 +159,10 @@
   - 内蔵 H2 データベース、アップロードされた文書ファイル、検索インデックス、ログ等は
     すべて本フォルダ直下の「data」ディレクトリ内に完全に独立して保存されます。
   - システムの一時領域や AppData 等に不要なファイルを残しません。
-  - バックアップや他 PC への移行は、このフォルダ全体をそのままコピーするだけで完了します！
+  - バックアップや他 PC への移行は、フォルダ全体をコピーするか、data/backup（Restic リポジトリ）
+    のみを新しいサーバーへコピーして初回セットアップ画面からワンクリック復元できます！
+  - Windows (bin/restic.exe) および Linux x64 (bin/restic) 両対応の Restic バイナリを同梱済みで、
+    暗号化フルバックアップ・スナップショット復元・メンテナンスモード更新に標準対応しています。
 
 
 ================================================================================
@@ -188,5 +200,8 @@
   - Tất cả dữ liệu ứng dụng (cơ sở dữ liệu H2 tích hợp, tệp tải lên, chỉ mục tìm kiếm và nhật ký)
     đều được lưu trữ hoàn toàn khép kín trong thư mục "data" của thư mục này.
   - Không để lại bất kỳ tệp rác nào trong thư mục tạm thời hoặc AppData của hệ thống.
-  - Để sao lưu hoặc di chuyển sang máy tính khác, bạn chỉ cần sao chép toàn bộ thư mục này!
+  - Để sao lưu hoặc di chuyển sang máy mới, bạn có thể sao chép toàn bộ thư mục hoặc chỉ sao chép
+    data/backup (kho Restic) sang máy chủ mới và khôi phục một chạm ngay trong trình thiết lập ban đầu!
+  - Gói Portable đã tích hợp sẵn Restic cho cả Windows (bin\restic.exe) và Linux x64 (bin/restic),
+    hỗ trợ sao lưu mã hóa toàn diện, khôi phục bản chụp và nâng cấp trực tuyến trong chế độ bảo trì.
 ================================================================================

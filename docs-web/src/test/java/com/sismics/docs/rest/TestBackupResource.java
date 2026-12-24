@@ -343,4 +343,112 @@ public class TestBackupResource extends BaseJerseyTest {
                         .param("password", "12345678")));
         Assert.assertEquals(200, otherLoginAfter.getStatus());
     }
+
+    @Test
+    public void testResticMigrationAndUpgradeGuardrails() throws Exception {
+        String adminToken = adminToken();
+        clientUtil.createUser("mig_nonadmin");
+        String userToken = clientUtil.login("mig_nonadmin");
+
+        // 1. /backup/restic/status exposes binary source, semver & upgrade readiness metadata
+        JsonObject status = target().path("/backup/restic/status").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertTrue(status.containsKey("restic_source"));
+        Assert.assertTrue(status.containsKey("restic_semver"));
+        Assert.assertTrue(status.containsKey("restic_binary_warning"));
+        Assert.assertTrue(status.containsKey("upgrade_supported"));
+        Assert.assertTrue(status.containsKey("data_bin_writable"));
+        Assert.assertTrue(status.containsKey("data_bin_path"));
+        Assert.assertTrue(status.containsKey("upgrading"));
+
+        // 2. Non-admin forbidden on upgrade check & upgrade execute
+        Response forbiddenCheck = target().path("/backup/restic/upgrade/check").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .get();
+        Assert.assertEquals(403, forbiddenCheck.getStatus());
+
+        Response forbiddenUpgrade = target().path("/backup/restic/upgrade").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .post(null);
+        Assert.assertEquals(403, forbiddenUpgrade.getStatus());
+
+        // 3. Direct admin calling POST /backup/restic/upgrade while maintenance.mode=false is rejected (403)
+        Response blockedUpgrade = target().path("/backup/restic/upgrade").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(null);
+        Assert.assertEquals(403, blockedUpgrade.getStatus());
+        Assert.assertEquals("MaintenanceModeRequired", blockedUpgrade.readEntity(JsonObject.class).getString("type"));
+
+        // 4. Non-admin forbidden on migration endpoints
+        Response forbiddenDetect = target().path("/backup/restic/migration/detect").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .get();
+        Assert.assertEquals(403, forbiddenDetect.getStatus());
+
+        Response forbiddenMigRestore = target().path("/backup/restic/migration/restore").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .post(Entity.form(new Form()
+                        .param("password", "secret1234")
+                        .param("snapshot_id", "abcdef12")));
+        Assert.assertEquals(403, forbiddenMigRestore.getStatus());
+
+        // 5. Before initial setup is locked, GET /app includes restic_migration and migration/detect returns 200
+        JsonObject appInfo = target().path("/app").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        if (!appInfo.getBoolean("file_encrypt_locked")) {
+            Assert.assertTrue("GET /app must include restic_migration for uninitialized direct admin",
+                    appInfo.containsKey("restic_migration"));
+            JsonObject migSummary = appInfo.getJsonObject("restic_migration");
+            Assert.assertTrue(migSummary.containsKey("restic_installed"));
+            Assert.assertTrue(migSummary.containsKey("default_repository"));
+            Assert.assertTrue(migSummary.containsKey("repo_detected"));
+
+            Response detectResp = target().path("/backup/restic/migration/detect").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get();
+            Assert.assertEquals(200, detectResp.getStatus());
+            JsonObject detectJson = detectResp.readEntity(JsonObject.class);
+            Assert.assertFalse(detectJson.getString("default_repository").isEmpty());
+
+            // Missing repository path returns 400 (ResticRepoNotFound or ResticNotReady when restic is absent)
+            Path nonExistentRepo = DirectoryUtil.getBaseDataDirectory().resolve("definitely-no-restic-repo-here");
+            Response inspectMissing = target().path("/backup/restic/migration/inspect").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form()
+                            .param("repository", nonExistentRepo.toAbsolutePath().toString())
+                            .param("password", "somepassword")));
+            Assert.assertEquals(400, inspectMissing.getStatus());
+            String errType = inspectMissing.readEntity(JsonObject.class).getString("type");
+            Assert.assertTrue("Expected ResticRepoNotFound or ResticNotReady, got " + errType,
+                    "ResticRepoNotFound".equals(errType) || "ResticNotReady".equals(errType));
+
+            // 6. Lock initial setup -> migration endpoints MUST immediately lock down with 403 InitialSetupAlreadyCompleted
+            Response lockResp = target().path("/app/file_encrypt").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("enabled", "false")));
+            Assert.assertEquals(200, lockResp.getStatus());
+        }
+
+        Response lockedDetect = target().path("/backup/restic/migration/detect").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get();
+        Assert.assertEquals(403, lockedDetect.getStatus());
+        Assert.assertEquals("InitialSetupAlreadyCompleted", lockedDetect.readEntity(JsonObject.class).getString("type"));
+
+        Response lockedInspect = target().path("/backup/restic/migration/inspect").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form().param("password", "secret1234")));
+        Assert.assertEquals(403, lockedInspect.getStatus());
+        Assert.assertEquals("InitialSetupAlreadyCompleted", lockedInspect.readEntity(JsonObject.class).getString("type"));
+
+        Response lockedMigRestore = target().path("/backup/restic/migration/restore").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form()
+                        .param("password", "secret1234")
+                        .param("snapshot_id", "abcdef12")));
+        Assert.assertEquals(403, lockedMigRestore.getStatus());
+        Assert.assertEquals("InitialSetupAlreadyCompleted", lockedMigRestore.readEntity(JsonObject.class).getString("type"));
+    }
 }

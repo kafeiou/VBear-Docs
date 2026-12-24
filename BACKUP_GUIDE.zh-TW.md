@@ -73,13 +73,14 @@ services:
 - **基礎資料目錄**：`%APPDATA%\VBear\Docs`（若啟動參數有設 `-Ddocs.home`，例如 Portable 的 `data\`，則以該路徑為準）
 - **實體檔案目錄**：`<data>\storage`
 - **Restic 預設儲存庫**：`<data>\backup`（可在網頁 UI 自訂為其他磁碟如 `D:\vbear-backup`）
-- **Restic 執行檔自動偵測**：將 `restic.exe` 放入系統 `PATH`、`<data>\bin\restic.exe`、`C:\Program Files\restic\restic.exe`，或透過環境變數 `RESTIC_BIN` 指定。
+- **Portable 開箱即用雙平台內建**：官方 Portable 發行包已於打包時自動查詢並經 `SHA256SUMS` 驗證內建 Windows x64（`bin\restic.exe`）與 Linux x64（`bin/restic`），無須手動安裝即可立即備份與還原。
+- **Restic 執行檔智慧版本擇優**：若設定環境變數 `RESTIC_BIN` 則無條件優先採用；其餘自動掃描 `<data>\bin\restic.exe`、Portable `bin\restic.exe`、系統 `PATH` 與 `C:\Program Files\restic\restic.exe`，**自動挑選最新版本**（同版本優先 `<data>\bin` > Portable `bin` > 系統 `PATH`）。
 
 ### 2.3 Linux / Unix 原生環境（非 Docker）
 - **基礎資料目錄**：`/var/docs`（或自訂 `-Ddocs.home`）
 - **實體檔案目錄**：`<data>/storage`
 - **Restic 預設儲存庫**：若主機存在 `/backup` 則預設使用 `/backup`，否則預設 `<data>/backup`
-- **Restic 執行檔自動偵測**：系統 `PATH`、`/usr/bin/restic`、`/usr/local/bin/restic`、`<data>/bin/restic`，或 `RESTIC_BIN`。
+- **Restic 執行檔智慧版本擇優與權限自癒**：`RESTIC_BIN` 環境變數優先；其餘在 `<data>/bin/restic`、Portable `bin/restic`（`start.sh` 啟動時自動執行 `chmod +x`）、系統 `PATH`、`/usr/bin/restic`、`/usr/local/bin/restic`、`/opt/homebrew/bin/restic` 之間自動挑選最新且可執行的版本。若檔案遺失執行位元將自動嘗試補齊 `0755`；若 `<data>/bin` 位於 `noexec` 掛載分區，會安全跳過回退並於介面顯示診斷警訊。
 
 ---
 
@@ -97,7 +98,7 @@ services:
 
 > **重要安全與行為說明**
 > - **絕不預先初始化**：儲存設定時**不會**對空目錄執行 `restic init`；只有首次按下 **「立即執行完整備份（DB + 檔案）」** 時才會初始化儲存庫並立即產出第一顆快照。
-> - **掛載既有備份庫**：若目標路徑下已存在 Restic 儲存庫（例如從舊主機掛進來的 `/backup`），儲存時會先驗證密碼是否能解鎖該儲存庫，密碼不符會直接攔截提示。
+> - **掛載既有備份庫**：若目標路徑下已存在 Restic 儲存庫（例如從舊主機掛進來的 `/backup`），僅需輸入**單次**原儲存庫密碼即可解鎖驗證（建立新倉庫時才需兩次確認），密碼不符會直接攔截提示。
 > - **務必另行妥善保存密碼**：忘記此密碼將無法解密還原任何歷史快照。
 > - **日後變更密碼**：已初始化後若要更換密碼，請使用 UI 上的 **「變更現有儲存庫密碼」** 按鈕；系統會安全執行「新增金鑰 ➔ 驗證可用 ➔ 更新系統加密設定 ➔ 移除舊金鑰」，避免鎖死儲存庫。
 
@@ -148,15 +149,29 @@ sequenceDiagram
    - **保守留存原實體檔案**：還原成功後，系統會自動清除暫存解壓目錄，但**刻意保留原本的 `storage_pre_restore_<yyyyMMdd_HHmmss>` 目錄**並在完成畫面與稽核紀錄顯示完整路徑；請於登入確認資料與附件皆正常後，手動刪除該目錄以釋放硬碟空間。
 5. **關閉維護模式**：登入確認資料無誤後，請記得將 `<data>/server.properties` 改回 **`maintenance.mode=false`**，以關閉網頁還原入口。
 
-### 3.4 換新主機災難復原 SOP（全程免碰指令列）
-當伺服器損毀或遷移至全新主機時：
-1. 將舊有的 Restic 備份目錄掛載／複製到新主機（Docker 掛 `./docs/backup:/backup`，Windows 可放 `D:\vbear-backup`）。
-2. 啟動新主機的 VBear，將新主機的 `<data>/server.properties` 設為 **`maintenance.mode=true`**（免重啟），以 `admin` 登入並進入 **設置 ➔ 備份與還原**。
-3. 點擊 **「設定儲存庫與密碼」**，填入掛載的路徑與原本的 Restic 密碼並儲存（系統會驗證解鎖而不覆蓋任何舊快照）。
-4. 歷史快照清單立即顯示於網頁 ➔ 選擇最新（或指定時間點）快照點擊 **「還原」** 並輸入短 ID ➔ 資料庫與所有實體檔案一次復原完成！
-5. 驗證還原結果正常後，將 `<data>/server.properties` 改回 **`maintenance.mode=false`**。
+### 3.4 換新主機災難復原 SOP（初始化精靈自動偵測，免指令、免手動改維護模式）
+當伺服器損毀或遷移至全新空白主機時（僅需把舊機的 `backup/` 複製過去）：
+1. 將舊有的 Restic 備份目錄掛載／複製到新主機預設備份位置（Docker 掛 `./docs/backup:/backup`，Portable / Windows 放 `<data>\backup`，或任意自訂路徑）。
+2. 啟動全新的 VBear 並以預設 `admin` 登入：
+   - 系統於強制 **「首次系統初始化」精靈** 中會自動偵測預設備份路徑是否已含 Restic 倉庫（`config`），並直接引導切換至 **「從現有 Restic 備份移轉還原」** 模式（**空白未初始化系統免手動修改 `server.properties` 開啟 `maintenance.mode=true`**）。
+3. 確認（或修改）儲存庫路徑，輸入**單次原 Restic 備份密碼**並點擊 **「解鎖並讀取快照」**（系統絕不會對空目錄預先 `init`，也不會寫入未驗證設定）。
+4. 從快照清單挑選目標時間點（支援搜尋與分頁）➔ 勾選確認 ➔ 點擊 **「立即開始移轉還原」**！
+5. 系統自動一次還原 `storage/` 與資料庫、以**還原後的 `admin` 私鑰**重新加密保存 Restic 設定、清空所有舊 Session，並**立即鎖定為已初始化狀態（`file_encrypt_locked=true`）**，自動恢復嚴格的 `maintenance.mode=true` 還原門檻。
+6. 畫面自動導回登入頁後，請改用 **「原伺服器」的管理員帳號與密碼** 登入即可正常使用（後續新增備份會直接沿用已解密掛載之 Restic 儲存庫）。
 
-### 3.5 Restic CLI 快照欄位說明（`Host` 與 `Tags`）
+> 若新伺服器已完成過全新初始化（已非空白狀態），請依 **3.3 節** 先於 `<data>/server.properties` 開啟 `maintenance.mode=true` 後至 **設置 ➔ 備份與還原** 解鎖並還原。
+
+### 3.5 維護模式線上升級 Restic 執行檔（SHA-256 驗證 ＋ Linux `noexec` 防護）
+在 **設置 ➔ 備份與還原** 的 Restic 區塊中，直屬管理員可隨時點擊 **「檢查 / 升級 Restic」** 檢視目前生效版本、執行檔來源（`RESTIC_BIN`、`data/bin`、`Portable 內建`、`PATH` 或系統路徑）以及官方 GitHub Releases（`restic/restic`）最新穩定版。
+- **維護模式安全門檻**：實際下載與寫入升級按鈕僅於 `<data>/server.properties` 設定 **`maintenance.mode=true`**（熱載入免重啟，重新整理頁面即可生效）且無執行中備份／還原任務時開放（非維護模式回傳 `403`）。
+- **多層安全驗證流程**：
+  1. 來源嚴格鎖定官方 `github.com/restic/restic/releases`，不接受任何外部自訂 URL。
+  2. 強制下載官方 `SHA256SUMS` 並比對壓縮檔 SHA-256 雜湊，不符立即丟棄且保留原檔。
+  3. 解壓至 `<data>/bin/` 同目錄暫存檔，於 Linux/macOS 自動賦予 POSIX `0755` 權限並**原地執行 `version` 預檢**（主動驗證磁碟非 `noexec` 掛載且 CPU 架構相容），通過後才原子替換為 `<data>/bin/restic(.exe)`。
+  4. 升級後的二進位保存在持久化的 `<data>/bin/` 中（Docker 對應 `./docs/data/bin/restic`），容器重建不遺失；且因系統採版本擇優機制，日後若升級至內含更新版 `restic` 的 Docker 映像或 Portable，亦不會被舊版 `<data>/bin/restic` 卡住。
+  5. 離線環境下若無法連線 GitHub，僅提示離線訊息，完全不影響既有備份與還原運作。
+
+### 3.6 Restic CLI 快照欄位說明（`Host` 與 `Tags`）
 若直接在伺服器終端機執行 `restic -r /backup snapshots` 檢視快照，會看到類似下方的 `Host` 與 `Tags` 欄位，設計用意如下：
 
 - **`vbear-full` 標籤**：標記該顆快照是由 VBear 網頁觸發的系統完整備份（同時含 `storage/` 與 `vbear-db-backup.zip`），方便在同一個 Restic 儲存庫中與其他外部或手動快照區隔。

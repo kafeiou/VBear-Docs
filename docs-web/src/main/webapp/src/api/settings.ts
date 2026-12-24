@@ -1,4 +1,5 @@
 import api, { toFormBody } from './client'
+import type { ResticMigrationSummary } from './app'
 import type { UserApiKeyItem } from './user'
 
 // --- Account & Security ---
@@ -770,7 +771,15 @@ export interface ResticSnapshotItem {
 export interface ResticStatusData {
   restic_installed?: boolean
   restic_version?: string
+  restic_semver?: string
   restic_binary?: string
+  restic_source?: string
+  restic_binary_warning?: string
+  overridden_by_env?: boolean
+  upgrade_supported?: boolean
+  data_bin_writable?: boolean
+  data_bin_path?: string
+  upgrading?: boolean
   repository?: string
   configured_repository?: string
   default_repository?: string
@@ -814,7 +823,7 @@ export async function getResticStatus(page = 1, pageSize = 10, q = ''): Promise<
 export async function saveResticConfig(payload: {
   repository?: string
   password: string
-  confirm_password: string
+  confirm_password?: string
 }): Promise<void> {
   await api.post('/backup/restic/config', toFormBody(payload))
 }
@@ -834,6 +843,95 @@ export async function runResticBackup(note = ''): Promise<void> {
 
 export async function restoreResticSnapshot(snapshotId: string): Promise<void> {
   await api.post('/backup/restic/restore', toFormBody({ snapshot_id: snapshotId }))
+}
+
+export interface ResticMigrationInspectResult {
+  repository: string
+  default_repository: string
+  total_snapshots: number
+  total_snapshots_all: number
+  search_query?: string
+  page: number
+  page_size: number
+  snapshots: ResticSnapshotItem[]
+}
+
+export interface ResticUpgradeCheckResult {
+  restic_installed: boolean
+  current_version: string
+  current_semver: string
+  current_binary_path: string
+  current_source: string
+  overridden_by_env: boolean
+  latest_version: string
+  upgrade_available: boolean
+  upgrade_supported: boolean
+  platform_asset: string
+  data_bin_path: string
+  data_bin_writable: boolean
+  online_check_ok: boolean
+  maintenance_mode: boolean
+  error?: string
+  warning?: string
+}
+
+export interface ResticUpgradeResult {
+  status: string
+  previous_version: string
+  new_version: string
+  new_raw_version: string
+  installed_path: string
+  sha256: string
+  sha256_verified: boolean
+  active_binary_path: string
+  active_source: string
+  overridden_by_env: boolean
+}
+
+export async function detectMigrationRestic(): Promise<ResticMigrationSummary> {
+  const { data } = await api.get<ResticMigrationSummary>('/backup/restic/migration/detect')
+  return data
+}
+
+export async function inspectMigrationRestic(payload: {
+  repository?: string
+  password: string
+  page?: number
+  page_size?: number
+  q?: string
+}): Promise<ResticMigrationInspectResult> {
+  const body: Record<string, unknown> = {
+    repository: payload.repository ?? '',
+    password: payload.password,
+    page: payload.page ?? 1,
+    page_size: payload.page_size ?? 10,
+  }
+  if (payload.q && payload.q.trim()) {
+    body.q = payload.q.trim()
+  }
+  const { data } = await api.post<ResticMigrationInspectResult>(
+    '/backup/restic/migration/inspect',
+    toFormBody(body),
+  )
+  return data
+}
+
+export async function restoreMigrationRestic(payload: {
+  repository?: string
+  password: string
+  snapshot_id: string
+}): Promise<void> {
+  await api.post('/backup/restic/migration/restore', toFormBody(payload))
+}
+
+export async function checkResticUpgrade(): Promise<ResticUpgradeCheckResult> {
+  const { data } = await api.get<ResticUpgradeCheckResult>('/backup/restic/upgrade/check')
+  return data
+}
+
+export async function upgradeResticBinary(): Promise<ResticUpgradeResult> {
+  const { data } = await api.post<ResticUpgradeResult>('/backup/restic/upgrade')
+  return data
 }
 
 // --- Plugins Management ---

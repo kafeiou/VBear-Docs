@@ -45,6 +45,10 @@ flowchart TD
   ├── log/              # 系統執行日誌檔案 (docs.log)
   ├── theme/            # 系統自訂主題圖片（Logo、登入頁背景圖）
   ├── storage/          # 【核心】所有上傳的正式檔案、預覽圖 (_web) 與縮圖 (_thumb)
+  ├── backup/           # 內建 Restic 完整備份預設加密儲存庫（Docker 預設為獨立掛載 /backup）
+  ├── bin/              # 維護模式線上升級並經 SHA-256 驗證後持久保存之 restic 執行檔
+  ├── restic-cache/     # Restic 本機快取目錄
+  ├── server.properties # 伺服器組態檔（含熱載入 maintenance.mode 開關）
   └── delete/
       └── storage/      # 【回收區】當「檔案刪除模式 (file.delete)」設為「移至回收區」時，被刪除的檔案存放處
 ```

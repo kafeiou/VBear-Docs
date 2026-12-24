@@ -10,9 +10,15 @@ import com.sismics.docs.core.service.BackupService;
 import com.sismics.docs.core.service.BackupService.BackupInfo;
 import com.sismics.docs.core.service.ResticBackupService;
 import com.sismics.docs.core.service.ResticBackupService.InvalidPasswordException;
+import com.sismics.docs.core.service.ResticBackupService.MigrationDetectionSummary;
+import com.sismics.docs.core.service.ResticBackupService.MigrationInspectResult;
 import com.sismics.docs.core.service.ResticBackupService.PasswordRequiredException;
+import com.sismics.docs.core.service.ResticBackupService.RepoNotFoundException;
 import com.sismics.docs.core.service.ResticBackupService.ResticStatus;
 import com.sismics.docs.core.service.ResticBackupService.SnapshotItem;
+import com.sismics.docs.core.service.ResticBinaryManager;
+import com.sismics.docs.core.service.ResticBinaryManager.UpgradeCheckResult;
+import com.sismics.docs.core.service.ResticBinaryManager.UpgradeResult;
 import com.sismics.docs.core.service.SystemRestoreState;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.rest.constant.BaseFunction;
@@ -207,6 +213,53 @@ public class BackupResource extends BaseResource {
     }
 
     /**
+     * Enforce direct ADMIN session AND uninitialized state ({@code !file_encrypt_locked})
+     * for initial-setup Restic migration restore endpoints.
+     */
+    private void checkUninitializedForMigration() {
+        checkDirectAdmin();
+        if (ConfigUtil.isFileEncryptLocked()) {
+            throw new WebApplicationException(
+                    Response.status(Response.Status.FORBIDDEN)
+                            .entity(Json.createObjectBuilder()
+                                    .add("type", "InitialSetupAlreadyCompleted")
+                                    .add("message", "Migration restore without maintenance mode is only available before initial setup is completed")
+                                    .build())
+                            .build());
+        }
+    }
+
+    private static JsonArrayBuilder buildSnapshotsJsonArray(java.util.List<SnapshotItem> snapshots) {
+        JsonArrayBuilder snapshotsArr = Json.createArrayBuilder();
+        if (snapshots == null) {
+            return snapshotsArr;
+        }
+        for (SnapshotItem item : snapshots) {
+            JsonArrayBuilder tagsArr = Json.createArrayBuilder();
+            for (String tag : item.tags) {
+                tagsArr.add(tag);
+            }
+            JsonArrayBuilder pathsArr = Json.createArrayBuilder();
+            for (String p : item.paths) {
+                pathsArr.add(p);
+            }
+            JsonObjectBuilder sObj = Json.createObjectBuilder()
+                    .add("id", item.id != null ? item.id : "")
+                    .add("short_id", item.shortId != null ? item.shortId : "")
+                    .add("time", item.time != null ? item.time : "")
+                    .add("hostname", item.hostname != null ? item.hostname : "")
+                    .add("note", item.note != null ? item.note : "")
+                    .add("tags", tagsArr)
+                    .add("paths", pathsArr);
+            if (item.totalSizeBytes != null) {
+                sObj.add("total_size_bytes", item.totalSizeBytes);
+            }
+            snapshotsArr.add(sObj);
+        }
+        return snapshotsArr;
+    }
+
+    /**
      * Enforce direct ADMIN session only (blocks API keys and impersonated sessions).
      */
     private void checkDirectAdmin() {
@@ -277,34 +330,20 @@ public class BackupResource extends BaseResource {
         ResticBackupService resticService = new ResticBackupService();
         ResticStatus st = resticService.getStatus(page, pageSize, query);
 
-        JsonArrayBuilder snapshotsArr = Json.createArrayBuilder();
-        for (SnapshotItem item : st.snapshots) {
-            JsonArrayBuilder tagsArr = Json.createArrayBuilder();
-            for (String tag : item.tags) {
-                tagsArr.add(tag);
-            }
-            JsonArrayBuilder pathsArr = Json.createArrayBuilder();
-            for (String p : item.paths) {
-                pathsArr.add(p);
-            }
-            JsonObjectBuilder sObj = Json.createObjectBuilder()
-                    .add("id", item.id != null ? item.id : "")
-                    .add("short_id", item.shortId != null ? item.shortId : "")
-                    .add("time", item.time != null ? item.time : "")
-                    .add("hostname", item.hostname != null ? item.hostname : "")
-                    .add("note", item.note != null ? item.note : "")
-                    .add("tags", tagsArr)
-                    .add("paths", pathsArr);
-            if (item.totalSizeBytes != null) {
-                sObj.add("total_size_bytes", item.totalSizeBytes);
-            }
-            snapshotsArr.add(sObj);
-        }
+        JsonArrayBuilder snapshotsArr = buildSnapshotsJsonArray(st.snapshots);
 
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("restic_installed", st.resticInstalled)
                 .add("restic_version", st.resticVersion != null ? st.resticVersion : "")
+                .add("restic_semver", st.resticSemver != null ? st.resticSemver : "")
                 .add("restic_binary", st.resticBinary != null ? st.resticBinary : "")
+                .add("restic_source", st.resticSource != null ? st.resticSource : "none")
+                .add("restic_binary_warning", st.resticBinaryWarning != null ? st.resticBinaryWarning : "")
+                .add("overridden_by_env", st.overriddenByEnv)
+                .add("upgrade_supported", st.upgradeSupported)
+                .add("data_bin_writable", st.dataBinWritable)
+                .add("data_bin_path", st.dataBinPath != null ? st.dataBinPath : "")
+                .add("upgrading", st.upgrading)
                 .add("repository", st.repository != null ? st.repository : "")
                 .add("configured_repository", st.configuredRepository != null ? st.configuredRepository : "")
                 .add("default_repository", st.defaultRepository != null ? st.defaultRepository : "")
@@ -620,5 +659,257 @@ public class BackupResource extends BaseResource {
         return Response.accepted(Json.createObjectBuilder()
                 .add("status", "started")
                 .build()).build();
+    }
+
+    /**
+     * Re-detects default Restic repository and binary availability during initial setup (uninitialized direct ADMIN only).
+     */
+    @GET
+    @Path("/restic/migration/detect")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response detectMigrationRestic() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkUninitializedForMigration();
+
+        MigrationDetectionSummary mig = new ResticBackupService().getMigrationDetectionSummary();
+        return Response.ok(Json.createObjectBuilder()
+                .add("restic_installed", mig.resticInstalled)
+                .add("restic_version", mig.resticVersion != null ? mig.resticVersion : "")
+                .add("restic_semver", mig.resticSemver != null ? mig.resticSemver : "")
+                .add("restic_binary", mig.resticBinary != null ? mig.resticBinary : "")
+                .add("restic_source", mig.resticSource != null ? mig.resticSource : "none")
+                .add("restic_binary_warning", mig.resticBinaryWarning != null ? mig.resticBinaryWarning : "")
+                .add("default_repository", mig.defaultRepository != null ? mig.defaultRepository : "")
+                .add("repo_detected", mig.repoDetected)
+                .build()).build();
+    }
+
+    /**
+     * Unlocks and lists snapshots from an existing Restic repository during initial setup without modifying DB
+     * (uninitialized direct ADMIN only; blocked with 403 once initial setup is completed).
+     */
+    @POST
+    @Path("/restic/migration/inspect")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response inspectMigrationRestic(
+            @FormParam("repository") String repository,
+            @FormParam("password") String password,
+            @FormParam("page") @DefaultValue("1") int page,
+            @FormParam("page_size") @DefaultValue("10") int pageSize,
+            @FormParam("q") String query) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkUninitializedForMigration();
+
+        ResticBackupService resticService = new ResticBackupService();
+        try {
+            MigrationInspectResult res = resticService.inspectMigrationRepository(repository, password, page, pageSize, query);
+            return Response.ok(Json.createObjectBuilder()
+                    .add("repository", res.repository != null ? res.repository : "")
+                    .add("default_repository", res.defaultRepository != null ? res.defaultRepository : "")
+                    .add("total_snapshots", res.totalSnapshots)
+                    .add("total_snapshots_all", res.totalSnapshotsAll)
+                    .add("search_query", res.searchQuery != null ? res.searchQuery : "")
+                    .add("page", res.page)
+                    .add("page_size", res.pageSize)
+                    .add("snapshots", buildSnapshotsJsonArray(res.snapshots))
+                    .build()).build();
+        } catch (RepoNotFoundException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticRepoNotFound")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (InvalidPasswordException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "InvalidResticPassword")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ValidationError")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalStateException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticNotReady")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        }
+    }
+
+    /**
+     * Triggers an asynchronous full system migration restore from an existing Restic snapshot on a brand-new
+     * uninitialized server without requiring server.properties maintenance.mode=true.
+     * Immediately locked with HTTP 403 once initial setup (or restore) is completed.
+     */
+    @POST
+    @Path("/restic/migration/restore")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response restoreMigrationRestic(
+            @FormParam("repository") String repository,
+            @FormParam("password") String password,
+            @FormParam("snapshot_id") String snapshotId) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkUninitializedForMigration();
+
+        ResticBackupService resticService = new ResticBackupService();
+        try {
+            boolean started = resticService.startMigrationRestore(
+                    repository, password, snapshotId, principal.getName(), getAuthTokenValue());
+            if (!started) {
+                return Response.status(Response.Status.CONFLICT)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "RestoreAlreadyRunning")
+                                .add("message", "A Restic backup or restore job is already running")
+                                .build())
+                        .build();
+            }
+        } catch (RepoNotFoundException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticRepoNotFound")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (InvalidPasswordException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "InvalidResticPassword")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ValidationError")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalStateException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticNotReady")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        }
+
+        return Response.accepted(Json.createObjectBuilder()
+                .add("status", "started")
+                .build()).build();
+    }
+
+    /**
+     * Checks GitHub Releases ({@code restic/restic}) for the latest stable Restic binary version (direct ADMIN only).
+     */
+    @GET
+    @Path("/restic/upgrade/check")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response checkResticUpgrade() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkDirectAdmin();
+
+        UpgradeCheckResult res = ResticBinaryManager.checkLatestRelease();
+        return Response.ok(Json.createObjectBuilder()
+                .add("restic_installed", res.resticInstalled)
+                .add("current_version", res.currentVersion != null ? res.currentVersion : "")
+                .add("current_semver", res.currentSemver != null ? res.currentSemver : "")
+                .add("current_binary_path", res.currentBinaryPath != null ? res.currentBinaryPath : "")
+                .add("current_source", res.currentSource != null ? res.currentSource : "none")
+                .add("overridden_by_env", res.overriddenByEnv)
+                .add("latest_version", res.latestVersion != null ? res.latestVersion : "")
+                .add("upgrade_available", res.upgradeAvailable)
+                .add("upgrade_supported", res.upgradeSupported)
+                .add("platform_asset", res.platformAsset != null ? res.platformAsset : "")
+                .add("data_bin_path", res.dataBinPath != null ? res.dataBinPath : "")
+                .add("data_bin_writable", res.dataBinWritable)
+                .add("online_check_ok", res.onlineCheckOk)
+                .add("maintenance_mode", isDirectAdminMaintenanceEnabled())
+                .add("error", res.error != null ? res.error : "")
+                .add("warning", res.warning != null ? res.warning : "")
+                .build()).build();
+    }
+
+    /**
+     * Downloads, verifies (SHA-256 against official {@code SHA256SUMS}), preflight-executes (Linux {@code 0755} / {@code noexec} check),
+     * and atomically installs the latest official Restic binary into {@code <data>/bin/restic(.exe)}.
+     * Strictly requires direct ADMIN AND {@code maintenance.mode=true} in {@code server.properties}.
+     */
+    @POST
+    @Path("/restic/upgrade")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response upgradeResticBinary() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkMaintenanceModeForRestore();
+
+        try {
+            UpgradeResult res = ResticBinaryManager.upgradeToLatest();
+            try {
+                AuditLogDao auditLogDao = new AuditLogDao();
+                AuditLog auditLog = new AuditLog();
+                auditLog.setUserId(principal.getId());
+                auditLog.setEntityId("SYSTEM");
+                auditLog.setEntityClass("System");
+                auditLog.setType(AuditLogType.UPDATE);
+                auditLog.setMessage("Restic binary upgraded to v" + res.newVersion
+                        + " at " + res.installedPath + " (SHA-256 verified)");
+                auditLogDao.create(auditLog);
+            } catch (Exception e) {
+                log.warn("Could not write audit log for Restic binary upgrade", e);
+            }
+
+            return Response.ok(Json.createObjectBuilder()
+                    .add("status", "ok")
+                    .add("previous_version", res.previousVersion != null ? res.previousVersion : "")
+                    .add("new_version", res.newVersion != null ? res.newVersion : "")
+                    .add("new_raw_version", res.newRawVersion != null ? res.newRawVersion : "")
+                    .add("installed_path", res.installedPath != null ? res.installedPath : "")
+                    .add("sha256", res.sha256 != null ? res.sha256 : "")
+                    .add("sha256_verified", res.sha256Verified)
+                    .add("active_binary_path", res.activeBinaryPath != null ? res.activeBinaryPath : "")
+                    .add("active_source", res.activeSource != null ? res.activeSource : "none")
+                    .add("overridden_by_env", res.overriddenByEnv)
+                    .build()).build();
+        } catch (SecurityException e) {
+            log.error("Restic binary SHA-256 verification failed: {}", e.getMessage());
+            return Response.status(Response.Status.BAD_GATEWAY)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticChecksumMismatch")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalStateException e) {
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticUpgradeUnavailable")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (Exception e) {
+            log.error("Failed to upgrade Restic binary", e);
+            return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticUpgradeError")
+                            .add("message", e.getMessage() != null ? e.getMessage() : "Restic binary upgrade failed")
+                            .build())
+                    .build();
+        }
     }
 }

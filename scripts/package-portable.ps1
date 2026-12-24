@@ -285,6 +285,220 @@ if (Test-Path $TemplatesDir) {
     Copy-Item -Path "$TemplatesDir\*" -Destination $BundleDir -Force
 }
 
+# 4b. Resolve, Verify (SHA256SUMS), and Bundle Dual-Platform Restic Binaries (bin/restic.exe + bin/restic)
+function Get-ResticSortVersion([string]$FileName) {
+    if ($FileName -match '^restic_(\d+\.\d+\.\d+)_') {
+        try { return [version]$Matches[1] } catch {}
+    }
+    return [version]"0.0.0"
+}
+
+function Get-LatestResticVersionFromWeb {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # Primary: follow-disabled redirect on GitHub /releases/latest (avoids GitHub API rate limits)
+    try {
+        $req = [System.Net.HttpWebRequest]::Create("https://github.com/restic/restic/releases/latest")
+        $req.AllowAutoRedirect = $false
+        $req.UserAgent = "VBear-Docs-Portable-Packager"
+        $req.Timeout = 15000
+        $resp = $req.GetResponse()
+        try {
+            $loc = $resp.Headers["Location"]
+            if ($loc -and ($loc -match '/tag/v?(\d+\.\d+\.\d+)$')) {
+                return $Matches[1]
+            }
+        } finally {
+            $resp.Close()
+        }
+    } catch {
+        Write-Host "       Warning: Redirect check for latest Restic failed ($($_.Exception.Message)). Trying GitHub API..." -ForegroundColor Yellow
+    }
+
+    # Fallback: GitHub REST API
+    try {
+        $headers = @{ "User-Agent" = "VBear-Docs-Portable-Packager"; "Accept" = "application/vnd.github+json" }
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/restic/restic/releases/latest" -Headers $headers -TimeoutSec 15
+        if ($release.tag_name -and ($release.tag_name -match 'v?(\d+\.\d+\.\d+)$')) {
+            return $Matches[1]
+        }
+    } catch {
+        Write-Host "       Warning: GitHub API check for latest Restic failed ($($_.Exception.Message))." -ForegroundColor Yellow
+    }
+    return $null
+}
+
+function Verify-ResticSha256([string]$ShaSumsFile, [string]$AssetName, [string]$ArchivePath) {
+    if (-not (Test-Path $ShaSumsFile) -or -not (Test-Path $ArchivePath)) { return $false }
+    $expected = $null
+    foreach ($line in (Get-Content -Path $ShaSumsFile -Encoding UTF8)) {
+        if ($line -match '^([0-9a-fA-F]{64})\s+\*?\.?/?(.+)$') {
+            if ($Matches[2].Trim() -eq $AssetName) {
+                $expected = $Matches[1].ToLowerInvariant()
+                break
+            }
+        }
+    }
+    if (-not $expected) { return $false }
+    $actual = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    return ($actual -eq $expected)
+}
+
+Write-Host "[4b/5] Resolving & bundling dual-platform Restic binaries (Windows + Linux x64)..." -ForegroundColor Yellow
+$ResticDir = [System.IO.Path]::GetFullPath("$ProjectRoot\tools\restic")
+if (-not (Test-Path $ResticDir)) {
+    New-Item -ItemType Directory -Path $ResticDir -Force | Out-Null
+}
+
+$LocalResticVers = Get-ChildItem -Path $ResticDir -Filter "restic_*_windows_amd64.zip" -File -ErrorAction SilentlyContinue |
+    Where-Object {
+        $_.Length -gt 0 -and
+        ($_.Name -match '^restic_(\d+\.\d+\.\d+)_windows_amd64\.zip$') -and
+        (Test-Path (Join-Path $ResticDir "restic_$($Matches[1])_linux_amd64.bz2"))
+    } |
+    ForEach-Object { Get-ResticSortVersion $_.Name } |
+    Sort-Object -Unique
+$LocalBestResticVer = if ($LocalResticVers -and $LocalResticVers.Count -gt 0) { $LocalResticVers | Select-Object -Last 1 } else { $null }
+
+$OnlineResticVerStr = Get-LatestResticVersionFromWeb
+$ResolvedResticVer = $null
+
+if ($OnlineResticVerStr) {
+    $OnlineResticVer = [version]$OnlineResticVerStr
+    if ($LocalBestResticVer -and ($LocalBestResticVer -ge $OnlineResticVer)) {
+        $ResolvedResticVer = $LocalBestResticVer.ToString()
+        Write-Host "       Local Restic cache is already up to date (v$ResolvedResticVer)." -ForegroundColor Green
+    } else {
+        $winAsset = "restic_${OnlineResticVerStr}_windows_amd64.zip"
+        $linAsset = "restic_${OnlineResticVerStr}_linux_amd64.bz2"
+        $sumsFile = Join-Path $ResticDir "restic_${OnlineResticVerStr}_SHA256SUMS"
+        $winPath = Join-Path $ResticDir $winAsset
+        $linPath = Join-Path $ResticDir $linAsset
+        $baseUrl = "https://github.com/restic/restic/releases/download/v$OnlineResticVerStr"
+        Write-Host "       Downloading Restic v$OnlineResticVerStr (Windows + Linux x64) + SHA256SUMS..." -ForegroundColor Yellow
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri "$baseUrl/SHA256SUMS" -OutFile $sumsFile -UseBasicParsing -TimeoutSec 30
+            Invoke-WebRequest -Uri "$baseUrl/$winAsset" -OutFile $winPath -UseBasicParsing -TimeoutSec 120
+            Invoke-WebRequest -Uri "$baseUrl/$linAsset" -OutFile $linPath -UseBasicParsing -TimeoutSec 120
+
+            if (-not (Verify-ResticSha256 $sumsFile $winAsset $winPath)) {
+                throw "SHA-256 verification failed for $winAsset"
+            }
+            if (-not (Verify-ResticSha256 $sumsFile $linAsset $linPath)) {
+                throw "SHA-256 verification failed for $linAsset"
+            }
+            $ResolvedResticVer = $OnlineResticVerStr
+            Write-Host "       Downloaded and SHA-256 verified Restic v$ResolvedResticVer." -ForegroundColor Green
+        } catch {
+            Write-Host "       Warning: Failed to download/verify Restic v${OnlineResticVerStr}: $($_.Exception.Message)" -ForegroundColor Yellow
+            Remove-Item -Path $sumsFile,$winPath,$linPath -Force -ErrorAction SilentlyContinue
+            if ($LocalBestResticVer) {
+                $ResolvedResticVer = $LocalBestResticVer.ToString()
+                Write-Host "       Falling back to cached Restic v$ResolvedResticVer." -ForegroundColor Yellow
+            }
+        }
+    }
+} elseif ($LocalBestResticVer) {
+    $ResolvedResticVer = $LocalBestResticVer.ToString()
+    Write-Host "       Offline fallback: using highest-version local Restic cache (v$ResolvedResticVer)." -ForegroundColor Yellow
+} else {
+    Write-Host "       [WARNING] Offline and no local Restic cache found in $ResticDir. Portable package will omit bundled restic." -ForegroundColor Yellow
+}
+
+if ($ResolvedResticVer) {
+    $ResticWinZip = Join-Path $ResticDir "restic_${ResolvedResticVer}_windows_amd64.zip"
+    $ResticLinBz2 = Join-Path $ResticDir "restic_${ResolvedResticVer}_linux_amd64.bz2"
+    $BundleBinDir = "$BundleDir\bin"
+    New-Item -ItemType Directory -Path $BundleBinDir -Force | Out-Null
+
+    # Extract Windows restic.exe
+    $TempResticWin = "$StagingRoot\temp-restic-win"
+    New-Item -ItemType Directory -Path $TempResticWin -Force | Out-Null
+    Expand-Archive -Path $ResticWinZip -DestinationPath $TempResticWin -Force
+    $WinExeFound = Get-ChildItem -Path $TempResticWin -Recurse -Filter "restic*.exe" -File | Select-Object -First 1
+    if (-not $WinExeFound) {
+        throw "Could not find restic*.exe inside $ResticWinZip"
+    }
+    $TargetWinExe = "$BundleBinDir\restic.exe"
+    Copy-Item -Path $WinExeFound.FullName -Destination $TargetWinExe -Force
+    Remove-Item -Path $TempResticWin -Recurse -Force -ErrorAction SilentlyContinue
+
+    # Verify Windows PE header ('MZ')
+    $winMagic = [System.IO.File]::ReadAllBytes($TargetWinExe)
+    if ($winMagic.Length -lt 1024 -or $winMagic[0] -ne 0x4D -or $winMagic[1] -ne 0x5A) {
+        throw "Extracted bin/restic.exe is not a valid Windows PE executable."
+    }
+
+    # Extract Linux x64 restic from .bz2 using Java + commons-compress (zero external bzip2 dependency)
+    $TargetLinBin = "$BundleBinDir\restic"
+    $TempBz2Dir = "$StagingRoot\temp-restic-bz2"
+    New-Item -ItemType Directory -Path $TempBz2Dir -Force | Out-Null
+    try {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $CcJar = "$TempBz2Dir\commons-compress.jar"
+        $CioJar = "$TempBz2Dir\commons-io.jar"
+        $warArchive = [System.IO.Compression.ZipFile]::OpenRead($WarFile)
+        try {
+            $ccEntry = $warArchive.Entries | Where-Object { $_.FullName -like "WEB-INF/lib/commons-compress-*.jar" } | Select-Object -First 1
+            if ($ccEntry) {
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($ccEntry, $CcJar, $true)
+            }
+            $cioEntry = $warArchive.Entries | Where-Object { $_.FullName -like "WEB-INF/lib/commons-io-*.jar" } | Select-Object -First 1
+            if ($cioEntry) {
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($cioEntry, $CioJar, $true)
+            }
+        } finally {
+            $warArchive.Dispose()
+        }
+        if (-not (Test-Path $CcJar)) {
+            $m2Cc = Get-ChildItem -Path "$env:USERPROFILE\.m2\repository\org\apache\commons\commons-compress" -Recurse -Filter "commons-compress-*.jar" -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notlike "*-sources.jar" -and $_.Name -notlike "*-javadoc.jar" } |
+                Sort-Object Name | Select-Object -Last 1
+            if ($m2Cc) { Copy-Item -Path $m2Cc.FullName -Destination $CcJar -Force }
+        }
+        if (-not (Test-Path $CioJar)) {
+            $m2Cio = Get-ChildItem -Path "$env:USERPROFILE\.m2\repository\commons-io\commons-io" -Recurse -Filter "commons-io-*.jar" -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -notlike "*-sources.jar" -and $_.Name -notlike "*-javadoc.jar" } |
+                Sort-Object Name | Select-Object -Last 1
+            if ($m2Cio) { Copy-Item -Path $m2Cio.FullName -Destination $CioJar -Force }
+        }
+        if (-not (Test-Path $CcJar)) {
+            throw "Could not locate commons-compress JAR to decompress $ResticLinBz2"
+        }
+
+        $Unbz2Java = "$TempBz2Dir\Unbz2.java"
+        $javaSrc = @'
+import java.io.*;
+import java.nio.file.*;
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
+public class Unbz2 {
+    public static void main(String[] args) throws Exception {
+        try (InputStream raw = new BufferedInputStream(Files.newInputStream(Path.of(args[0])));
+             InputStream bz2 = new BZip2CompressorInputStream(raw);
+             OutputStream out = new BufferedOutputStream(Files.newOutputStream(Path.of(args[1])))) {
+            bz2.transferTo(out);
+        }
+    }
+}
+'@
+        [System.IO.File]::WriteAllText($Unbz2Java, $javaSrc, [System.Text.UTF8Encoding]::new($false))
+        $bz2Cp = if (Test-Path $CioJar) { "$CcJar;$CioJar" } else { $CcJar }
+        & $JavaBin -cp $bz2Cp $Unbz2Java $ResticLinBz2 $TargetLinBin
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to decompress $ResticLinBz2 with Java commons-compress (exit $LASTEXITCODE)"
+        }
+    } finally {
+        Remove-Item -Path $TempBz2Dir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    # Verify Linux ELF header (0x7F 'E' 'L' 'F')
+    $linMagic = [System.IO.File]::ReadAllBytes($TargetLinBin)
+    if ($linMagic.Length -lt 1024 -or $linMagic[0] -ne 0x7F -or $linMagic[1] -ne 0x45 -or $linMagic[2] -ne 0x4C -or $linMagic[3] -ne 0x46) {
+        throw "Extracted bin/restic is not a valid Linux ELF executable."
+    }
+    Write-Host "       Bundled Restic v$ResolvedResticVer -> bin/restic.exe (PE) & bin/restic (Linux x64 ELF)." -ForegroundColor Green
+}
+
 # 5. Compress to Final Output ZIP
 Write-Host "[5/5] Compressing portable distribution archive..." -ForegroundColor Yellow
 $FinalZip = "$OutputDirectory\$OutputZipName"

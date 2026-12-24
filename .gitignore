@@ -27,6 +27,8 @@ docs/*
 # Portable packaging
 /tools/jetty/*.zip
 !/tools/jetty/.gitkeep
+/tools/restic/*
+!/tools/restic/.gitkeep
 
 docs-plugins/*.gift.txt
 *.log

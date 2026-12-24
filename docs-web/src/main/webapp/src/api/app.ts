@@ -7,6 +7,17 @@ export interface ReindexingStatus {
   total?: number
 }
 
+export interface ResticMigrationSummary {
+  restic_installed: boolean
+  restic_version?: string
+  restic_semver?: string
+  restic_binary?: string
+  restic_source?: string
+  restic_binary_warning?: string
+  default_repository: string
+  repo_detected: boolean
+}
+
 export interface AppInfo {
   current_version: string
   min_version?: string
@@ -32,6 +43,7 @@ export interface AppInfo {
   job_ranks?: Record<string, Record<string, string>>
   job_rank_titles?: Record<string, Record<string, string>>
   file_swap?: boolean
+  restic_migration?: ResticMigrationSummary
   [key: string]: unknown
 }
 

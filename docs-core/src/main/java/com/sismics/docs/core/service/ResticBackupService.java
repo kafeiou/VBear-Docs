@@ -158,6 +158,38 @@ public class ResticBackupService {
         }
     }
 
+    public static class RepoNotFoundException extends IllegalStateException {
+        public RepoNotFoundException(String message) {
+            super(message);
+        }
+    }
+
+    public static boolean isBusy() {
+        return RUNNING.get() || SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp();
+    }
+
+    public static class MigrationDetectionSummary {
+        public boolean resticInstalled;
+        public String resticVersion = "";
+        public String resticSemver = "";
+        public String resticBinary = "";
+        public String resticSource = "none";
+        public String resticBinaryWarning = "";
+        public String defaultRepository = "";
+        public boolean repoDetected;
+    }
+
+    public static class MigrationInspectResult {
+        public String repository = "";
+        public String defaultRepository = "";
+        public int totalSnapshots;
+        public int totalSnapshotsAll;
+        public String searchQuery = "";
+        public int page;
+        public int pageSize;
+        public List<SnapshotItem> snapshots = new ArrayList<>();
+    }
+
     public static class SnapshotItem {
         public String id;
         public String shortId;
@@ -172,7 +204,15 @@ public class ResticBackupService {
     public static class ResticStatus {
         public boolean resticInstalled;
         public String resticVersion = "";
+        public String resticSemver = "";
         public String resticBinary = "";
+        public String resticSource = "none";
+        public String resticBinaryWarning = "";
+        public boolean overriddenByEnv;
+        public boolean upgradeSupported;
+        public boolean dataBinWritable;
+        public String dataBinPath = "";
+        public boolean upgrading;
         public String repository = "";
         public String configuredRepository = "";
         public String defaultRepository = "";
@@ -419,49 +459,8 @@ public class ResticBackupService {
     }
 
     private static String resolveResticBinary() {
-        String envBin = System.getenv(ENV_RESTIC_BIN);
-        if (envBin != null && !envBin.trim().isEmpty()) {
-            Path p = Path.of(envBin.trim());
-            if (Files.isRegularFile(p)) {
-                return p.toAbsolutePath().toString();
-            }
-        }
-
-        String defaultCmd = isWindows() ? "restic.exe" : "restic";
-        CmdResult pathProbe = runCommand(List.of(defaultCmd, "version"), 5, null, null);
-        if (pathProbe.exitCode == 0) {
-            return defaultCmd;
-        }
-
-        List<Path> candidates = new ArrayList<>();
-        try {
-            candidates.add(DirectoryUtil.getBaseDataDirectory().resolve("bin").resolve(defaultCmd));
-        } catch (Exception ignored) {
-        }
-        if (isWindows()) {
-            candidates.add(Path.of("restic.exe"));
-            candidates.add(Path.of("bin", "restic.exe"));
-            candidates.add(Path.of("C:\\Program Files\\restic\\restic.exe"));
-            String localAppData = System.getenv("LOCALAPPDATA");
-            if (localAppData != null && !localAppData.isEmpty()) {
-                candidates.add(Path.of(localAppData, "Programs", "restic", "restic.exe"));
-            }
-        } else {
-            candidates.add(Path.of("/usr/bin/restic"));
-            candidates.add(Path.of("/usr/local/bin/restic"));
-            candidates.add(Path.of("/opt/homebrew/bin/restic"));
-        }
-
-        for (Path candidate : candidates) {
-            if (Files.isRegularFile(candidate)) {
-                String abs = candidate.toAbsolutePath().toString();
-                CmdResult probe = runCommand(List.of(abs, "version"), 5, null, null);
-                if (probe.exitCode == 0) {
-                    return abs;
-                }
-            }
-        }
-        return null;
+        ResticBinaryManager.ResolvedBinary resolved = ResticBinaryManager.resolveBestBinary();
+        return resolved.installed ? resolved.binaryPath : null;
     }
 
     private static String redact(String text, String... secrets) {
@@ -538,18 +537,6 @@ public class ResticBackupService {
         }
     }
 
-    private static String detectResticVersion(String binary) {
-        if (binary == null) {
-            return null;
-        }
-        CmdResult res = runCommand(List.of(binary, "version"), 5, null, null);
-        if (res.exitCode != 0 || res.output == null) {
-            return null;
-        }
-        String firstLine = res.output.split("\\R", 2)[0].trim();
-        return firstLine.isEmpty() ? "restic" : firstLine;
-    }
-
     private static boolean isRepoInitialized(String binary, String repo, String password) {
         if (binary == null || repo == null || repo.isEmpty() || password == null || password.isEmpty()) {
             return false;
@@ -612,25 +599,37 @@ public class ResticBackupService {
      * verifies that the provided password unlocks it before saving.
      */
     public void saveConfig(String repositoryInput, String password, String confirmPassword) throws IOException {
-        if (RUNNING.get() || SystemRestoreState.isRestoring()) {
-            throw new IllegalStateException("A Restic backup or restore job is currently running");
+        if (RUNNING.get() || SystemRestoreState.isRestoring() || ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic backup, restore, or upgrade job is currently running");
         }
         String binary = resolveResticBinary();
         if (binary == null) {
             throw new IllegalStateException("Restic executable is not installed or not in PATH");
         }
-        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
-            throw new IllegalArgumentException("Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
-        }
-        if (!password.equals(confirmPassword)) {
-            throw new IllegalArgumentException("Passwords do not match");
-        }
 
         String trimmedRepo = repositoryInput != null ? repositoryInput.trim() : "";
         String effectiveRepo = trimmedRepo.isEmpty() ? getDefaultRepository() : trimmedRepo;
+        boolean existingLocalRepo = localRepoConfigExists(effectiveRepo);
+
+        if (existingLocalRepo) {
+            // Unlocking an existing repository only requires the repository password once
+            if (password == null || password.isEmpty()) {
+                throw new IllegalArgumentException("Password is required to unlock the existing Restic repository");
+            }
+            if (confirmPassword != null && !confirmPassword.isEmpty() && !password.equals(confirmPassword)) {
+                throw new IllegalArgumentException("Passwords do not match");
+            }
+        } else {
+            if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+                throw new IllegalArgumentException("Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
+            }
+            if (!password.equals(confirmPassword)) {
+                throw new IllegalArgumentException("Passwords do not match");
+            }
+        }
 
         // If a repository already exists at the target path, verify password unlocks it (never pre-init!)
-        if (localRepoConfigExists(effectiveRepo)) {
+        if (existingLocalRepo) {
             CmdResult check = runCommand(List.of(binary, "cat", "config"), 15, effectiveRepo, password);
             if (check.exitCode != 0) {
                 throw new InvalidPasswordException("Password does not match the existing Restic repository");
@@ -658,8 +657,8 @@ public class ResticBackupService {
      * 6. Remove old key via {@code restic key remove <oldKeyId>}.
      */
     public void changeRepositoryPassword(String oldPassword, String newPassword, String confirmNewPassword) throws IOException {
-        if (RUNNING.get() || SystemRestoreState.isRestoring()) {
-            throw new IllegalStateException("A Restic backup or restore job is currently running");
+        if (RUNNING.get() || SystemRestoreState.isRestoring() || ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic backup, restore, or upgrade job is currently running");
         }
         String binary = resolveResticBinary();
         if (binary == null) {
@@ -801,11 +800,23 @@ public class ResticBackupService {
         status.page = safePage;
         status.pageSize = safePageSize;
 
-        String binary = resolveResticBinary();
-        String version = detectResticVersion(binary);
-        status.resticInstalled = version != null;
-        status.resticVersion = version != null ? version : "";
+        ResticBinaryManager.ResolvedBinary resolved = ResticBinaryManager.resolveBestBinary();
+        String binary = resolved.installed ? resolved.binaryPath : null;
+        status.resticInstalled = resolved.installed;
+        status.resticVersion = resolved.rawVersion != null ? resolved.rawVersion : "";
+        status.resticSemver = resolved.semver != null ? resolved.semver : "";
         status.resticBinary = binary != null ? binary : "";
+        status.resticSource = resolved.source != null ? resolved.source : "none";
+        status.resticBinaryWarning = resolved.warning != null ? resolved.warning : "";
+        status.overriddenByEnv = resolved.overriddenByEnv;
+        status.upgradeSupported = ResticBinaryManager.isUpgradeSupportedOnCurrentPlatform();
+        status.dataBinWritable = ResticBinaryManager.isDataBinWritable();
+        try {
+            status.dataBinPath = ResticBinaryManager.getDataBinExecutablePath().toAbsolutePath().toString();
+        } catch (Exception ignored) {
+            status.dataBinPath = "";
+        }
+        status.upgrading = ResticBinaryManager.isUpgrading();
         status.enabled = status.resticInstalled && status.passwordConfigured;
 
         if (status.enabled && !status.running) {
@@ -947,6 +958,9 @@ public class ResticBackupService {
      */
     public boolean startFullBackup(String requestedBy, String note, String initiatorAuthToken) {
         String safeNote = BackupService.normalizeAndValidateNote(note);
+        if (ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic binary upgrade is currently in progress");
+        }
         String binary = resolveResticBinary();
         if (binary == null) {
             throw new IllegalStateException("Restic executable is not installed or not in PATH");
@@ -1076,6 +1090,9 @@ public class ResticBackupService {
         if (snapshotId == null || !SNAPSHOT_ID_PATTERN.matcher(snapshotId.trim()).matches()) {
             throw new IllegalArgumentException("Invalid snapshot ID format");
         }
+        if (ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic binary upgrade is currently in progress");
+        }
         String safeSnapshotId = snapshotId.trim();
         String binary = resolveResticBinary();
         if (binary == null) {
@@ -1115,6 +1132,151 @@ public class ResticBackupService {
 
         EXECUTOR.submit(() -> executeRestoreJob(binary, effectiveRepo, configuredRepoRaw, password, safeSnapshotId));
         return true;
+    }
+
+    /**
+     * Lightweight migration detection summary for uninitialized servers ({@code file_encrypt_locked == false}).
+     * Checks whether the default backup directory already contains a Restic repository ({@code config})
+     * and whether a usable {@code restic} binary is available.
+     */
+    public MigrationDetectionSummary getMigrationDetectionSummary() {
+        MigrationDetectionSummary summary = new MigrationDetectionSummary();
+        ResticBinaryManager.ResolvedBinary resolved = ResticBinaryManager.resolveBestBinary();
+        String defaultRepo = getDefaultRepository();
+        summary.resticInstalled = resolved.installed;
+        summary.resticVersion = resolved.rawVersion != null ? resolved.rawVersion : "";
+        summary.resticSemver = resolved.semver != null ? resolved.semver : "";
+        summary.resticBinary = resolved.binaryPath != null ? resolved.binaryPath : "";
+        summary.resticSource = resolved.source != null ? resolved.source : "none";
+        summary.resticBinaryWarning = resolved.warning != null ? resolved.warning : "";
+        summary.defaultRepository = defaultRepo;
+        summary.repoDetected = localRepoConfigExists(defaultRepo);
+        return summary;
+    }
+
+    /**
+     * Unlocks an existing Restic repository on an uninitialized server without writing to {@code T_CONFIG}
+     * and without ever calling {@code restic init}, returning paginated/searchable snapshots.
+     */
+    public MigrationInspectResult inspectMigrationRepository(
+            String repositoryInput, String password, int page, int pageSize, String query) {
+        if (RUNNING.get() || SystemRestoreState.isRestoring() || ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic backup, restore, or upgrade job is currently running");
+        }
+        String binary = resolveResticBinary();
+        if (binary == null) {
+            throw new IllegalStateException("Restic executable is not installed or not in PATH");
+        }
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password is required to unlock the Restic repository");
+        }
+
+        String defaultRepo = getDefaultRepository();
+        String trimmedRepo = repositoryInput != null ? repositoryInput.trim() : "";
+        String effectiveRepo = trimmedRepo.isEmpty() ? defaultRepo : trimmedRepo;
+
+        verifyExistingRepositoryUnlockable(binary, effectiveRepo, password);
+
+        int safePage = Math.max(1, page);
+        int safePageSize = Math.max(1, Math.min(100, pageSize));
+        String safeQuery = query != null ? query.trim() : "";
+
+        List<SnapshotItem> allSnapshots = listSnapshots(binary, effectiveRepo, password);
+        List<SnapshotItem> filtered;
+        if (safeQuery.isEmpty()) {
+            filtered = allSnapshots;
+        } else {
+            String needle = safeQuery.toLowerCase(Locale.ROOT);
+            filtered = new ArrayList<>();
+            for (SnapshotItem item : allSnapshots) {
+                if (matchesSnapshotQuery(item, needle)) {
+                    filtered.add(item);
+                }
+            }
+        }
+
+        MigrationInspectResult result = new MigrationInspectResult();
+        result.repository = effectiveRepo;
+        result.defaultRepository = defaultRepo;
+        result.totalSnapshotsAll = allSnapshots.size();
+        result.totalSnapshots = filtered.size();
+        result.searchQuery = safeQuery;
+        result.page = safePage;
+        result.pageSize = safePageSize;
+        int from = (safePage - 1) * safePageSize;
+        if (from < filtered.size()) {
+            int to = Math.min(filtered.size(), from + safePageSize);
+            result.snapshots = new ArrayList<>(filtered.subList(from, to));
+        }
+        return result;
+    }
+
+    /**
+     * Triggers an asynchronous full system migration restore from an existing Restic repository
+     * on an uninitialized server. Callers MUST verify {@code !ConfigUtil.isFileEncryptLocked()} first.
+     */
+    public boolean startMigrationRestore(
+            String repositoryInput, String password, String snapshotId,
+            String requestedBy, String initiatorAuthToken) {
+        if (snapshotId == null || !SNAPSHOT_ID_PATTERN.matcher(snapshotId.trim()).matches()) {
+            throw new IllegalArgumentException("Invalid snapshot ID format");
+        }
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password is required to unlock the Restic repository");
+        }
+        if (ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic binary upgrade is currently in progress");
+        }
+        String binary = resolveResticBinary();
+        if (binary == null) {
+            throw new IllegalStateException("Restic executable is not installed or not in PATH");
+        }
+
+        String safeSnapshotId = snapshotId.trim();
+        String configuredRepoRaw = repositoryInput != null ? repositoryInput.trim() : "";
+        String effectiveRepo = configuredRepoRaw.isEmpty() ? getDefaultRepository() : configuredRepoRaw;
+
+        verifyExistingRepositoryUnlockable(binary, effectiveRepo, password);
+
+        if (!RUNNING.compareAndSet(false, true)) {
+            return false;
+        }
+        if (!SystemRestoreState.beginRestore(initiatorAuthToken)) {
+            RUNNING.set(false);
+            return false;
+        }
+
+        lastOperation = "RESTORE";
+        lastStatus = "RUNNING";
+        lastPhase = "RESTORE_VERIFY";
+        lastStartedAt = System.currentTimeMillis();
+        lastFinishedAt = null;
+        lastMessage = "Verifying snapshot and checking disk space...";
+        lastError = "";
+        lastSnapshotId = safeSnapshotId.length() > 8 ? safeSnapshotId.substring(0, 8) : safeSnapshotId;
+        lastDataAddedBytes = null;
+        lastTotalBytes = null;
+        lastPreRestoreStoragePath = "";
+        lastRequestedBy = requestedBy != null ? requestedBy : "";
+        lastNote = "";
+
+        EXECUTOR.submit(() -> executeRestoreJob(binary, effectiveRepo, configuredRepoRaw, password, safeSnapshotId));
+        return true;
+    }
+
+    private static void verifyExistingRepositoryUnlockable(String binary, String effectiveRepo, String password) {
+        if (isLocalFilesystemRepository(effectiveRepo) && !localRepoConfigExists(effectiveRepo)) {
+            throw new RepoNotFoundException("No Restic repository (config) found at: " + effectiveRepo);
+        }
+        CmdResult check = runCommand(List.of(binary, "cat", "config"), 15, effectiveRepo, password);
+        if (check.exitCode != 0) {
+            String lower = check.output != null ? check.output.toLowerCase(Locale.ROOT) : "";
+            if (!isLocalFilesystemRepository(effectiveRepo)
+                    && (lower.contains("does not exist") || lower.contains("unable to open config") || lower.contains("no such file"))) {
+                throw new RepoNotFoundException("Restic repository not found at: " + effectiveRepo);
+            }
+            throw new InvalidPasswordException("Password does not match the Restic repository");
+        }
     }
 
     private void executeRestoreJob(String binary, String effectiveRepo, String configuredRepoRaw,

@@ -185,6 +185,112 @@ if [ -d "$DIR/scripts/templates" ]; then
     chmod +x "$BUNDLE_DIR/start.sh" "$BUNDLE_DIR/stop.sh" "$BUNDLE_DIR/demo.sh" 2>/dev/null || true
 fi
 
+# 4b. Resolve, verify (SHA256SUMS), and bundle dual-platform Restic binaries (bin/restic.exe + bin/restic)
+echo "[4b/5] Resolving & bundling dual-platform Restic binaries (Windows + Linux x64)..."
+RESTIC_DIR="$DIR/tools/restic"
+mkdir -p "$RESTIC_DIR"
+
+verify_restic_sha256() {
+    local sums_file="$1"
+    local asset_name="$2"
+    local archive_path="$3"
+    [ -f "$sums_file" ] && [ -f "$archive_path" ] || return 1
+    local expected
+    expected=$(awk -v f="$asset_name" '{ name=$2; sub(/^\*?\.\//, "", name); sub(/^\*/, "", name); if (name == f) { print tolower($1); exit } }' "$sums_file")
+    [ -n "$expected" ] || return 1
+    local actual=""
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum "$archive_path" | awk '{print tolower($1)}')
+    elif command -v shasum >/dev/null 2>&1; then
+        actual=$(shasum -a 256 "$archive_path" | awk '{print tolower($1)}')
+    elif command -v openssl >/dev/null 2>&1; then
+        actual=$(openssl dgst -sha256 "$archive_path" | awk '{print tolower($NF)}')
+    else
+        return 1
+    fi
+    [ "$actual" = "$expected" ]
+}
+
+LOCAL_BEST_RESTIC_VER=""
+for f in "$RESTIC_DIR"/restic_*_windows_amd64.zip; do
+    [ -f "$f" ] || continue
+    ver=$(basename "$f" | sed -nE 's/^restic_([0-9]+\.[0-9]+\.[0-9]+)_windows_amd64\.zip$/\1/p')
+    if [ -n "$ver" ] && [ -s "$f" ] && [ -s "$RESTIC_DIR/restic_${ver}_linux_amd64.bz2" ]; then
+        LOCAL_BEST_RESTIC_VER=$(printf '%s\n%s\n' "$LOCAL_BEST_RESTIC_VER" "$ver" | grep -v '^$' | sort -V | tail -n 1)
+    fi
+done
+
+# Primary: GitHub /releases/latest redirect header (avoids GitHub API rate limits)
+ONLINE_RESTIC_VER=$(curl -fsSI --max-time 15 -A "VBear-Docs-Portable-Packager" "https://github.com/restic/restic/releases/latest" 2>/dev/null | grep -i '^location:' | tr -d '\r' | sed -nE 's/.*\/tag\/v?([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | tail -n 1 || true)
+if [ -z "$ONLINE_RESTIC_VER" ]; then
+    ONLINE_RESTIC_VER=$(curl -fsSL --max-time 15 -A "VBear-Docs-Portable-Packager" "https://api.github.com/repos/restic/restic/releases/latest" 2>/dev/null | grep -oE '"tag_name"\s*:\s*"v?[0-9]+\.[0-9]+\.[0-9]+"' | sed -nE 's/.*"v?([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' | head -n 1 || true)
+fi
+
+RESOLVED_RESTIC_VER=""
+if [ -n "$ONLINE_RESTIC_VER" ]; then
+    HIGHEST_RESTIC=$(printf '%s\n%s\n' "$LOCAL_BEST_RESTIC_VER" "$ONLINE_RESTIC_VER" | grep -v '^$' | sort -V | tail -n 1)
+    if [ -n "$LOCAL_BEST_RESTIC_VER" ] && [ "$LOCAL_BEST_RESTIC_VER" = "$HIGHEST_RESTIC" ]; then
+        RESOLVED_RESTIC_VER="$LOCAL_BEST_RESTIC_VER"
+        echo "       Local Restic cache is already up to date (v${RESOLVED_RESTIC_VER})."
+    else
+        WIN_ASSET="restic_${ONLINE_RESTIC_VER}_windows_amd64.zip"
+        LIN_ASSET="restic_${ONLINE_RESTIC_VER}_linux_amd64.bz2"
+        SUMS_FILE="$RESTIC_DIR/restic_${ONLINE_RESTIC_VER}_SHA256SUMS"
+        WIN_PATH="$RESTIC_DIR/$WIN_ASSET"
+        LIN_PATH="$RESTIC_DIR/$LIN_ASSET"
+        DL_BASE="https://github.com/restic/restic/releases/download/v${ONLINE_RESTIC_VER}"
+        echo "       Downloading Restic v${ONLINE_RESTIC_VER} (Windows + Linux x64) + SHA256SUMS..."
+        if curl -fsSL --retry 2 -o "$SUMS_FILE" "$DL_BASE/SHA256SUMS" \
+            && curl -fsSL --retry 2 -o "$WIN_PATH" "$DL_BASE/$WIN_ASSET" \
+            && curl -fsSL --retry 2 -o "$LIN_PATH" "$DL_BASE/$LIN_ASSET" \
+            && verify_restic_sha256 "$SUMS_FILE" "$WIN_ASSET" "$WIN_PATH" \
+            && verify_restic_sha256 "$SUMS_FILE" "$LIN_ASSET" "$LIN_PATH"; then
+            RESOLVED_RESTIC_VER="$ONLINE_RESTIC_VER"
+            echo "       Downloaded and SHA-256 verified Restic v${RESOLVED_RESTIC_VER}."
+        else
+            echo "[WARNING] Failed to download or SHA-256 verify Restic v${ONLINE_RESTIC_VER}."
+            rm -f "$SUMS_FILE" "$WIN_PATH" "$LIN_PATH"
+            if [ -n "$LOCAL_BEST_RESTIC_VER" ]; then
+                RESOLVED_RESTIC_VER="$LOCAL_BEST_RESTIC_VER"
+                echo "       Falling back to cached Restic v${RESOLVED_RESTIC_VER}."
+            fi
+        fi
+    fi
+elif [ -n "$LOCAL_BEST_RESTIC_VER" ]; then
+    RESOLVED_RESTIC_VER="$LOCAL_BEST_RESTIC_VER"
+    echo "       Offline fallback: using highest-version local Restic cache (v${RESOLVED_RESTIC_VER})."
+else
+    echo "[WARNING] Offline and no local Restic cache found in $RESTIC_DIR. Portable package will omit bundled restic."
+fi
+
+if [ -n "$RESOLVED_RESTIC_VER" ]; then
+    RESTIC_WIN_ZIP="$RESTIC_DIR/restic_${RESOLVED_RESTIC_VER}_windows_amd64.zip"
+    RESTIC_LIN_BZ2="$RESTIC_DIR/restic_${RESOLVED_RESTIC_VER}_linux_amd64.bz2"
+    mkdir -p "$BUNDLE_DIR/bin"
+
+    TEMP_RESTIC_WIN="$STAGING_ROOT/temp-restic-win"
+    mkdir -p "$TEMP_RESTIC_WIN"
+    unzip -q "$RESTIC_WIN_ZIP" -d "$TEMP_RESTIC_WIN"
+    WIN_EXE=$(find "$TEMP_RESTIC_WIN" -type f -name 'restic*.exe' | head -n 1)
+    if [ -z "$WIN_EXE" ]; then
+        echo "[ERROR] Could not find restic*.exe inside $RESTIC_WIN_ZIP"
+        exit 1
+    fi
+    cp "$WIN_EXE" "$BUNDLE_DIR/bin/restic.exe"
+    rm -rf "$TEMP_RESTIC_WIN"
+
+    if command -v bzip2 >/dev/null 2>&1; then
+        bzip2 -dc "$RESTIC_LIN_BZ2" > "$BUNDLE_DIR/bin/restic"
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import bz2, sys; open(sys.argv[2], "wb").write(bz2.open(sys.argv[1], "rb").read())' "$RESTIC_LIN_BZ2" "$BUNDLE_DIR/bin/restic"
+    else
+        echo "[ERROR] Neither bzip2 nor python3 is available to extract $RESTIC_LIN_BZ2"
+        exit 1
+    fi
+    chmod 755 "$BUNDLE_DIR/bin/restic"
+    echo "       Bundled Restic v${RESOLVED_RESTIC_VER} -> bin/restic.exe & bin/restic (mode 0755)."
+fi
+
 # 5. Compress
 echo "[5/5] 正在壓縮可攜版 ZIP..."
 mkdir -p "$OUTPUT_DIR"

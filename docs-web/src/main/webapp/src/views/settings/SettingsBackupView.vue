@@ -15,15 +15,19 @@ import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import {
   changeResticPassword,
+  checkResticUpgrade,
   getBackupInfo,
   getResticStatus,
   restoreResticSnapshot,
   runResticBackup,
   saveResticConfig,
+  upgradeResticBinary,
   uploadRestoreBackup,
   type BackupInfoData,
   type ResticSnapshotItem,
   type ResticStatusData,
+  type ResticUpgradeCheckResult,
+  type ResticUpgradeResult,
 } from '@/api/settings'
 import { extractApiError } from '@/api/client'
 import { useAppStore } from '@/stores/app'
@@ -91,9 +95,83 @@ const restoreConfirmInput = ref('')
 const restoreStarting = ref(false)
 const restoreDialogError = ref('')
 
+// Restic binary version check & maintenance-mode upgrade dialog
+const upgradeDialogVisible = ref(false)
+const upgradeChecking = ref(false)
+const upgradeRunning = ref(false)
+const upgradeCheckData = ref<ResticUpgradeCheckResult | null>(null)
+const upgradeResultData = ref<ResticUpgradeResult | null>(null)
+const upgradeError = ref('')
+
 const canRestore = computed(
   () => authStore.isDirectAdmin && Boolean(info.value.maintenance_mode || restic.value.maintenance_mode),
 )
+
+const isUnlockingExistingRepo = computed(() => {
+  if (!restic.value.repo_exists_on_disk) return false
+  const currentConfigured = (restic.value.configured_repository || '').trim()
+  const entered = cfgRepository.value.trim()
+  return entered === currentConfigured || (!entered && !currentConfigured)
+})
+
+const canExecuteResticUpgrade = computed(() => {
+  const d = upgradeCheckData.value
+  if (!d || upgradeChecking.value || upgradeRunning.value || restic.value.running) return false
+  return Boolean(d.maintenance_mode && d.online_check_ok && d.upgrade_supported && d.data_bin_writable)
+})
+
+function resticSourceLabel(source?: string): string {
+  if (source === 'env') return t('settings.backup.restic.source_env')
+  if (source === 'data_bin') return t('settings.backup.restic.source_data_bin')
+  if (source === 'portable_bin') return t('settings.backup.restic.source_portable_bin')
+  if (source === 'path') return t('settings.backup.restic.source_path')
+  if (source === 'system') return t('settings.backup.restic.source_system')
+  return source || '-'
+}
+
+async function openUpgradeDialog() {
+  upgradeDialogVisible.value = true
+  upgradeResultData.value = null
+  upgradeError.value = ''
+  await handleCheckResticUpgrade()
+}
+
+async function handleCheckResticUpgrade() {
+  upgradeChecking.value = true
+  upgradeError.value = ''
+  try {
+    upgradeCheckData.value = await checkResticUpgrade()
+  } catch (err) {
+    upgradeError.value = extractApiError(err).message || t('settings.backup.restic.upgrade_offline_error')
+  } finally {
+    upgradeChecking.value = false
+  }
+}
+
+async function handleExecuteResticUpgrade() {
+  if (!canExecuteResticUpgrade.value) return
+  upgradeRunning.value = true
+  upgradeError.value = ''
+  upgradeResultData.value = null
+  try {
+    const res = await upgradeResticBinary()
+    upgradeResultData.value = res
+    toast.add({
+      severity: 'success',
+      summary: t('settings.backup.restic.upgrade_success_title'),
+      detail: t('settings.backup.restic.upgrade_success_detail', {
+        version: res.new_version,
+        path: res.installed_path,
+      }),
+      life: 6000,
+    })
+    await Promise.all([loadResticStatus(false), handleCheckResticUpgrade()])
+  } catch (err) {
+    upgradeError.value = extractApiError(err).message || t('settings.backup.restic.upgrade_offline_error')
+  } finally {
+    upgradeRunning.value = false
+  }
+}
 
 const canSubmitResticRestore = computed(() => {
   if (!restoreTarget.value || restoreStarting.value) return false
@@ -266,20 +344,27 @@ function openConfigDialog() {
 async function handleSaveConfig() {
   if (cfgSaving.value) return
   cfgError.value = ''
-  if (cfgPassword.value.length < 8) {
-    cfgError.value = t('settings.backup.restic.password_min_length')
-    return
-  }
-  if (cfgPassword.value !== cfgConfirmPassword.value) {
-    cfgError.value = t('settings.backup.restic.password_mismatch')
-    return
+  if (isUnlockingExistingRepo.value) {
+    if (!cfgPassword.value) {
+      cfgError.value = t('settings.backup.restic.unlock_password_required')
+      return
+    }
+  } else {
+    if (cfgPassword.value.length < 8) {
+      cfgError.value = t('settings.backup.restic.password_min_length')
+      return
+    }
+    if (cfgPassword.value !== cfgConfirmPassword.value) {
+      cfgError.value = t('settings.backup.restic.password_mismatch')
+      return
+    }
   }
   cfgSaving.value = true
   try {
     await saveResticConfig({
       repository: cfgRepository.value.trim(),
       password: cfgPassword.value,
-      confirm_password: cfgConfirmPassword.value,
+      ...(isUnlockingExistingRepo.value ? {} : { confirm_password: cfgConfirmPassword.value }),
     })
     configDialogVisible.value = false
     cfgPassword.value = ''
@@ -733,6 +818,16 @@ onUnmounted(() => {
             @click="openChangePasswordDialog"
           />
           <Button
+            :label="t('settings.backup.restic.upgrade_btn')"
+            icon="pi pi-cloud-download"
+            severity="secondary"
+            outlined
+            size="small"
+            :disabled="restic.running || restic.upgrading"
+            data-testid="restic-upgrade-btn"
+            @click="openUpgradeDialog"
+          />
+          <Button
             :label="t('settings.backup.restic.refresh')"
             icon="pi pi-refresh"
             severity="secondary"
@@ -756,6 +851,12 @@ onUnmounted(() => {
                   :value="restic.restic_installed ? (restic.restic_version || t('settings.backup.restic.installed')) : t('settings.backup.restic.not_installed')"
                   :severity="restic.restic_installed ? 'success' : 'secondary'"
                   :title="restic.restic_binary || ''"
+                />
+                <Tag
+                  v-if="restic.restic_installed && restic.restic_source && restic.restic_source !== 'none'"
+                  :value="resticSourceLabel(restic.restic_source)"
+                  severity="info"
+                  data-testid="restic-source-tag"
                 />
                 <code v-if="restic.restic_installed && restic.restic_binary" class="path-code">{{ restic.restic_binary }}</code>
               </td>
@@ -804,6 +905,11 @@ onUnmounted(() => {
           </tbody>
         </table>
       </div>
+
+      <!-- Binary permission / noexec diagnostic warning -->
+      <Message v-if="restic.restic_binary_warning" severity="warn" :closable="false" data-testid="restic-binary-warning">
+        {{ restic.restic_binary_warning }}
+      </Message>
 
       <!-- Not installed notice -->
       <Message v-if="!restic.restic_installed && !resticLoading" severity="info" :closable="false" data-testid="restic-not-installed-notice">
@@ -997,7 +1103,10 @@ onUnmounted(() => {
       :style="{ width: '520px', maxWidth: '94vw' }"
     >
       <div class="dialog-form" data-testid="restic-config-dialog">
-        <Message severity="warn" :closable="false">
+        <Message v-if="isUnlockingExistingRepo" severity="info" :closable="false">
+          {{ t('settings.backup.restic.existing_repo_unlock_hint') }}
+        </Message>
+        <Message v-else severity="warn" :closable="false">
           {{ t('settings.backup.restic.config_password_warning') }}
         </Message>
 
@@ -1014,7 +1123,9 @@ onUnmounted(() => {
         </div>
 
         <div class="field-group">
-          <label for="restic-pwd-input">{{ t('settings.backup.restic.password_label') }}</label>
+          <label for="restic-pwd-input">
+            {{ isUnlockingExistingRepo ? t('settings.backup.restic.unlock_password_label') : t('settings.backup.restic.password_label') }}
+          </label>
           <Password
             input-id="restic-pwd-input"
             v-model="cfgPassword"
@@ -1022,11 +1133,11 @@ onUnmounted(() => {
             toggle-mask
             fluid
             data-testid="restic-pwd-input"
-            :input-props="{ autocomplete: 'new-password' }"
+            :input-props="{ autocomplete: isUnlockingExistingRepo ? 'current-password' : 'new-password' }"
           />
         </div>
 
-        <div class="field-group">
+        <div v-if="!isUnlockingExistingRepo" class="field-group">
           <label for="restic-pwd-confirm-input">{{ t('settings.backup.restic.confirm_password_label') }}</label>
           <Password
             input-id="restic-pwd-confirm-input"
@@ -1222,6 +1333,146 @@ onUnmounted(() => {
             :loading="resticTriggering"
             data-testid="restic-run-confirm-btn"
             @click="handleConfirmRunRestic"
+          />
+        </div>
+      </div>
+    </Dialog>
+
+    <!-- Dialog 5: Restic Binary Version Check & Maintenance-Mode Verified Upgrade -->
+    <Dialog
+      v-model:visible="upgradeDialogVisible"
+      modal
+      :header="t('settings.backup.restic.upgrade_dialog_title')"
+      :style="{ width: '580px', maxWidth: '95vw' }"
+    >
+      <div class="dialog-form" data-testid="restic-upgrade-dialog">
+        <div v-if="upgradeChecking" style="display: flex; align-items: center; gap: 8px; color: var(--fbv-text-muted);">
+          <i class="pi pi-spin pi-spinner" />
+          <span>{{ t('settings.backup.restic.upgrade_recheck_btn') }}...</span>
+        </div>
+
+        <table v-if="upgradeCheckData" class="info-table">
+          <tbody>
+            <tr>
+              <th>{{ t('settings.backup.restic.upgrade_current_version') }}</th>
+              <td>
+                <Tag
+                  :value="upgradeCheckData.restic_installed ? (upgradeCheckData.current_semver ? `v${upgradeCheckData.current_semver}` : upgradeCheckData.current_version) : t('settings.backup.restic.not_installed')"
+                  :severity="upgradeCheckData.restic_installed ? 'info' : 'secondary'"
+                />
+              </td>
+            </tr>
+            <tr>
+              <th>{{ t('settings.backup.restic.upgrade_current_source') }}</th>
+              <td class="tag-pair">
+                <Tag v-if="upgradeCheckData.restic_installed" :value="resticSourceLabel(upgradeCheckData.current_source)" severity="secondary" />
+                <code v-if="upgradeCheckData.current_binary_path" class="path-code">{{ upgradeCheckData.current_binary_path }}</code>
+                <span v-else>-</span>
+              </td>
+            </tr>
+            <tr>
+              <th>{{ t('settings.backup.restic.upgrade_latest_version') }}</th>
+              <td>
+                <Tag
+                  v-if="upgradeCheckData.online_check_ok && upgradeCheckData.latest_version"
+                  :value="`v${upgradeCheckData.latest_version}`"
+                  :severity="upgradeCheckData.upgrade_available ? 'warn' : 'success'"
+                />
+                <span v-else class="desc-text">-</span>
+              </td>
+            </tr>
+            <tr>
+              <th>{{ t('settings.backup.restic.upgrade_target_path') }}</th>
+              <td><code class="path-code">{{ upgradeCheckData.data_bin_path || '-' }}</code></td>
+            </tr>
+            <tr v-if="upgradeCheckData.platform_asset">
+              <th>{{ t('settings.backup.restic.upgrade_platform_asset') }}</th>
+              <td><code class="path-code">{{ upgradeCheckData.platform_asset }}</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <Message v-if="upgradeCheckData?.warning" severity="warn" :closable="false">
+          {{ upgradeCheckData.warning }}
+        </Message>
+
+        <Message v-if="upgradeCheckData?.overridden_by_env" severity="warn" :closable="false">
+          {{ t('settings.backup.restic.upgrade_env_override_warning') }}
+        </Message>
+
+        <Message v-if="upgradeCheckData && !upgradeCheckData.online_check_ok" severity="warn" :closable="false">
+          <div>{{ t('settings.backup.restic.upgrade_offline_error') }}</div>
+          <div v-if="upgradeCheckData.error" class="msg-p path-code">{{ upgradeCheckData.error }}</div>
+        </Message>
+
+        <Message v-else-if="upgradeCheckData && !upgradeCheckData.upgrade_supported" severity="warn" :closable="false">
+          {{ t('settings.backup.restic.upgrade_unsupported_platform') }}
+        </Message>
+
+        <Message v-else-if="upgradeCheckData && !upgradeCheckData.data_bin_writable" severity="warn" :closable="false">
+          {{ t('settings.backup.restic.upgrade_not_writable', { path: upgradeCheckData.data_bin_path }) }}
+        </Message>
+
+        <Message v-else-if="upgradeCheckData && upgradeCheckData.upgrade_available" severity="info" :closable="false">
+          {{ t('settings.backup.restic.upgrade_available_notice', { latest: upgradeCheckData.latest_version }) }}
+        </Message>
+
+        <Message v-else-if="upgradeCheckData && upgradeCheckData.online_check_ok && !upgradeCheckData.upgrade_available && !upgradeResultData" severity="success" :closable="false">
+          {{ t('settings.backup.restic.upgrade_up_to_date', { version: upgradeCheckData.current_semver || upgradeCheckData.latest_version }) }}
+        </Message>
+
+        <Message v-if="upgradeCheckData && !upgradeCheckData.maintenance_mode" severity="info" :closable="false" data-testid="restic-upgrade-maintenance-notice">
+          {{ t('settings.backup.restic.upgrade_maintenance_required') }}
+        </Message>
+
+        <div v-if="upgradeRunning" style="display: flex; flex-direction: column; gap: 8px;">
+          <ProgressBar mode="indeterminate" style="height: 8px;" />
+          <small class="desc-text">{{ t('settings.backup.restic.upgrade_running_hint') }}</small>
+        </div>
+
+        <Message v-if="upgradeResultData" severity="success" :closable="false" data-testid="restic-upgrade-success">
+          <strong>{{ t('settings.backup.restic.upgrade_success_title') }}</strong>
+          <p class="msg-p">
+            {{ t('settings.backup.restic.upgrade_success_detail', {
+              version: upgradeResultData.new_version,
+              path: upgradeResultData.installed_path,
+            }) }}
+          </p>
+          <p class="msg-p">
+            <strong>{{ t('settings.backup.restic.upgrade_sha256_label') }}：</strong>
+            <code class="path-code">{{ upgradeResultData.sha256 }}</code>
+          </p>
+        </Message>
+
+        <Message v-if="upgradeError" severity="error" :closable="false" data-testid="restic-upgrade-error">
+          {{ upgradeError }}
+        </Message>
+
+        <div class="dialog-actions">
+          <Button
+            :label="t('settings.backup.restic.upgrade_recheck_btn')"
+            icon="pi pi-refresh"
+            severity="secondary"
+            outlined
+            :loading="upgradeChecking"
+            :disabled="upgradeRunning"
+            @click="handleCheckResticUpgrade"
+          />
+          <Button
+            :label="t('close')"
+            severity="secondary"
+            outlined
+            :disabled="upgradeRunning"
+            @click="upgradeDialogVisible = false"
+          />
+          <Button
+            :label="t('settings.backup.restic.upgrade_execute_btn')"
+            icon="pi pi-cloud-download"
+            severity="warn"
+            :loading="upgradeRunning"
+            :disabled="!canExecuteResticUpgrade"
+            data-testid="restic-upgrade-execute-btn"
+            @click="handleExecuteResticUpgrade"
           />
         </div>
       </div>

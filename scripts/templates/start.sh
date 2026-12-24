@@ -4,6 +4,11 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
+# Ensure bundled Linux restic binary has execute permission (important for Portable ZIPs built on Windows)
+if [ -f "$DIR/bin/restic" ]; then
+    chmod +x "$DIR/bin/restic" 2>/dev/null || true
+fi
+
 # 1. Check for Java 25+ Runtime (from JAVA_HOME or PATH)
 JAVA_CMD=""
 

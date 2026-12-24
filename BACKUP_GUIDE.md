@@ -73,13 +73,14 @@ services:
 - **Base Data Directory**: `%APPDATA%\VBear\Docs` (or `<portable>\data` when `-Ddocs.home` is set)
 - **Physical Files**: `<data>\storage`
 - **Default Restic Repository**: `<data>\backup` (customizable in the Web UI)
-- **Restic Executable Auto-Discovery**: Place `restic.exe` in system `PATH`, `<data>\bin\restic.exe`, `C:\Program Files\restic\restic.exe`, or specify `RESTIC_BIN`.
+- **Out-of-the-Box Dual-OS Portable Bundling**: Official Portable packages automatically fetch, `SHA256SUMS`-verify, and bundle both Windows x64 (`bin\restic.exe`) and Linux x64 (`bin/restic`) at build time, requiring zero manual installation.
+- **Smart Version-Aware Discovery**: If `RESTIC_BIN` is set, it always takes top priority. Otherwise, VBear scans `<data>\bin\restic.exe`, Portable `bin\restic.exe`, system `PATH`, and `C:\Program Files\restic\restic.exe`, automatically selecting the **newest executable semantic version** (tie-breaker: `<data>\bin` > Portable `bin` > `PATH`).
 
 ### 2.3 Linux / Unix Native Environment (Non-Docker)
 - **Base Data Directory**: `/var/docs` (or custom `-Ddocs.home`)
 - **Physical Files**: `<data>/storage`
 - **Default Restic Repository**: `/backup` if it exists on disk, otherwise `<data>/backup`
-- **Restic Executable Auto-Discovery**: System `PATH`, `/usr/bin/restic`, `/usr/local/bin/restic`, `<data>/bin/restic`, or `RESTIC_BIN`.
+- **Smart Discovery & Linux Permission Self-Healing**: `RESTIC_BIN` takes top priority; otherwise VBear selects the newest working executable across `<data>/bin/restic`, Portable `bin/restic` (`start.sh` automatically runs `chmod +x`), system `PATH`, `/usr/bin/restic`, `/usr/local/bin/restic`, and `/opt/homebrew/bin/restic`. Missing execute bits are automatically repaired to `0755` where writable; if `<data>/bin` resides on a `noexec` mount, VBear safely falls back to another working binary and surfaces a diagnostic warning in the UI.
 
 ---
 
@@ -97,7 +98,7 @@ All Restic operations are restricted to **Direct Administrators** (impersonated 
 
 > **Important Security & Behavior Notes**
 > - **No pre-initialization**: Saving settings **never** runs `restic init` on an empty folder. The repository is initialized automatically only when you click **"Run Full Backup (DB + Files)"** for the first time.
-> - **Mounting an existing repository**: If the target path already contains a Restic repository (e.g., migrated from another server), VBear verifies that the password unlocks it before saving.
+> - **Mounting an existing repository**: If the target path already contains a Restic repository (e.g., migrated from another server), you only need to enter the original repository password **once** to unlock and verify it (confirmation is only required when creating a brand-new repository).
 > - **Back up your password separately**: Without this password, encrypted Restic snapshots cannot be decrypted.
 > - **Rotating the password later**: Once initialized, use **"Change Repo Password"** in the UI. VBear safely adds the new Restic key, verifies unlock, updates encrypted config, and only then removes the old key.
 
@@ -148,15 +149,29 @@ sequenceDiagram
    - **Post-restore safety copy**: Upon success, the temporary extraction folder is removed, while **`storage_pre_restore_<yyyyMMdd_HHmmss>` is intentionally preserved** on disk. Its exact path is displayed on screen and recorded in the audit log — once you verify the restored system, delete that folder manually to reclaim disk space.
 5. **Disable maintenance mode**: After signing back in and verifying the restored data, set **`maintenance.mode=false`** in `<data>/server.properties` to hide and lock the web restore controls again.
 
-### 3.4 Cross-Machine Disaster Recovery (Fresh Server, Zero CLI)
-When rebuilding on a brand-new server:
-1. Mount or copy your existing Restic backup folder (e.g., `./docs/backup:/backup` in Docker, or `D:\vbear-backup` on Windows).
-2. Start VBear, set **`maintenance.mode=true`** in `<data>/server.properties` (hot-reloaded, no restart needed), finish initial login as `admin`, and open **Settings ➔ Backup & Restore**.
-3. Click **"Set Password & Repo"**, enter the mounted repository path and your existing Restic password, and save.
-4. Your historical snapshots immediately appear in the **Backup Snapshots** table — click **"Restore"** on the snapshot you want, type its short ID, and VBear restores both `storage/` and the database automatically!
-5. After verifying the restored server, set **`maintenance.mode=false`** in `<data>/server.properties`.
+### 3.4 Cross-Machine Disaster Recovery (Initial Setup Wizard — Zero CLI, No Manual `maintenance.mode`)
+When rebuilding or migrating onto a brand-new blank server (copying only your `backup/` folder):
+1. Mount or copy your existing Restic backup folder into the new server's default backup directory (Docker: `./docs/backup:/backup`, Portable/Windows: `<data>\backup`, or any custom path).
+2. Start VBear and sign in as the default `admin`:
+   - The mandatory **Initial Setup Wizard** automatically detects an existing Restic repository (`config`) in the default backup path and guides you straight into **"Restore from Existing Restic Backup"** — **no manual `server.properties` edit for `maintenance.mode=true` is needed on an uninitialized blank server**.
+3. Confirm (or adjust) the repository path, enter the **original Restic password once**, and click **"Unlock & List Snapshots"** (never pre-initializes empty folders or mutates the database).
+4. Pick the target snapshot (searchable & paginated), acknowledge the confirmation, and click **"Start Migration Restore"**.
+5. VBear restores both `storage/` and the database, re-encrypts the Restic credentials using the **restored `admin` key**, wipes all sessions, and **immediately locks** `file_encrypt_locked=true` so strict `maintenance.mode=true` protection resumes automatically.
+6. After redirecting to the Login page, sign in using the **original server's administrator account** — your Restic repository is already unlocked and ready for future incremental backups.
 
-### 3.5 Understanding Restic CLI Snapshot Fields (`Host` & `Tags`)
+> If the new server has already completed initial setup (`file_encrypt_locked=true`), enable `maintenance.mode=true` in `<data>/server.properties` and follow **Section 3.3** in **Settings ➔ Backup & Restore**.
+
+### 3.5 Maintenance-Mode Restic Binary Upgrade (SHA-256 Verified & Linux `noexec` Preflight)
+In **Settings ➔ Backup & Restore**, a Direct Admin can click **"Check / Upgrade Restic"** to inspect the active binary version, source (`RESTIC_BIN`, `data/bin`, `Portable Bundled`, `PATH`, or `System`), and latest official release on GitHub (`restic/restic`).
+- **Strict Maintenance Gate**: Executing the binary upgrade requires `maintenance.mode=true` in `<data>/server.properties` (hot-reloaded without restarting; refresh the page) and no active backup/restore job (otherwise blocked with `403`).
+- **Defense-in-Depth Verification**:
+  1. Hard-locked to official `github.com/restic/restic/releases` HTTPS endpoints (no user-supplied URLs accepted).
+  2. Downloads official `SHA256SUMS` and strictly verifies the archive SHA-256 digest before extraction; any mismatch immediately aborts and preserves the existing binary.
+  3. Extracts to a staging file inside `<data>/bin/`, enforces POSIX `0755` permissions on Linux/macOS, and executes `version` **in place** inside `<data>/bin/` (catching `noexec` mounts and architecture mismatches before overwriting anything), then atomically swaps into `<data>/bin/restic(.exe)`.
+  4. Persists cleanly across Docker container upgrades (`./docs/data/bin/restic`), while version-aware discovery guarantees you never get pinned to an older `<data>/bin/restic` if a newer Docker image or Portable build ships a newer release.
+  5. Offline / air-gapped servers gracefully report connectivity failure without affecting local backup or restore operations.
+
+### 3.6 Understanding Restic CLI Snapshot Fields (`Host` & `Tags`)
 When inspecting the repository directly from the command line (`restic -r /backup snapshots`), you will see the following `Tags` and `Host` values:
 
 - **`vbear-full` tag**: Identifies snapshots created by VBear's full backup workflow (containing both `storage/` and `vbear-db-backup.zip`), making them easy to distinguish if the repository is shared with other backups.
