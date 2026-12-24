@@ -33,7 +33,7 @@
 ### 修復 (Fixed)
 - **修復全新 PostgreSQL 資料庫初始化失敗導致全部資料表回滾清空之致命錯誤（`dbupdate-067-0.sql`、`DialectUtil.java`、`DbOpenHelper.java`、`BackupService.java`、`DialectUtilTest.java`）**：
   - 將 `dbupdate-067-0.sql` 中 `T_ROUTE_MODEL_VERSION` 誤用之 H2 專屬 `clob` 型別修正為跨資料庫標準 `longvarchar`，並於 `DialectUtil.transformToPostgresql()` 補上不區分大小寫的防禦性 `clob → text` 與方言關鍵字轉換；先前該語法錯誤會導致 PostgreSQL 在全新建庫時中止整筆交易並將 `000`～`066` 全部回滾，造成啟動後出現 `ERROR: relation "t_file" does not exist` 而無法登入。
-  - 強化 `DbOpenHelper.java` 改以明確 `UTF-8` 讀取腳本、每個遷移版本完成後獨立 `commit`，並於 PostgreSQL 遇到語法錯誤時立即中止拋錯而非持續執行於 aborted 交易；同步擴充 `BackupService.java` 還原資料表順序並以 `Savepoint` 保護 `SET LOCAL session_replication_role = 'replica'`（相容非 superuser 帳號，必要時自動降級 `TRUNCATE ... CASCADE`），並新增 `DialectUtilTest` 自動掃描全部 70 支遷移腳本防範回歸。
+  - 強化 `DbOpenHelper.java` 改以明確 `UTF-8` 讀取腳本、每個遷移版本完成後獨立 `commit`，並於 PostgreSQL 遇到語法錯誤時立即中止拋錯而非持續執行於 aborted 交易；同步修正 `BackupService.java` 還原尾段誤用不合法引號值 `SET LOCAL session_replication_role = 'DEFAULT'` 為 PostgreSQL 標準 `'origin'`、擴充還原資料表順序並以 `Savepoint` 保護 `session_replication_role = 'replica'`（相容非 superuser 帳號，必要時自動降級 `TRUNCATE ... CASCADE`），並新增 `DialectUtilTest` 自動掃描全部 70 支遷移腳本防範回歸。
 
 ---
 

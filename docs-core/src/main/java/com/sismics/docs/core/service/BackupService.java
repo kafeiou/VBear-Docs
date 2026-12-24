@@ -248,7 +248,7 @@ public class BackupService {
                 }
 
                 sqlWriter.write("\n!H2!SET REFERENTIAL_INTEGRITY TRUE;\n");
-                sqlWriter.write("!PGSQL!SET session_replication_role = 'DEFAULT';\n");
+                sqlWriter.write("!PGSQL!SET session_replication_role = 'origin';\n");
                 sqlWriter.flush();
                 zos.closeEntry();
 
@@ -463,7 +463,7 @@ public class BackupService {
                     }
 
                     if (EMF.isDriverPostgresql() && replicationRoleSet) {
-                        stmt.execute("SET LOCAL session_replication_role = 'DEFAULT'");
+                        stmt.execute("SET LOCAL session_replication_role = 'origin'");
                     }
 
                     conn.commit();

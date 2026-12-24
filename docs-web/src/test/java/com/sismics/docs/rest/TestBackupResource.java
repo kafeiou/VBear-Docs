@@ -64,12 +64,15 @@ public class TestBackupResource extends BaseJerseyTest {
 
         Set<String> entries = new HashSet<>();
         String manifestContent = null;
+        String dumpSqlContent = null;
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 entries.add(entry.getName());
                 if ("manifest.json".equals(entry.getName())) {
                     manifestContent = new String(zis.readAllBytes(), StandardCharsets.UTF_8);
+                } else if ("dump.sql".equals(entry.getName())) {
+                    dumpSqlContent = new String(zis.readAllBytes(), StandardCharsets.UTF_8);
                 }
                 zis.closeEntry();
             }
@@ -79,6 +82,11 @@ public class TestBackupResource extends BaseJerseyTest {
         Assert.assertTrue("manifest.json must be present in backup", entries.contains("manifest.json"));
         Assert.assertTrue("config.json must be present in backup", entries.contains("config.json"));
         Assert.assertTrue("dump.sql must be present in backup", entries.contains("dump.sql"));
+        Assert.assertNotNull("dump.sql content should be readable", dumpSqlContent);
+        Assert.assertTrue("PostgreSQL dump.sql must reset session_replication_role to 'origin'",
+                dumpSqlContent.contains("SET session_replication_role = 'origin'"));
+        Assert.assertFalse("PostgreSQL dump.sql must not emit invalid quoted 'DEFAULT'",
+                dumpSqlContent.contains("session_replication_role = 'DEFAULT'"));
         Assert.assertNotNull("manifest.json content should be readable", manifestContent);
         try (JsonReader reader = Json.createReader(new StringReader(manifestContent))) {
             JsonObject manifest = reader.readObject();
