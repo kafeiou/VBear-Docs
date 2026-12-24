@@ -26,6 +26,12 @@ export interface DocumentAclItem {
   perm: 'READ' | 'WRITE'
   name: string
   allow_export?: boolean
+  allow_upload?: boolean
+  upload_only?: boolean
+  require_uploader_name?: boolean
+  expire_date?: number | null
+  expired?: boolean
+  max_upload_count?: number | null
   source_id?: string
   source_name?: string
   source_color?: string
@@ -73,6 +79,13 @@ export interface DocumentDetail {
   can_download?: boolean
   can_change_allow_download?: boolean
   share_allow_export?: boolean
+  share_allow_upload?: boolean
+  share_upload_only?: boolean
+  share_require_uploader_name?: boolean
+  share_expire_date?: number | null
+  share_current_file_count?: number
+  share_max_upload_count?: number | null
+  share_upload_limit_reached?: boolean
   contributors?: Array<{ username: string; name?: string; email?: string }>
   tags: DocumentTagRef[]
   relations: DocumentRelationRef[]

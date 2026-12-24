@@ -203,4 +203,50 @@ public class TestNotificationAndAnnouncementCore extends BaseTransactionalTest {
         Assert.assertNotNull(ntfDao.getActiveByIdAndUser(recentReadId, u.getId()));
         Assert.assertEquals(1L, ntfDao.countUnread(u.getId()));
     }
+
+    @Test
+    public void testShareUploadNotificationMergeWindow() throws Exception {
+        User owner = createUser("ntf_share_owner");
+        NotificationDao ntfDao = new NotificationDao();
+        String docId = "doc-share-merge-1";
+        Date t0 = new Date(1_766_500_000_000L);
+        Date t10s = new Date(t0.getTime() + 10_000L);
+        Date t30s = new Date(t0.getTime() + 30_000L);
+        Date t120s = new Date(t0.getTime() + 120_000L);
+
+        // 1. First upload creates a new SHARE_UPLOAD notification
+        String id1 = ntfDao.createOrMergeShareUploadNotification(
+                owner.getId(), "guest", docId, "Quote Request", "Vendor Drop",
+                "A.pdf (IP: 10.0.0.1)", t0, 60_000L);
+        ThreadLocalContext.get().getEntityManager().flush();
+
+        // 2. Second upload 10s later merges into the SAME unread notification
+        String id2 = ntfDao.createOrMergeShareUploadNotification(
+                owner.getId(), "guest", docId, "Quote Request", "Vendor Drop",
+                "B.pdf (IP: 10.0.0.1)", t10s, 60_000L);
+        ThreadLocalContext.get().getEntityManager().flush();
+        Assert.assertEquals(id1, id2);
+        Assert.assertEquals(1L, ntfDao.countUnread(owner.getId()));
+        Notification merged = ntfDao.getActiveByIdAndUser(id1, owner.getId());
+        Assert.assertTrue(merged.getMessage().contains("(2)"));
+        Assert.assertTrue(merged.getMessage().contains("A.pdf"));
+        Assert.assertTrue(merged.getMessage().contains("B.pdf"));
+
+        // 3. After marking read, a new upload 30s later creates a brand-new notification
+        ntfDao.markRead(id1, owner.getId());
+        ThreadLocalContext.get().getEntityManager().flush();
+        String id3 = ntfDao.createOrMergeShareUploadNotification(
+                owner.getId(), "guest", docId, "Quote Request", "Vendor Drop",
+                "C.pdf (IP: 10.0.0.2)", t30s, 60_000L);
+        ThreadLocalContext.get().getEntityManager().flush();
+        Assert.assertNotEquals(id1, id3);
+
+        // 4. An upload 120s later (> 60s window) creates another distinct notification
+        String id4 = ntfDao.createOrMergeShareUploadNotification(
+                owner.getId(), "guest", docId, "Quote Request", "Vendor Drop",
+                "D.pdf (IP: 10.0.0.3)", t120s, 60_000L);
+        ThreadLocalContext.get().getEntityManager().flush();
+        Assert.assertNotEquals(id3, id4);
+        Assert.assertEquals(2L, ntfDao.countUnread(owner.getId()));
+    }
 }

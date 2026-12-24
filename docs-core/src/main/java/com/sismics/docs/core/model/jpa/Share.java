@@ -46,6 +46,42 @@ public class Share {
     @Column(name = "SHA_ALLOWEXPORT_B", nullable = false)
     private boolean allowExport = false;
 
+    /**
+     * Allow unauthenticated file upload through this share link (default false).
+     */
+    @Column(name = "SHA_ALLOWUPLOAD_B", nullable = false)
+    private boolean allowUpload = false;
+
+    /**
+     * Upload-only dropbox mode: hides existing files, comments, and tags and disables export (default false).
+     */
+    @Column(name = "SHA_UPLOADONLY_B", nullable = false)
+    private boolean uploadOnly = false;
+
+    /**
+     * Require uploader name when uploading through this share link (default false).
+     */
+    @Column(name = "SHA_REQUIREUPLOADERNAME_B", nullable = false)
+    private boolean requireUploaderName = false;
+
+    /**
+     * Optional expiration timestamp for this share link (applies to all share actions).
+     */
+    @Column(name = "SHA_EXPIREDATE_D")
+    private Date expireDate;
+
+    /**
+     * Optional maximum active latest-version file count allowed on the target document.
+     */
+    @Column(name = "SHA_MAXUPLOADCOUNT_N")
+    private Integer maxUploadCount;
+
+    /**
+     * User ID of the user who created this share link (nullable for legacy shares).
+     */
+    @Column(name = "SHA_IDUSER_C", length = 36)
+    private String userId;
+
     public String getId() {
         return id;
     }
@@ -84,6 +120,58 @@ public class Share {
 
     public void setAllowExport(boolean allowExport) {
         this.allowExport = allowExport;
+    }
+
+    public boolean isAllowUpload() {
+        return allowUpload;
+    }
+
+    public void setAllowUpload(boolean allowUpload) {
+        this.allowUpload = allowUpload;
+    }
+
+    public boolean isUploadOnly() {
+        return uploadOnly;
+    }
+
+    public void setUploadOnly(boolean uploadOnly) {
+        this.uploadOnly = uploadOnly;
+    }
+
+    public boolean isRequireUploaderName() {
+        return requireUploaderName;
+    }
+
+    public void setRequireUploaderName(boolean requireUploaderName) {
+        this.requireUploaderName = requireUploaderName;
+    }
+
+    public Date getExpireDate() {
+        return expireDate;
+    }
+
+    public void setExpireDate(Date expireDate) {
+        this.expireDate = expireDate;
+    }
+
+    public Integer getMaxUploadCount() {
+        return maxUploadCount;
+    }
+
+    public void setMaxUploadCount(Integer maxUploadCount) {
+        this.maxUploadCount = maxUploadCount;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
+    }
+
+    public boolean isExpired() {
+        return expireDate != null && expireDate.before(new Date());
     }
 
     @Override

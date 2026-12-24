@@ -1,5 +1,7 @@
 package com.sismics.docs.core.dao.dto;
 
+import java.util.Date;
+
 import com.sismics.docs.core.constant.PermType;
 
 /**
@@ -42,6 +44,31 @@ public class AclDto {
      * Allow export / download when target is SHARE.
      */
     private Boolean shareAllowExport;
+
+    /**
+     * Allow upload when target is SHARE.
+     */
+    private Boolean shareAllowUpload;
+
+    /**
+     * Upload-only dropbox mode when target is SHARE.
+     */
+    private Boolean shareUploadOnly;
+
+    /**
+     * Require uploader name when target is SHARE.
+     */
+    private Boolean shareRequireUploaderName;
+
+    /**
+     * Expiration date when target is SHARE.
+     */
+    private Date shareExpireDate;
+
+    /**
+     * Max active file count on document when target is SHARE.
+     */
+    private Integer shareMaxUploadCount;
 
     public String getId() {
         return id;
@@ -97,5 +124,45 @@ public class AclDto {
 
     public void setShareAllowExport(Boolean shareAllowExport) {
         this.shareAllowExport = shareAllowExport;
+    }
+
+    public Boolean getShareAllowUpload() {
+        return shareAllowUpload;
+    }
+
+    public void setShareAllowUpload(Boolean shareAllowUpload) {
+        this.shareAllowUpload = shareAllowUpload;
+    }
+
+    public Boolean getShareUploadOnly() {
+        return shareUploadOnly;
+    }
+
+    public void setShareUploadOnly(Boolean shareUploadOnly) {
+        this.shareUploadOnly = shareUploadOnly;
+    }
+
+    public Boolean getShareRequireUploaderName() {
+        return shareRequireUploaderName;
+    }
+
+    public void setShareRequireUploaderName(Boolean shareRequireUploaderName) {
+        this.shareRequireUploaderName = shareRequireUploaderName;
+    }
+
+    public Date getShareExpireDate() {
+        return shareExpireDate;
+    }
+
+    public void setShareExpireDate(Date shareExpireDate) {
+        this.shareExpireDate = shareExpireDate;
+    }
+
+    public Integer getShareMaxUploadCount() {
+        return shareMaxUploadCount;
+    }
+
+    public void setShareMaxUploadCount(Integer shareMaxUploadCount) {
+        this.shareMaxUploadCount = shareMaxUploadCount;
     }
 }

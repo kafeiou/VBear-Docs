@@ -2,6 +2,7 @@ package com.sismics.rest.exception;
 
 import jakarta.json.Json;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 
@@ -20,8 +21,20 @@ public class ForbiddenClientException extends WebApplicationException {
      * Constructor of ForbiddenClientException.
      */
     public ForbiddenClientException() {
-        super(Response.status(Status.FORBIDDEN).entity(Json.createObjectBuilder()
-            .add("type", "ForbiddenError")
-            .add("message", "You don't have access to this resource").build()).build());
+        this("ForbiddenError", "You don't have access to this resource");
+    }
+
+    /**
+     * Constructor of ForbiddenClientException with custom error type and message.
+     *
+     * @param type Error type
+     * @param message Error message
+     */
+    public ForbiddenClientException(String type, String message) {
+        super(Response.status(Status.FORBIDDEN)
+            .type(MediaType.APPLICATION_JSON)
+            .entity(Json.createObjectBuilder()
+                .add("type", type)
+                .add("message", message).build()).build());
     }
 }

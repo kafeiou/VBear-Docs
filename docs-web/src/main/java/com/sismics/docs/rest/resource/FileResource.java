@@ -611,6 +611,11 @@ public class FileResource extends BaseResource {
         
         // Check document visibility
         if (documentId != null) {
+            if (!Strings.isNullOrEmpty(shareId)) {
+                com.sismics.docs.core.model.jpa.Share activeShare =
+                        com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, documentId);
+                com.sismics.docs.rest.util.ShareAccessUtil.assertReadableContent(activeShare);
+            }
             AclDao aclDao = new AclDao();
             if (!aclDao.checkPermission(documentId, PermType.READ, getTargetIdList(shareId))) {
                 throw new NotFoundException();
@@ -969,11 +974,13 @@ public class FileResource extends BaseResource {
 
         // Check download permission when downloading raw data
         if (size == null) {
-            if (shareId != null) {
-                com.sismics.docs.core.model.jpa.Share share = new com.sismics.docs.core.dao.ShareDao().getActiveById(shareId);
-                if (share == null || !share.isAllowExport()) {
+            if (!Strings.isNullOrEmpty(shareId)) {
+                com.sismics.docs.core.model.jpa.Share share =
+                        com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, file.getDocumentId());
+                if (share == null) {
                     throw new ForbiddenClientException();
                 }
+                com.sismics.docs.rest.util.ShareAccessUtil.assertExportAllowed(share);
             }
             if (!checkDownloadAllowed(file, null)) {
                 throw new ForbiddenClientException();
@@ -1282,6 +1289,10 @@ public class FileResource extends BaseResource {
             @QueryParam("share") String shareId) {
         authenticate();
         
+        // Validate share expiration and export permission if accessed via share link
+        com.sismics.docs.core.model.jpa.Share activeShare =
+                com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, documentId);
+
         // Get the document
         DocumentDao documentDao = new DocumentDao();
         DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, getTargetIdList(shareId));
@@ -1290,11 +1301,11 @@ public class FileResource extends BaseResource {
         }
 
         // Check share export permission if accessed via share link
-        if (shareId != null) {
-            com.sismics.docs.core.model.jpa.Share share = new com.sismics.docs.core.dao.ShareDao().getActiveById(shareId);
-            if (share == null || !share.isAllowExport()) {
+        if (!Strings.isNullOrEmpty(shareId)) {
+            if (activeShare == null) {
                 throw new ForbiddenClientException();
             }
+            com.sismics.docs.rest.util.ShareAccessUtil.assertExportAllowed(activeShare);
         }
 
         // Check download permission
@@ -1440,6 +1451,11 @@ public class FileResource extends BaseResource {
                 throw new ForbiddenClientException();
             }
         } else {
+            if (!Strings.isNullOrEmpty(shareId)) {
+                com.sismics.docs.core.model.jpa.Share activeShare =
+                        com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, file.getDocumentId());
+                com.sismics.docs.rest.util.ShareAccessUtil.assertReadableContent(activeShare);
+            }
             // Check document accessibility
             AclDao aclDao = new AclDao();
             if (!aclDao.checkPermission(file.getDocumentId(), PermType.READ, getTargetIdList(shareId))) {

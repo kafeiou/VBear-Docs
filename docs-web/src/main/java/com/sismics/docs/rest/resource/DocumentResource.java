@@ -188,6 +188,9 @@ public class DocumentResource extends BaseResource {
             @QueryParam("files") Boolean files) {
         authenticate();
 
+        // Validate share link expiration & mode when accessed via share link
+        Share activeShare = com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, documentId);
+
         DocumentDao documentDao = new DocumentDao();
         DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, getTargetIdList(shareId));
         if (documentDto == null && shareId == null && canManageWorkflows() && new RouteStepDao().getCurrentStep(documentId) != null) {
@@ -197,11 +200,51 @@ public class DocumentResource extends BaseResource {
             throw new NotFoundException();
         }
 
-        boolean shareAllowExport = true;
-        if (shareId != null) {
-            Share share = new ShareDao().getActiveById(shareId);
-            shareAllowExport = share != null && share.isAllowExport();
+        boolean shareUploadOnly = activeShare != null && activeShare.isUploadOnly();
+        boolean shareAllowUpload = activeShare != null && activeShare.isAllowUpload();
+        boolean shareRequireUploaderName = activeShare != null && activeShare.isRequireUploaderName();
+        boolean shareAllowExport = activeShare == null
+                ? (shareId == null)
+                : (!shareUploadOnly && activeShare.isAllowExport());
+        int currentFileCount = (activeShare != null && shareAllowUpload)
+                ? new FileDao().countActiveLatestByDocumentId(documentId)
+                : documentDto.getFileCount();
+        Integer shareMaxUploadCount = activeShare != null ? activeShare.getMaxUploadCount() : null;
+        boolean shareUploadLimitReached = shareAllowUpload && shareMaxUploadCount != null && currentFileCount >= shareMaxUploadCount;
+
+        // Upload-only dropbox mode: return ONLY title, description (instructions), and upload settings;
+        // strictly omit tags, ACLs, existing file counts, contributors, relations, workflow, and metadata.
+        if (shareUploadOnly) {
+            JsonObjectBuilder dropboxDoc = Json.createObjectBuilder()
+                    .add("id", documentDto.getId())
+                    .add("title", documentDto.getTitle())
+                    .add("description", JsonUtil.nullable(documentDto.getDescription()))
+                    .add("create_date", documentDto.getCreateTimestamp())
+                    .add("update_date", documentDto.getUpdateTimestamp())
+                    .add("language", documentDto.getLanguage())
+                    .add("shared", true)
+                    .add("file_count", 0)
+                    .add("allow_download", false)
+                    .add("can_download", false)
+                    .add("share_allow_export", false)
+                    .add("share_allow_upload", true)
+                    .add("share_upload_only", true)
+                    .add("share_require_uploader_name", shareRequireUploaderName)
+                    .add("share_upload_limit_reached", shareUploadLimitReached)
+                    .add("writable", false)
+                    .add("tags", Json.createArrayBuilder())
+                    .add("acls", Json.createArrayBuilder())
+                    .add("contributors", Json.createArrayBuilder())
+                    .add("relations", Json.createArrayBuilder())
+                    .add("metadata", Json.createArrayBuilder());
+            if (activeShare.getExpireDate() != null) {
+                dropboxDoc.add("share_expire_date", activeShare.getExpireDate().getTime());
+            } else {
+                dropboxDoc.addNull("share_expire_date");
+            }
+            return Response.ok().entity(dropboxDoc.build()).build();
         }
+
         boolean canDownload = shareAllowExport && (ConfigUtil.canFileDownload() ||
                 hasBaseFunction(BaseFunction.ADMIN) ||
                 (principal.getId() != null && principal.getId().equals(documentDto.getUserId())) ||
@@ -220,7 +263,26 @@ public class DocumentResource extends BaseResource {
                 .add("type", JsonUtil.nullable(documentDto.getType()))
                 .add("allow_download", documentDto.isAllowDownload())
                 .add("share_allow_export", shareAllowExport)
+                .add("share_allow_upload", shareAllowUpload)
+                .add("share_upload_only", false)
+                .add("share_require_uploader_name", shareRequireUploaderName)
+                .add("share_upload_limit_reached", shareUploadLimitReached)
                 .add("can_download", canDownload);
+        if (activeShare != null) {
+            if (activeShare.getExpireDate() != null) {
+                document.add("share_expire_date", activeShare.getExpireDate().getTime());
+            } else {
+                document.addNull("share_expire_date");
+            }
+            if (shareAllowUpload) {
+                document.add("share_current_file_count", currentFileCount);
+                if (shareMaxUploadCount != null) {
+                    document.add("share_max_upload_count", shareMaxUploadCount);
+                } else {
+                    document.addNull("share_max_upload_count");
+                }
+            }
+        }
 
         List<TagDto> tagDtoList = null;
         if (principal.isAnonymous()) {
@@ -418,6 +480,15 @@ public class DocumentResource extends BaseResource {
             @QueryParam("margin") String marginStr) {
         authenticate();
 
+        // Validate share expiration and export permission BEFORE query validation if accessed via share link
+        Share activeShare = com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, documentId);
+        if (shareId != null && !shareId.isEmpty()) {
+            if (activeShare == null) {
+                throw new ForbiddenClientException();
+            }
+            com.sismics.docs.rest.util.ShareAccessUtil.assertExportAllowed(activeShare);
+        }
+
         // Validate input
         final int margin = ValidationUtil.validateInteger(marginStr, "margin");
 
@@ -426,14 +497,6 @@ public class DocumentResource extends BaseResource {
         final DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, getTargetIdList(shareId));
         if (documentDto == null) {
             throw new NotFoundException();
-        }
-
-        // Check share export permission if accessed via share link
-        if (shareId != null) {
-            Share share = new ShareDao().getActiveById(shareId);
-            if (share == null || !share.isAllowExport()) {
-                throw new ForbiddenClientException();
-            }
         }
 
         // Check download permission

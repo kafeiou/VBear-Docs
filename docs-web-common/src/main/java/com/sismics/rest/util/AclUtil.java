@@ -36,6 +36,21 @@ public class AclUtil {
                     .add("type", aclDto.getTargetType());
             if (aclDto.getShareAllowExport() != null) {
                 aclObj.add("allow_export", aclDto.getShareAllowExport());
+                aclObj.add("allow_upload", Boolean.TRUE.equals(aclDto.getShareAllowUpload()));
+                aclObj.add("upload_only", Boolean.TRUE.equals(aclDto.getShareUploadOnly()));
+                aclObj.add("require_uploader_name", Boolean.TRUE.equals(aclDto.getShareRequireUploaderName()));
+                if (aclDto.getShareExpireDate() != null) {
+                    aclObj.add("expire_date", aclDto.getShareExpireDate().getTime());
+                    aclObj.add("expired", aclDto.getShareExpireDate().before(new java.util.Date()));
+                } else {
+                    aclObj.addNull("expire_date");
+                    aclObj.add("expired", false);
+                }
+                if (aclDto.getShareMaxUploadCount() != null) {
+                    aclObj.add("max_upload_count", aclDto.getShareMaxUploadCount());
+                } else {
+                    aclObj.addNull("max_upload_count");
+                }
             }
             aclList.add(aclObj);
         }

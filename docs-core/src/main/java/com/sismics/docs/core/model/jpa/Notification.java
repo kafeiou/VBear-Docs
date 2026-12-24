@@ -15,6 +15,7 @@ import java.util.Date;
 public class Notification {
     public static final String TYPE_DOCUMENT_NOTIFY = "DOCUMENT_NOTIFY";
     public static final String TYPE_TAG_NOTIFY = "TAG_NOTIFY";
+    public static final String TYPE_SHARE_UPLOAD = "SHARE_UPLOAD";
 
     public static final String TARGET_DOCUMENT = "DOCUMENT";
     public static final String TARGET_TAG = "TAG";

@@ -66,7 +66,9 @@ public class AclDao {
     public List<AclDto> getBySourceId(String sourceId, AclType type) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         StringBuilder sb = new StringBuilder("select a.ACL_ID_C, a.ACL_PERM_C, a.ACL_TARGETID_C, ")
-                .append(" u.USE_USERNAME_C, s.SHA_ID_C, s.SHA_NAME_C, s.SHA_ALLOWEXPORT_B, g.GRP_NAME_C ")
+                .append(" u.USE_USERNAME_C, s.SHA_ID_C, s.SHA_NAME_C, s.SHA_ALLOWEXPORT_B, ")
+                .append(" s.SHA_ALLOWUPLOAD_B, s.SHA_UPLOADONLY_B, s.SHA_REQUIREUPLOADERNAME_B, ")
+                .append(" s.SHA_EXPIREDATE_D, s.SHA_MAXUPLOADCOUNT_N, g.GRP_NAME_C ")
                 .append(" from T_ACL a ")
                 .append(" left join T_USER u on u.USE_ID_C = a.ACL_TARGETID_C ")
                 .append(" left join T_SHARE s on s.SHA_ID_C = a.ACL_TARGETID_C ")
@@ -96,6 +98,11 @@ public class AclDao {
             String shareId = (String) o[i++];
             String shareName = (String) o[i++];
             Object shareAllowExportObj = o[i++];
+            Object shareAllowUploadObj = o[i++];
+            Object shareUploadOnlyObj = o[i++];
+            Object shareRequireNameObj = o[i++];
+            Object shareExpireDateObj = o[i++];
+            Object shareMaxUploadObj = o[i++];
             String groupName = (String) o[i];
             if (userName != null) {
                 aclDto.setTargetName(userName);
@@ -104,9 +111,12 @@ public class AclDao {
             if (shareId != null) { // Use ID because share name is nullable
                 aclDto.setTargetName(shareName);
                 aclDto.setTargetType(AclTargetType.SHARE.name());
-                aclDto.setShareAllowExport(shareAllowExportObj instanceof Boolean
-                        ? (Boolean) shareAllowExportObj
-                        : (shareAllowExportObj != null && "1".equals(String.valueOf(shareAllowExportObj))));
+                aclDto.setShareAllowExport(asBool(shareAllowExportObj));
+                aclDto.setShareAllowUpload(asBool(shareAllowUploadObj));
+                aclDto.setShareUploadOnly(asBool(shareUploadOnlyObj));
+                aclDto.setShareRequireUploaderName(asBool(shareRequireNameObj));
+                aclDto.setShareExpireDate(com.sismics.docs.core.util.jpa.QueryUtil.toDate(shareExpireDateObj));
+                aclDto.setShareMaxUploadCount(shareMaxUploadObj instanceof Number ? ((Number) shareMaxUploadObj).intValue() : null);
             }
             if (groupName != null) {
                 aclDto.setTargetName(groupName);
@@ -115,6 +125,13 @@ public class AclDao {
             aclDtoList.add(aclDto);
         }
         return aclDtoList;
+    }
+
+    private static boolean asBool(Object val) {
+        if (val instanceof Boolean) {
+            return (Boolean) val;
+        }
+        return val != null && ("1".equals(String.valueOf(val)) || "true".equalsIgnoreCase(String.valueOf(val)));
     }
 
     /**

@@ -2,15 +2,20 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useToast } from 'primevue/usetoast'
 import DOMPurify from 'dompurify'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Checkbox from 'primevue/checkbox'
 import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import ProgressBar from 'primevue/progressbar'
 import Tag from 'primevue/tag'
 import FilePreviewModal from '@/components/FilePreviewModal.vue'
 import { buildDocumentPdfUrl, getDocument, type DocumentDetail } from '@/api/document'
+import { uploadShareFile } from '@/api/acl'
+import { extractApiError } from '@/api/client'
 import { fileDataUrl, fileZipUrl, listFiles, type FileItem } from '@/api/file'
 import { listComments, type CommentItem } from '@/api/comment'
 import {
@@ -24,8 +29,25 @@ import { useThemeStore } from '@/stores/theme'
 import { useAppStore } from '@/stores/app'
 import { getLanguageLabel } from '@/constants/locales'
 
+interface QueuedUploadItem {
+  key: string
+  file: File
+  status: 'pending' | 'uploading' | 'done' | 'error'
+  progress: number
+  savedName?: string
+  error?: string
+}
+
+interface SessionUploadReceipt {
+  id: string
+  name: string
+  size: number
+  uploadedAt: number
+}
+
 const { t } = useI18n()
 const route = useRoute()
+const toast = useToast()
 const themeStore = useThemeStore()
 const appStore = useAppStore()
 
@@ -33,7 +55,7 @@ const documentId = computed(() => String(route.params.documentId || ''))
 const shareId = computed(() => String(route.params.shareId || ''))
 
 const loading = ref(true)
-const denied = ref(false)
+const errorState = ref<'none' | 'expired' | 'denied'>('none')
 const doc = ref<DocumentDetail | null>(null)
 const files = ref<FileItem[]>([])
 const comments = ref<CommentItem[]>([])
@@ -44,6 +66,22 @@ const displayMode = ref<'grid' | 'list'>(
 const previewOpen = ref(false)
 const previewFileId = ref('')
 const thumbErrors = ref<Set<string>>(new Set())
+
+// Upload panel state (session-local only; receipts are never persisted across reloads)
+const uploaderName = ref('')
+const uploaderNote = ref('')
+const uploadQueue = ref<QueuedUploadItem[]>([])
+const sessionReceipts = ref<SessionUploadReceipt[]>([])
+const uploading = ref(false)
+const dragging = ref(false)
+const uploadFormError = ref('')
+const fileInputRef = ref<HTMLInputElement | null>(null)
+
+const currentFileCount = ref<number | null>(null)
+const maxUploadCount = ref<number | null>(null)
+const uploadLimitReached = ref(false)
+
+let queueSeq = 0
 
 function markThumbError(fileId: string) {
   const next = new Set(thumbErrors.value)
@@ -59,47 +97,89 @@ const pdfForm = reactive({
   margin: 10,
 })
 
-const allowExport = computed(() => Boolean(doc.value?.share_allow_export))
+const uploadOnly = computed(() => Boolean(doc.value?.share_upload_only))
+const allowUpload = computed(() => Boolean(doc.value?.share_allow_upload || doc.value?.share_upload_only))
+const requireUploaderName = computed(() => Boolean(doc.value?.share_require_uploader_name))
+const allowExport = computed(() => Boolean(doc.value?.share_allow_export) && !uploadOnly.value)
+const shareExpireDate = computed(() => doc.value?.share_expire_date ?? null)
 const sanitizedDescription = computed(() =>
   doc.value?.description ? DOMPurify.sanitize(doc.value.description) : '',
+)
+const pendingUploadCount = computed(
+  () => uploadQueue.value.filter((item) => item.status === 'pending' || item.status === 'error').length,
 )
 
 watch(displayMode, (v) => {
   localStorage.setItem('fileDisplayMode', v)
 })
 
+function resetUploadState() {
+  uploadQueue.value = []
+  sessionReceipts.value = []
+  uploadFormError.value = ''
+  dragging.value = false
+  uploading.value = false
+  currentFileCount.value = null
+  maxUploadCount.value = null
+  uploadLimitReached.value = false
+}
+
 async function loadShared() {
   if (!documentId.value || !shareId.value) {
-    denied.value = true
+    errorState.value = 'denied'
     loading.value = false
     return
   }
   loading.value = true
-  denied.value = false
+  errorState.value = 'none'
+  thumbErrors.value = new Set()
+  resetUploadState()
   try {
-    const [d, fList, cList] = await Promise.all([
-      getDocument(documentId.value, shareId.value),
-      listFiles(documentId.value, shareId.value).catch(() => [] as FileItem[]),
-      listComments(documentId.value, shareId.value).catch(() => [] as CommentItem[]),
-    ])
+    const d = await getDocument(documentId.value, shareId.value)
     doc.value = d
-    files.value = fList
-    comments.value = cList
-  } catch {
-    denied.value = true
+    uploadLimitReached.value = Boolean(d.share_upload_limit_reached)
+    if (d.share_upload_only) {
+      // Upload-only dropbox: strictly skip file & comment API calls
+      files.value = []
+      comments.value = []
+      currentFileCount.value = null
+      maxUploadCount.value = null
+    } else {
+      currentFileCount.value =
+        typeof d.share_current_file_count === 'number' ? d.share_current_file_count : d.file_count
+      maxUploadCount.value =
+        typeof d.share_max_upload_count === 'number' ? d.share_max_upload_count : null
+      const [fList, cList] = await Promise.all([
+        listFiles(documentId.value, shareId.value).catch(() => [] as FileItem[]),
+        listComments(documentId.value, shareId.value).catch(() => [] as CommentItem[]),
+      ])
+      files.value = fList
+      comments.value = cList
+    }
+  } catch (err) {
     doc.value = null
+    files.value = []
+    comments.value = []
+    const info = extractApiError(err)
+    if (info.status === 403 && info.type === 'ShareExpired') {
+      errorState.value = 'expired'
+    } else {
+      errorState.value = 'denied'
+    }
   } finally {
     loading.value = false
   }
 }
 
 watch([documentId, shareId], () => {
-  loadShared()
+  uploaderName.value = ''
+  uploaderNote.value = ''
+  void loadShared()
 })
 
 onMounted(() => {
   void appStore.refresh()
-  loadShared()
+  void loadShared()
 })
 
 function openPreview(file: FileItem) {
@@ -119,6 +199,157 @@ function submitPdfExport() {
   window.open(url, '_blank', 'noopener')
   pdfDialogOpen.value = false
 }
+
+function addFilesToQueue(fileList: FileList | File[]) {
+  if (uploadLimitReached.value || uploading.value) return
+  uploadFormError.value = ''
+  const arr = Array.from(fileList)
+  for (const file of arr) {
+    uploadQueue.value.push({
+      key: `q-${++queueSeq}`,
+      file,
+      status: 'pending',
+      progress: 0,
+    })
+  }
+}
+
+function onFileInputChange(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  if (input.files && input.files.length > 0) {
+    addFilesToQueue(input.files)
+  }
+  input.value = ''
+}
+
+function triggerFilePicker() {
+  if (uploadLimitReached.value || uploading.value) return
+  fileInputRef.value?.click()
+}
+
+function onDropFiles(ev: DragEvent) {
+  dragging.value = false
+  if (uploadLimitReached.value || uploading.value) return
+  if (ev.dataTransfer?.files && ev.dataTransfer.files.length > 0) {
+    addFilesToQueue(ev.dataTransfer.files)
+  }
+}
+
+function removeQueueItem(key: string) {
+  if (uploading.value) return
+  uploadQueue.value = uploadQueue.value.filter((item) => item.key !== key)
+}
+
+function clearQueue() {
+  if (uploading.value) return
+  uploadQueue.value = []
+  uploadFormError.value = ''
+}
+
+function mapUploadErrorMessage(type: string, fallback: string): string {
+  if (type === 'ShareExpired') return t('document.share.error_share_expired')
+  if (type === 'ShareUploadLimitReached') return t('document.share.error_limit_reached')
+  if (type === 'QuotaReached') return t('document.share.error_quota_reached')
+  if (type === 'ShareUploadNotAllowed') return t('document.share.error_upload_not_allowed')
+  return fallback || t('document.share.upload_status_error')
+}
+
+async function startSequentialUpload() {
+  if (!doc.value || uploading.value || uploadLimitReached.value) return
+  const targetDocId = doc.value.id
+  uploadFormError.value = ''
+
+  if (requireUploaderName.value && !uploaderName.value.trim()) {
+    uploadFormError.value = t('document.share.upload_name_required_error')
+    return
+  }
+
+  const targets = uploadQueue.value.filter((item) => item.status === 'pending' || item.status === 'error')
+  if (targets.length === 0) return
+
+  uploading.value = true
+  let succeededCount = 0
+  let stopBatch = false
+
+  try {
+    for (const item of targets) {
+      if (stopBatch) break
+      item.status = 'uploading'
+      item.progress = 0
+      item.error = undefined
+      try {
+        const res = await uploadShareFile(shareId.value, targetDocId, item.file, {
+          uploaderName: uploaderName.value.trim() || undefined,
+          uploaderNote: uploaderNote.value.trim() || undefined,
+          onProgress: (pct) => {
+            item.progress = pct
+          },
+        })
+        item.status = 'done'
+        item.progress = 100
+        item.savedName = res.name
+        succeededCount++
+
+        sessionReceipts.value.unshift({
+          id: res.id,
+          name: res.name,
+          size: res.size,
+          uploadedAt: Date.now(),
+        })
+
+        uploadLimitReached.value = Boolean(res.upload_limit_reached)
+        if (!uploadOnly.value && typeof res.current_file_count === 'number') {
+          currentFileCount.value = res.current_file_count
+        }
+        if (uploadLimitReached.value) {
+          stopBatch = true
+        }
+      } catch (err) {
+        const info = extractApiError(err)
+        const friendly = mapUploadErrorMessage(info.type, info.message)
+        item.status = 'error'
+        item.error = friendly
+
+        if (info.type === 'ShareExpired') {
+          toast.add({
+            severity: 'error',
+            summary: t('document.share.expired_title'),
+            detail: friendly,
+            life: 5000,
+          })
+          errorState.value = 'expired'
+          doc.value = null
+          stopBatch = true
+        } else if (info.type === 'ShareUploadLimitReached') {
+          uploadLimitReached.value = true
+          uploadFormError.value = friendly
+          stopBatch = true
+        } else if (info.type === 'QuotaReached' || info.type === 'ShareUploadNotAllowed') {
+          uploadFormError.value = friendly
+          stopBatch = true
+        } else {
+          uploadFormError.value = friendly
+        }
+      }
+    }
+
+    if (succeededCount > 0 && doc.value) {
+      toast.add({
+        severity: 'success',
+        summary: t('document.share.upload_section_title'),
+        detail: t('document.share.upload_success_toast', { count: succeededCount }),
+        life: 3500,
+      })
+      // Keep only failed/remaining items in the queue; completed items appear in receipts / file list
+      uploadQueue.value = uploadQueue.value.filter((item) => item.status !== 'done')
+      if (!uploadOnly.value) {
+        files.value = await listFiles(doc.value.id, shareId.value).catch(() => files.value)
+      }
+    }
+  } finally {
+    uploading.value = false
+  }
+}
 </script>
 
 <template>
@@ -131,7 +362,7 @@ function submitPdfExport() {
         </span>
       </div>
       <div class="share-header-actions">
-        <template v-if="doc && allowExport">
+        <template v-if="doc && allowExport && !uploadOnly">
           <a v-if="files.length > 0" :href="fileZipUrl(doc.id, shareId)" target="_blank" rel="noopener" class="btn-link">
             <Button :label="t('document.view.download_files')" icon="pi pi-download" severity="secondary" outlined size="small" />
           </a>
@@ -159,12 +390,209 @@ function submitPdfExport() {
         <i class="pi pi-spin pi-spinner" /> {{ t('loading') }}
       </div>
 
-      <div v-else-if="denied || !doc" class="state-card" data-testid="share-denied">
+      <!-- Dedicated Expired Share Card -->
+      <div v-else-if="errorState === 'expired'" class="state-card expired-card" data-testid="share-expired">
+        <div class="expired-icon-wrap">
+          <i class="pi pi-clock" />
+        </div>
+        <h1 class="expired-title">{{ t('document.share.expired_title') }}</h1>
+        <p class="expired-msg">{{ t('document.share.expired_message') }}</p>
+      </div>
+
+      <div v-else-if="errorState === 'denied' || !doc" class="state-card" data-testid="share-denied">
         <Message severity="error" :closable="false">
           {{ t('document.view.forbidden') }}
         </Message>
       </div>
 
+      <!-- Upload-Only Dropbox Mode (Title + Instructions + Upload Panel + Session-Only Receipt) -->
+      <div v-else-if="uploadOnly" class="dropbox-wrap" data-testid="share-dropbox-card">
+        <div class="share-card">
+          <h1 class="share-title" data-testid="share-doc-title">{{ doc.title }}</h1>
+          <div class="share-meta">
+            <Tag severity="warn" :value="t('document.share.mode_upload_only')" />
+            <Tag
+              v-if="shareExpireDate"
+              severity="secondary"
+              :value="t('document.share.expires_at', { date: formatDateTime(shareExpireDate) })"
+            />
+          </div>
+
+          <div v-if="sanitizedDescription" class="share-desc" v-html="sanitizedDescription" />
+          <p v-else class="dropbox-hint">{{ t('document.share.dropbox_instructions_hint') }}</p>
+
+          <!-- Upload Panel -->
+          <section class="upload-panel" data-testid="share-upload-panel">
+            <div class="upload-panel-header">
+              <h3>
+                <i class="pi pi-cloud-upload" />
+                {{ t('document.share.upload_section_title') }}
+              </h3>
+            </div>
+
+            <Message
+              v-if="uploadLimitReached"
+              severity="warn"
+              :closable="false"
+              data-testid="share-limit-reached-banner"
+            >
+              {{ t('document.share.upload_limit_reached') }}
+            </Message>
+
+            <template v-else>
+              <div class="uploader-meta-grid">
+                <div class="field-col">
+                  <label class="field-label">
+                    {{
+                      requireUploaderName
+                        ? t('document.share.uploader_name_required')
+                        : t('document.share.uploader_name_label')
+                    }}
+                  </label>
+                  <InputText
+                    v-model="uploaderName"
+                    :maxlength="80"
+                    :disabled="uploading"
+                    :placeholder="t('document.share.uploader_name_placeholder')"
+                    fluid
+                    data-testid="share-uploader-name"
+                  />
+                </div>
+                <div class="field-col">
+                  <label class="field-label">{{ t('document.share.uploader_note_label') }}</label>
+                  <InputText
+                    v-model="uploaderNote"
+                    :maxlength="300"
+                    :disabled="uploading"
+                    :placeholder="t('document.share.uploader_note_placeholder')"
+                    fluid
+                    data-testid="share-uploader-note"
+                  />
+                </div>
+              </div>
+
+              <div
+                class="dropzone"
+                :class="{ 'is-dragging': dragging, 'is-disabled': uploading }"
+                data-testid="share-dropzone"
+                @dragover.prevent="dragging = true"
+                @dragleave.prevent="dragging = false"
+                @drop.prevent="onDropFiles"
+                @click="triggerFilePicker"
+              >
+                <input
+                  ref="fileInputRef"
+                  type="file"
+                  multiple
+                  class="hidden-file-input"
+                  data-testid="share-file-input"
+                  @change="onFileInputChange"
+                />
+                <i class="pi pi-cloud-upload dropzone-icon" />
+                <div class="dropzone-title">{{ t('document.share.dropzone_prompt') }}</div>
+                <div class="dropzone-sub">{{ t('document.share.dropzone_multi_hint') }}</div>
+                <Button
+                  type="button"
+                  :label="t('document.share.select_files')"
+                  icon="pi pi-folder-open"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  :disabled="uploading"
+                  @click.stop="triggerFilePicker"
+                />
+              </div>
+
+              <Message v-if="uploadFormError" severity="error" :closable="false" data-testid="share-upload-error">
+                {{ uploadFormError }}
+              </Message>
+
+              <div v-if="uploadQueue.length > 0" class="queue-box" data-testid="share-upload-queue">
+                <div v-for="item in uploadQueue" :key="item.key" class="queue-row">
+                  <div class="queue-main">
+                    <div class="queue-name-row">
+                      <span class="queue-name">{{ item.file.name }}</span>
+                      <span class="queue-size">{{ formatFileSize(item.file.size) }}</span>
+                      <Tag
+                        :severity="
+                          item.status === 'done'
+                            ? 'success'
+                            : item.status === 'error'
+                              ? 'danger'
+                              : item.status === 'uploading'
+                                ? 'info'
+                                : 'secondary'
+                        "
+                        :value="
+                          item.status === 'uploading'
+                            ? t('document.share.upload_status_uploading', { percent: item.progress })
+                            : item.status === 'done'
+                              ? t('document.share.upload_status_done')
+                              : item.status === 'error'
+                                ? t('document.share.upload_status_error')
+                                : t('document.share.upload_status_pending')
+                        "
+                      />
+                    </div>
+                    <ProgressBar v-if="item.status === 'uploading'" :value="item.progress" :show-value="false" class="queue-bar" />
+                    <div v-if="item.error" class="queue-error">{{ item.error }}</div>
+                  </div>
+                  <Button
+                    v-if="!uploading && item.status !== 'uploading'"
+                    icon="pi pi-times"
+                    severity="secondary"
+                    text
+                    rounded
+                    size="small"
+                    @click="removeQueueItem(item.key)"
+                  />
+                </div>
+
+                <div class="queue-actions">
+                  <Button
+                    :label="t('document.share.clear_queue')"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    :disabled="uploading"
+                    @click="clearQueue"
+                  />
+                  <Button
+                    :label="t('document.share.start_upload', { count: pendingUploadCount })"
+                    icon="pi pi-upload"
+                    size="small"
+                    :loading="uploading"
+                    :disabled="pendingUploadCount === 0"
+                    data-testid="share-upload-submit"
+                    @click="startSequentialUpload"
+                  />
+                </div>
+              </div>
+            </template>
+          </section>
+
+          <!-- Session-Only Upload Receipt (No download or preview links; cleared on page refresh) -->
+          <section v-if="sessionReceipts.length > 0" class="receipt-panel" data-testid="share-session-receipts">
+            <div class="receipt-header">
+              <h4>
+                <i class="pi pi-check-circle" />
+                {{ t('document.share.receipt_title') }} ({{ sessionReceipts.length }})
+              </h4>
+              <p class="receipt-note">{{ t('document.share.receipt_session_note') }}</p>
+            </div>
+            <div class="receipt-list">
+              <div v-for="r in sessionReceipts" :key="r.id" class="receipt-row" data-testid="share-receipt-row">
+                <i class="pi pi-file" />
+                <span class="receipt-name">{{ r.name }}</span>
+                <span class="receipt-meta">{{ formatFileSize(r.size) }}</span>
+                <span class="receipt-meta">{{ formatDateTime(r.uploadedAt) }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Standard / Two-Way Share View -->
       <div v-else class="share-grid">
         <div class="share-card">
           <h1 class="share-title" data-testid="share-doc-title">{{ doc.title }}</h1>
@@ -174,6 +602,22 @@ function submitPdfExport() {
             <Tag
               :severity="allowExport ? 'success' : 'secondary'"
               :value="allowExport ? t('document.share.mode_allow_export') : t('document.share.mode_preview_only')"
+            />
+            <Tag
+              v-if="allowUpload"
+              severity="info"
+              :value="t('document.share.mode_allow_upload')"
+            />
+            <Tag
+              v-if="shareExpireDate"
+              severity="secondary"
+              :value="t('document.share.expires_at', { date: formatDateTime(shareExpireDate) })"
+            />
+            <Tag
+              v-if="allowUpload && maxUploadCount != null && currentFileCount != null"
+              :severity="uploadLimitReached ? 'warn' : 'contrast'"
+              :value="t('document.share.quota_badge', { current: currentFileCount, max: maxUploadCount })"
+              data-testid="share-quota-badge"
             />
           </div>
 
@@ -189,6 +633,156 @@ function submitPdfExport() {
           </div>
 
           <div v-if="sanitizedDescription" class="share-desc" v-html="sanitizedDescription" />
+
+          <!-- Two-Way Upload Panel -->
+          <section v-if="allowUpload" class="upload-panel" data-testid="share-upload-panel">
+            <div class="upload-panel-header">
+              <h3>
+                <i class="pi pi-cloud-upload" />
+                {{ t('document.share.upload_section_title') }}
+              </h3>
+            </div>
+
+            <Message
+              v-if="uploadLimitReached"
+              severity="warn"
+              :closable="false"
+              data-testid="share-limit-reached-banner"
+            >
+              {{ t('document.share.upload_limit_reached') }}
+            </Message>
+
+            <template v-else>
+              <div class="uploader-meta-grid">
+                <div class="field-col">
+                  <label class="field-label">
+                    {{
+                      requireUploaderName
+                        ? t('document.share.uploader_name_required')
+                        : t('document.share.uploader_name_label')
+                    }}
+                  </label>
+                  <InputText
+                    v-model="uploaderName"
+                    :maxlength="80"
+                    :disabled="uploading"
+                    :placeholder="t('document.share.uploader_name_placeholder')"
+                    fluid
+                    data-testid="share-uploader-name"
+                  />
+                </div>
+                <div class="field-col">
+                  <label class="field-label">{{ t('document.share.uploader_note_label') }}</label>
+                  <InputText
+                    v-model="uploaderNote"
+                    :maxlength="300"
+                    :disabled="uploading"
+                    :placeholder="t('document.share.uploader_note_placeholder')"
+                    fluid
+                    data-testid="share-uploader-note"
+                  />
+                </div>
+              </div>
+
+              <div
+                class="dropzone"
+                :class="{ 'is-dragging': dragging, 'is-disabled': uploading }"
+                data-testid="share-dropzone"
+                @dragover.prevent="dragging = true"
+                @dragleave.prevent="dragging = false"
+                @drop.prevent="onDropFiles"
+                @click="triggerFilePicker"
+              >
+                <input
+                  ref="fileInputRef"
+                  type="file"
+                  multiple
+                  class="hidden-file-input"
+                  data-testid="share-file-input"
+                  @change="onFileInputChange"
+                />
+                <i class="pi pi-cloud-upload dropzone-icon" />
+                <div class="dropzone-title">{{ t('document.share.dropzone_prompt') }}</div>
+                <div class="dropzone-sub">{{ t('document.share.dropzone_multi_hint') }}</div>
+                <Button
+                  type="button"
+                  :label="t('document.share.select_files')"
+                  icon="pi pi-folder-open"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  :disabled="uploading"
+                  @click.stop="triggerFilePicker"
+                />
+              </div>
+
+              <Message v-if="uploadFormError" severity="error" :closable="false" data-testid="share-upload-error">
+                {{ uploadFormError }}
+              </Message>
+
+              <div v-if="uploadQueue.length > 0" class="queue-box" data-testid="share-upload-queue">
+                <div v-for="item in uploadQueue" :key="item.key" class="queue-row">
+                  <div class="queue-main">
+                    <div class="queue-name-row">
+                      <span class="queue-name">{{ item.file.name }}</span>
+                      <span class="queue-size">{{ formatFileSize(item.file.size) }}</span>
+                      <Tag
+                        :severity="
+                          item.status === 'done'
+                            ? 'success'
+                            : item.status === 'error'
+                              ? 'danger'
+                              : item.status === 'uploading'
+                                ? 'info'
+                                : 'secondary'
+                        "
+                        :value="
+                          item.status === 'uploading'
+                            ? t('document.share.upload_status_uploading', { percent: item.progress })
+                            : item.status === 'done'
+                              ? t('document.share.upload_status_done')
+                              : item.status === 'error'
+                                ? t('document.share.upload_status_error')
+                                : t('document.share.upload_status_pending')
+                        "
+                      />
+                    </div>
+                    <ProgressBar v-if="item.status === 'uploading'" :value="item.progress" :show-value="false" class="queue-bar" />
+                    <div v-if="item.error" class="queue-error">{{ item.error }}</div>
+                  </div>
+                  <Button
+                    v-if="!uploading && item.status !== 'uploading'"
+                    icon="pi pi-times"
+                    severity="secondary"
+                    text
+                    rounded
+                    size="small"
+                    @click="removeQueueItem(item.key)"
+                  />
+                </div>
+
+                <div class="queue-actions">
+                  <Button
+                    :label="t('document.share.clear_queue')"
+                    severity="secondary"
+                    outlined
+                    size="small"
+                    :disabled="uploading"
+                    @click="clearQueue"
+                  />
+                  <Button
+                    :label="t('document.share.start_upload', { count: pendingUploadCount })"
+                    icon="pi pi-upload"
+                    size="small"
+                    :loading="uploading"
+                    :disabled="pendingUploadCount === 0"
+                    data-testid="share-upload-submit"
+                    @click="startSequentialUpload"
+                  />
+                </div>
+              </div>
+            </template>
+          </section>
 
           <div class="files-bar">
             <h3>
@@ -279,6 +873,7 @@ function submitPdfExport() {
     </main>
 
     <FilePreviewModal
+      v-if="!uploadOnly"
       v-model:visible="previewOpen"
       v-model:active-file-id="previewFileId"
       :files="files"
@@ -287,7 +882,13 @@ function submitPdfExport() {
       :share-allow-export="allowExport"
     />
 
-    <Dialog v-model:visible="pdfDialogOpen" modal :header="t('document.pdf.export_title')" :style="{ width: '26rem', maxWidth: '95vw' }">
+    <Dialog
+      v-if="!uploadOnly"
+      v-model:visible="pdfDialogOpen"
+      modal
+      :header="t('document.pdf.export_title')"
+      :style="{ width: '26rem', maxWidth: '95vw' }"
+    >
       <div class="dialog-stack">
         <label class="check-row">
           <Checkbox v-model="pdfForm.metadata" binary />
@@ -391,6 +992,50 @@ function submitPdfExport() {
   text-align: center;
 }
 
+.expired-card {
+  max-width: 540px;
+  margin: 36px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.expired-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #ef4444 15%, transparent);
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.7rem;
+}
+
+.expired-title {
+  margin: 4px 0 0;
+  font-size: 1.3rem;
+}
+
+.expired-msg {
+  margin: 0;
+  color: var(--fbv-text-muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.dropbox-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.dropbox-hint {
+  margin: 12px 0 0;
+  color: var(--fbv-text-muted);
+  font-size: 0.9rem;
+}
+
 .share-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
@@ -441,6 +1086,206 @@ function submitPdfExport() {
   border-radius: 8px;
   background: var(--fbv-surface-subtle);
   white-space: pre-wrap;
+}
+
+/* Upload Panel */
+.upload-panel {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--fbv-border-color);
+  border-radius: 8px;
+  background: var(--fbv-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.upload-panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.uploader-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.dropzone {
+  position: relative;
+  border: 2px dashed var(--fbv-border-color);
+  border-radius: 8px;
+  padding: 24px 16px;
+  text-align: center;
+  background: var(--fbv-surface-card);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dropzone:hover,
+.dropzone.is-dragging {
+  border-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-color) 6%, var(--fbv-surface-card));
+}
+
+.dropzone.is-disabled {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.dropzone-icon {
+  font-size: 2rem;
+  color: var(--p-primary-color);
+}
+
+.dropzone-title {
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+
+.dropzone-sub {
+  font-size: 0.8rem;
+  color: var(--fbv-text-muted);
+}
+
+.queue-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--fbv-surface-card);
+  border: 1px solid var(--fbv-border-color);
+}
+
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--fbv-border-color);
+}
+
+.queue-row:last-of-type {
+  border-bottom: none;
+}
+
+.queue-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.queue-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.queue-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  word-break: break-all;
+}
+
+.queue-size {
+  font-size: 0.78rem;
+  color: var(--fbv-text-muted);
+}
+
+.queue-bar {
+  height: 6px;
+}
+
+.queue-error {
+  font-size: 0.8rem;
+  color: var(--p-red-500, #ef4444);
+}
+
+.queue-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+/* Session Receipt */
+.receipt-panel {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #22c55e 40%, var(--fbv-border-color));
+  background: color-mix(in srgb, #22c55e 7%, var(--fbv-surface-card));
+}
+
+.receipt-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #16a34a;
+}
+
+.receipt-note {
+  margin: 4px 0 10px;
+  font-size: 0.78rem;
+  color: var(--fbv-text-muted);
+}
+
+.receipt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.receipt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--fbv-surface-card);
+  border: 1px solid var(--fbv-border-color);
+}
+
+.receipt-name {
+  font-weight: 600;
+  flex: 1;
+  min-width: 140px;
+  word-break: break-all;
+}
+
+.receipt-meta {
+  font-size: 0.78rem;
+  color: var(--fbv-text-muted);
 }
 
 .files-bar {
@@ -612,6 +1457,10 @@ function submitPdfExport() {
 
 @media (max-width: 900px) {
   .share-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .uploader-meta-grid {
     grid-template-columns: 1fr;
   }
 }

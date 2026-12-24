@@ -17,6 +17,7 @@ import DocumentViewPermissions from './DocumentViewPermissions.vue'
 import DocumentViewActivity from './DocumentViewActivity.vue'
 import DocumentReviewerCard from '@/components/workflow/DocumentReviewerCard.vue'
 import EmailNotifyDialog from '@/components/EmailNotifyDialog.vue'
+import ShareSettingsFields, { type ShareSettingsFormModel } from '@/components/ShareSettingsFields.vue'
 import type { ActiveRouteStep } from '@/api/workflow'
 import {
   buildDocumentPdfUrl,
@@ -30,6 +31,7 @@ import { addComment, deleteComment, listComments, type CommentItem } from '@/api
 import { fileZipUrl } from '@/api/file'
 import { extractApiError } from '@/api/client'
 import { canDownloadFile, formatDateTime } from '@/utils/format'
+import { buildShareSettingsPayload, createEmptyShareForm } from '@/utils/shareForm'
 import { getLanguageLabel } from '@/constants/locales'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -66,7 +68,7 @@ const sendingComment = ref(false)
 
 // Share dialog
 const shareDialogOpen = ref(false)
-const shareForm = reactive({ name: '', allow_export: false })
+const shareForm = reactive<ShareSettingsFormModel>(createEmptyShareForm())
 const shareSaving = ref(false)
 const createdShareUrl = ref('')
 
@@ -215,8 +217,7 @@ function confirmDelete() {
 }
 
 function openShareModal() {
-  shareForm.name = ''
-  shareForm.allow_export = false
+  Object.assign(shareForm, createEmptyShareForm())
   createdShareUrl.value = ''
   shareDialogOpen.value = true
 }
@@ -227,8 +228,7 @@ async function submitShare() {
   try {
     const acl = await createShare({
       id: doc.value.id,
-      name: shareForm.name.trim() || undefined,
-      allow_export: shareForm.allow_export,
+      ...buildShareSettingsPayload(shareForm),
     })
     doc.value.acls = [...(doc.value.acls || []), acl]
     const base = `${window.location.origin}${window.location.pathname}`
@@ -640,19 +640,12 @@ function confirmDeleteComment(c: CommentItem) {
       v-model:visible="shareDialogOpen"
       modal
       :header="t('document.share.title')"
-      :style="{ width: '32rem', maxWidth: '95vw' }"
+      :style="{ width: '36rem', maxWidth: '95vw' }"
       data-testid="doc-share-dialog"
     >
       <div v-if="!createdShareUrl" class="dialog-stack">
         <p class="dialog-hint">{{ t('document.share.message') }}</p>
-        <InputText v-model="shareForm.name" :placeholder="t('document.share.title')" />
-        <label class="check-row">
-          <Checkbox v-model="shareForm.allow_export" binary />
-          <div>
-            <div>{{ t('document.share.allow_export') }}</div>
-            <div class="dialog-sub">{{ t('document.share.allow_export_help') }}</div>
-          </div>
-        </label>
+        <ShareSettingsFields :model-value="shareForm" :current-file-count="fileCount" />
         <div class="dialog-footer">
           <Button :label="t('cancel')" severity="secondary" outlined @click="shareDialogOpen = false" />
           <Button

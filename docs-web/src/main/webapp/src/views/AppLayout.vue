@@ -583,7 +583,22 @@ async function handleRevertImpersonation() {
           >
             <div class="bell-item-top">
               <span v-if="!n.read" class="bell-unread-dot" />
-              <Tag :value="n.type === 'TAG_NOTIFY' ? t('notifications.type_tag') : t('notifications.type_document')" :severity="n.type === 'TAG_NOTIFY' ? 'warn' : 'info'" />
+              <Tag
+                :value="
+                  n.type === 'TAG_NOTIFY'
+                    ? t('notifications.type_tag')
+                    : n.type === 'SHARE_UPLOAD'
+                      ? t('notifications.type_share_upload')
+                      : t('notifications.type_document')
+                "
+                :severity="
+                  n.type === 'TAG_NOTIFY'
+                    ? 'warn'
+                    : n.type === 'SHARE_UPLOAD'
+                      ? 'success'
+                      : 'info'
+                "
+              />
               <span class="bell-item-title">{{ n.title }}</span>
             </div>
             <div v-if="n.sender_display" class="bell-item-sub">

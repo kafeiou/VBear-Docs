@@ -33,6 +33,18 @@ public class FileDao {
      * @return New ID
      */
     public String create(File file, String userId) {
+        return create(file, userId, null);
+    }
+
+    /**
+     * Creates a new file with a custom audit log actor and message.
+     *
+     * @param file File
+     * @param auditUserId User ID recorded on the CREATE audit log
+     * @param auditMessage Optional custom audit log message (defaults to {@code file.toMessage()} if null)
+     * @return New ID
+     */
+    public String create(File file, String auditUserId, String auditMessage) {
         // Create the UUID
         file.setId(UUID.randomUUID().toString());
         
@@ -42,9 +54,68 @@ public class FileDao {
         em.persist(file);
         
         // Create audit log
-        AuditLogUtil.create(file, AuditLogType.CREATE, userId);
+        if (auditMessage != null) {
+            AuditLogUtil.create(file, AuditLogType.CREATE, auditUserId, auditMessage);
+        } else {
+            AuditLogUtil.create(file, AuditLogType.CREATE, auditUserId);
+        }
         
         return file.getId();
+    }
+
+    /**
+     * Counts all active (non-deleted) latest-version files belonging to a document.
+     *
+     * @param documentId Document ID
+     * @return Count of active latest-version files
+     */
+    public int countActiveLatestByDocumentId(String documentId) {
+        if (documentId == null || documentId.isEmpty()) {
+            return 0;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Long cnt = em.createQuery(
+                "select count(f.id) from File f where f.documentId = :documentId and f.latestVersion = true and f.deleteDate is null",
+                Long.class)
+                .setParameter("documentId", documentId)
+                .getSingleResult();
+        return cnt != null ? cnt.intValue() : 0;
+    }
+
+    /**
+     * Returns filenames of all active latest-version files belonging to a document.
+     *
+     * @param documentId Document ID
+     * @return List of filenames
+     */
+    public List<String> findActiveLatestNamesByDocumentId(String documentId) {
+        if (documentId == null || documentId.isEmpty()) {
+            return Collections.emptyList();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        return em.createQuery(
+                "select f.name from File f where f.documentId = :documentId and f.latestVersion = true and f.deleteDate is null and f.name is not null",
+                String.class)
+                .setParameter("documentId", documentId)
+                .getResultList();
+    }
+
+    /**
+     * Returns filenames of all active latest-version files belonging to a user.
+     *
+     * @param userId User ID
+     * @return List of filenames
+     */
+    public List<String> findActiveLatestNamesByUserId(String userId) {
+        if (userId == null || userId.isEmpty()) {
+            return Collections.emptyList();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        return em.createQuery(
+                "select f.name from File f where f.userId = :userId and f.latestVersion = true and f.deleteDate is null and f.name is not null",
+                String.class)
+                .setParameter("userId", userId)
+                .getResultList();
     }
     
     /**

@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
+import ShareSettingsFields, { type ShareSettingsFormModel } from '@/components/ShareSettingsFields.vue'
 import {
   deleteDocumentShare,
   listDocumentShares,
   listWorkflowShares,
   revokeWorkflowShareLink,
+  updateDocumentShare,
   updateDocumentShareExport,
   type DocumentShareItem,
   type WorkflowShareItem,
@@ -22,6 +25,11 @@ import { getActiveLocale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useDirectoryStore } from '@/stores/directory'
 import { formatDateTime } from '@/utils/format'
+import {
+  buildShareSettingsPayload,
+  createEmptyShareForm,
+  createShareFormFromItem,
+} from '@/utils/shareForm'
 
 const PAGE_SIZE = 20
 
@@ -44,6 +52,12 @@ const sharePage = ref(1)
 const wfPage = ref(1)
 const copiedShareId = ref('')
 const copiedWfId = ref('')
+
+// Edit Document Share dialog
+const editDialogOpen = ref(false)
+const editingShare = ref<DocumentShareItem | null>(null)
+const editSaving = ref(false)
+const editForm = reactive<ShareSettingsFormModel>(createEmptyShareForm())
 
 const canSwitchAllScope = computed(() =>
   activeTab.value === 'workflow' ? authStore.canManageWorkflows : authStore.isAdmin,
@@ -219,10 +233,11 @@ async function copyWfShareUrl(ws: WorkflowShareItem) {
 }
 
 async function toggleAllowExport(s: DocumentShareItem) {
+  if (s.upload_only) return
   const nextVal = !s.allow_export
   try {
-    await updateDocumentShareExport(s.id, nextVal)
-    s.allow_export = nextVal
+    const updated = await updateDocumentShareExport(s.id, nextVal)
+    s.allow_export = updated.allow_export
   } catch (err) {
     toast.add({
       severity: 'error',
@@ -230,6 +245,48 @@ async function toggleAllowExport(s: DocumentShareItem) {
       detail: extractApiError(err).message,
       life: 3500,
     })
+  }
+}
+
+function openEditDocShare(s: DocumentShareItem) {
+  editingShare.value = s
+  Object.assign(editForm, createShareFormFromItem(s))
+  editDialogOpen.value = true
+}
+
+async function saveEditDocShare() {
+  if (!editingShare.value || editSaving.value) return
+  editSaving.value = true
+  try {
+    const target = editingShare.value
+    const updated = await updateDocumentShare(
+      target.id,
+      buildShareSettingsPayload(editForm, { includeEmptyName: true }),
+    )
+    target.name = updated.name
+    target.allow_export = updated.allow_export
+    target.allow_upload = updated.allow_upload
+    target.upload_only = updated.upload_only
+    target.require_uploader_name = updated.require_uploader_name
+    target.expire_date = updated.expire_date
+    target.expired = updated.expired
+    target.max_upload_count = updated.max_upload_count
+    editDialogOpen.value = false
+    toast.add({
+      severity: 'success',
+      summary: t('document.share.edit_title'),
+      detail: t('document.share.edit_saved'),
+      life: 3000,
+    })
+  } catch (err) {
+    toast.add({
+      severity: 'error',
+      summary: t('document.share.edit_title'),
+      detail: extractApiError(err).message,
+      life: 4000,
+    })
+  } finally {
+    editSaving.value = false
   }
 }
 
@@ -400,12 +457,12 @@ onMounted(async () => {
                   <th>{{ t('settings.share.col_name') }}</th>
                   <th>{{ t('settings.share.col_owner') }}</th>
                   <th>{{ t('settings.share.col_created') }}</th>
-                  <th>{{ t('settings.share.col_export') }}</th>
+                  <th>{{ t('settings.share.col_mode') }}</th>
                   <th class="text-right">{{ t('settings.share.col_actions') }}</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="s in pagedShares" :key="s.id">
+                <tr v-for="s in pagedShares" :key="s.id" data-testid="settings-share-row">
                   <td>
                     <RouterLink :to="`/document/view/${s.document_id}`">
                       {{ s.document_title || s.document_id }}
@@ -422,17 +479,63 @@ onMounted(async () => {
                   </td>
                   <td class="text-muted">{{ s.create_date ? formatDateTime(s.create_date) : '-' }}</td>
                   <td>
-                    <Button
-                      size="small"
-                      :severity="s.allow_export ? 'success' : 'secondary'"
-                      :outlined="!s.allow_export"
-                      :icon="s.allow_export ? 'pi pi-download' : 'pi pi-eye'"
-                      :label="s.allow_export ? t('settings.share.export_allowed') : t('settings.share.preview_only')"
-                      v-tooltip.top="t('settings.share.toggle_export_tooltip')"
-                      @click="toggleAllowExport(s)"
-                    />
+                    <div class="mode-cell">
+                      <div class="mode-badges">
+                        <Tag
+                          v-if="s.expired"
+                          severity="danger"
+                          :value="t('document.share.badge_expired')"
+                          data-testid="settings-share-expired-tag"
+                        />
+                        <Tag
+                          v-if="s.upload_only"
+                          severity="warn"
+                          :value="t('document.share.mode_upload_only')"
+                        />
+                        <template v-else>
+                          <Button
+                            size="small"
+                            :severity="s.allow_export ? 'success' : 'secondary'"
+                            :outlined="!s.allow_export"
+                            :icon="s.allow_export ? 'pi pi-download' : 'pi pi-eye'"
+                            :label="s.allow_export ? t('settings.share.export_allowed') : t('settings.share.preview_only')"
+                            v-tooltip.top="t('settings.share.toggle_export_tooltip')"
+                            @click="toggleAllowExport(s)"
+                          />
+                          <Tag
+                            v-if="s.allow_upload"
+                            severity="info"
+                            :value="t('document.share.mode_allow_upload')"
+                          />
+                        </template>
+                        <Tag
+                          v-if="s.require_uploader_name"
+                          severity="secondary"
+                          :value="t('document.share.badge_require_name')"
+                        />
+                      </div>
+                      <div v-if="s.expire_date || s.max_upload_count" class="mode-meta">
+                        <span v-if="s.expire_date" :class="{ 'text-expired': s.expired }">
+                          <i class="pi pi-clock" />
+                          {{ t('document.share.expires_at', { date: formatDateTime(s.expire_date) }) }}
+                        </span>
+                        <span v-if="s.max_upload_count">
+                          <i class="pi pi-upload" />
+                          {{ t('document.share.file_cap_summary', { current: s.current_file_count ?? 0, max: s.max_upload_count }) }}
+                        </span>
+                      </div>
+                    </div>
                   </td>
                   <td class="text-right nowrap-actions">
+                    <Button
+                      size="small"
+                      severity="secondary"
+                      outlined
+                      icon="pi pi-pencil"
+                      v-tooltip.top="t('settings.share.edit')"
+                      data-testid="settings-share-edit-btn"
+                      @click="openEditDocShare(s)"
+                    />
                     <Button
                       size="small"
                       severity="secondary"
@@ -559,6 +662,31 @@ onMounted(async () => {
         </template>
       </template>
     </div>
+
+    <Dialog
+      v-model:visible="editDialogOpen"
+      modal
+      :header="t('document.share.edit_title')"
+      :style="{ width: '36rem', maxWidth: '95vw' }"
+      data-testid="settings-share-edit-dialog"
+    >
+      <div class="dialog-stack">
+        <ShareSettingsFields
+          :model-value="editForm"
+          :current-file-count="editingShare?.current_file_count"
+        />
+        <div class="dialog-footer">
+          <Button :label="t('cancel')" severity="secondary" outlined @click="editDialogOpen = false" />
+          <Button
+            :label="t('save')"
+            icon="pi pi-check"
+            :loading="editSaving"
+            data-testid="settings-share-save-btn"
+            @click="saveEditDocShare"
+          />
+        </div>
+      </div>
+    </Dialog>
   </div>
 </template>
 
@@ -753,5 +881,47 @@ onMounted(async () => {
 
 .ml-xs {
   margin-left: 5px;
+}
+
+.mode-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mode-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mode-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: var(--fbv-text-muted);
+}
+
+.mode-meta i {
+  margin-right: 3px;
+}
+
+.text-expired {
+  color: var(--p-red-500, #ef4444);
+  font-weight: 600;
+}
+
+.dialog-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 </style>

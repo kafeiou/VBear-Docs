@@ -1,6 +1,7 @@
 import api, { toFormBody } from './client'
 import type { ResticMigrationSummary } from './app'
 import type { UserApiKeyItem } from './user'
+import { updateShare, type ShareMutationResponse, type ShareSettingsPayload } from './acl'
 
 // --- Account & Security ---
 
@@ -76,6 +77,13 @@ export interface DocumentShareItem {
   owner?: string
   create_date?: number
   allow_export?: boolean
+  allow_upload?: boolean
+  upload_only?: boolean
+  require_uploader_name?: boolean
+  expire_date?: number | null
+  expired?: boolean
+  max_upload_count?: number | null
+  current_file_count?: number
 }
 
 export interface WorkflowShareItem {
@@ -98,8 +106,15 @@ export async function listDocumentShares(scope: 'mine' | 'all'): Promise<Documen
   return data?.shares ?? []
 }
 
-export async function updateDocumentShareExport(shareId: string, allowExport: boolean): Promise<void> {
-  await api.post(`/share/${encodeURIComponent(shareId)}`, toFormBody({ allow_export: allowExport }))
+export async function updateDocumentShareExport(shareId: string, allowExport: boolean): Promise<ShareMutationResponse> {
+  return updateShare(shareId, { allow_export: allowExport })
+}
+
+export async function updateDocumentShare(
+  shareId: string,
+  payload: ShareSettingsPayload,
+): Promise<ShareMutationResponse> {
+  return updateShare(shareId, payload)
 }
 
 export async function deleteDocumentShare(shareId: string): Promise<void> {

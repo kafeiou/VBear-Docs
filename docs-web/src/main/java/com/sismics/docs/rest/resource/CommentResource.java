@@ -156,6 +156,12 @@ public class CommentResource extends BaseResource {
             @QueryParam("share") String shareId) {
         authenticate();
         
+        if (shareId != null && !shareId.isEmpty()) {
+            com.sismics.docs.core.model.jpa.Share activeShare =
+                    com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, documentId);
+            com.sismics.docs.rest.util.ShareAccessUtil.assertReadableContent(activeShare);
+        }
+
         // Read access on doc gives access to read comments 
         AclDao aclDao = new AclDao();
         if (!aclDao.checkPermission(documentId, PermType.READ, getTargetIdList(shareId))) {

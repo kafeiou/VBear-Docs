@@ -165,7 +165,14 @@ function groupNameForLocale(g: AnnouncementGroupSummary): string {
 
 function notificationTypeLabel(type: string): string {
   if (type === 'TAG_NOTIFY') return t('notifications.type_tag')
+  if (type === 'SHARE_UPLOAD') return t('notifications.type_share_upload')
   return t('notifications.type_document')
+}
+
+function notificationTypeSeverity(type: string): 'warn' | 'success' | 'info' {
+  if (type === 'TAG_NOTIFY') return 'warn'
+  if (type === 'SHARE_UPLOAD') return 'success'
+  return 'info'
 }
 
 function toDatetimeLocalValue(ms?: number): string {
@@ -659,7 +666,7 @@ onUnmounted(() => {
               <div class="ntf-row-main" @click="handleOpenNotificationTarget(item)">
                 <div class="ntf-row-top">
                   <span v-if="!item.read" class="unread-dot" />
-                  <Tag :value="notificationTypeLabel(item.type)" :severity="item.type === 'TAG_NOTIFY' ? 'warn' : 'info'" />
+                  <Tag :value="notificationTypeLabel(item.type)" :severity="notificationTypeSeverity(item.type)" />
                   <strong class="ntf-title">{{ item.title }}</strong>
                   <small class="muted-text">{{ formatDateTime(item.create_date) }}</small>
                 </div>

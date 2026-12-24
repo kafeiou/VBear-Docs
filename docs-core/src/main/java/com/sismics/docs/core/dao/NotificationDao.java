@@ -123,6 +123,98 @@ public class NotificationDao {
     }
 
     /**
+     * Creates or merges an unread {@link Notification#TYPE_SHARE_UPLOAD} notification for the same
+     * recipient and document within the given deduplication window (e.g., 60 seconds) to avoid
+     * notification flooding during multi-file share uploads.
+     *
+     * @param userId Recipient user ID
+     * @param senderId Sender user ID (may be {@code "guest"} or authenticated user ID)
+     * @param documentId Target document ID
+     * @param title Notification title
+     * @param shareLabel Share display label
+     * @param fileLine Single-line item describing the newly uploaded file (filename, uploader, IP)
+     * @param now Current timestamp
+     * @param mergeWindowMs Deduplication window in milliseconds (e.g. 60_000L)
+     * @return Created or updated notification ID
+     */
+    public String createOrMergeShareUploadNotification(
+            String userId,
+            String senderId,
+            String documentId,
+            String title,
+            String shareLabel,
+            String fileLine,
+            Date now,
+            long mergeWindowMs) {
+        Date effectiveNow = now != null ? now : new Date();
+        Date windowStart = new Date(effectiveNow.getTime() - Math.max(0L, mergeWindowMs));
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<Notification> recent = em.createQuery(
+                "select n from Notification n where n.userId = :userId "
+                        + "and n.type = :type and n.targetType = :targetType and n.targetId = :targetId "
+                        + "and n.readDate is null and n.deleteDate is null "
+                        + "and n.createDate >= :windowStart order by n.createDate desc",
+                Notification.class)
+                .setParameter("userId", userId)
+                .setParameter("type", Notification.TYPE_SHARE_UPLOAD)
+                .setParameter("targetType", Notification.TARGET_DOCUMENT)
+                .setParameter("targetId", documentId)
+                .setParameter("windowStart", windowStart)
+                .setMaxResults(1)
+                .getResultList();
+
+        String safeShareLabel = (shareLabel == null || shareLabel.trim().isEmpty()) ? "Share" : shareLabel.trim();
+        String safeFileLine = (fileLine == null ? "" : fileLine.trim());
+        String bulletLine = "• " + safeFileLine;
+
+        if (!recent.isEmpty()) {
+            Notification existing = recent.get(0);
+            String prevMsg = existing.getMessage() != null ? existing.getMessage() : "";
+            String[] lines = prevMsg.split("\\r?\\n");
+            int prevCount = 0;
+            StringBuilder body = new StringBuilder();
+            for (String line : lines) {
+                if (line.startsWith("• ")) {
+                    prevCount++;
+                    body.append(line).append('\n');
+                }
+            }
+            if (prevCount == 0 && !prevMsg.isEmpty()) {
+                prevCount = 1;
+                body.append("• ").append(prevMsg).append('\n');
+            }
+            int nextCount = prevCount + 1;
+            body.append(bulletLine);
+            String merged = "[" + safeShareLabel + "] (" + nextCount + ")\n" + body;
+            if (merged.length() > 1950) {
+                merged = merged.substring(0, 1947) + "...";
+            }
+            existing.setTitle(title);
+            existing.setMessage(merged);
+            existing.setCreateDate(effectiveNow);
+            if (senderId != null) {
+                existing.setSenderId(senderId);
+            }
+            return existing.getId();
+        }
+
+        String initialMessage = "[" + safeShareLabel + "]\n" + bulletLine;
+        if (initialMessage.length() > 1950) {
+            initialMessage = initialMessage.substring(0, 1947) + "...";
+        }
+        Notification n = new Notification()
+                .setUserId(userId)
+                .setSenderId(senderId)
+                .setType(Notification.TYPE_SHARE_UPLOAD)
+                .setTitle(title)
+                .setMessage(initialMessage)
+                .setTargetType(Notification.TARGET_DOCUMENT)
+                .setTargetId(documentId)
+                .setCreateDate(effectiveNow);
+        return create(n);
+    }
+
+    /**
      * Permanently deletes ONLY read notifications whose readDate is older than {@code cutoffDate}
      * (and previously soft-deleted notifications older than {@code cutoffDate}).
      * Unread notifications are NEVER deleted.

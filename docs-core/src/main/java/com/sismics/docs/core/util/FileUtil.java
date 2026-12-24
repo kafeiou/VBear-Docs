@@ -170,6 +170,30 @@ public class FileUtil {
      * @throws Exception e
      */
     public static String createFile(String name, String previousFileId, Path unencryptedFile, long fileSize, String language, String userId, String documentId) throws Exception {
+        return createFile(name, previousFileId, unencryptedFile, fileSize, language, userId, documentId, userId, null, false);
+    }
+
+    /**
+     * Create a new file with optional custom audit actor/message and duplicate-check bypass
+     * (used for share-link uploads that already resolved unique filenames and attribute files
+     * to the document owner while logging the visitor actor + IP).
+     *
+     * @param name File name, can be null
+     * @param previousFileId ID of the previous version of the file, if the new file is a new version
+     * @param unencryptedFile Path to the unencrypted file
+     * @param fileSize File size
+     * @param language File language, can be null if associated to no document
+     * @param userId Owning user ID (quota & encryption key)
+     * @param documentId Associated document ID or null if no document
+     * @param auditUserId User ID recorded in {@code T_AUDIT_LOG} (falls back to {@code userId})
+     * @param auditMessage Optional custom audit log message
+     * @param skipDuplicateCheck Skip global duplicate-name rejection when caller already disambiguated name
+     * @return File ID
+     * @throws Exception e
+     */
+    public static String createFile(String name, String previousFileId, Path unencryptedFile, long fileSize,
+                                    String language, String userId, String documentId,
+                                    String auditUserId, String auditMessage, boolean skipDuplicateCheck) throws Exception {
         // Validate mime type
         String mimeType;
         try {
@@ -208,8 +232,8 @@ public class FileUtil {
 
         // Get files of this document
         FileDao fileDao = new FileDao();
-        if( !ConfigUtil.canFileDuplicate() && previousFileId==null ){
-            if(fileDao.getByUserIdFileName(userId,StringUtils.abbreviate(name, 200))!=null){
+        if (!skipDuplicateCheck && !ConfigUtil.canFileDuplicate() && previousFileId == null) {
+            if (fileDao.getByUserIdFileName(userId, StringUtils.abbreviate(name, 200)) != null) {
                 throw new IOException("FileNameDuplicate");
             }
         }
@@ -256,7 +280,8 @@ public class FileUtil {
         }
 
         // Create the file
-        String fileId = fileDao.create(file, userId);
+        String effectiveAuditUserId = Strings.isNullOrEmpty(auditUserId) ? userId : auditUserId;
+        String fileId = fileDao.create(file, effectiveAuditUserId, auditMessage);
 
         // Ensure file encryption mode is permanently locked once any file is stored
         ConfigUtil.ensureFileEncryptLocked();

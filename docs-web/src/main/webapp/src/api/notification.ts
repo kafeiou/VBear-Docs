@@ -8,7 +8,7 @@ export interface NotificationSummary {
 
 export interface NotificationItem {
   id: string
-  type: 'DOCUMENT_NOTIFY' | 'TAG_NOTIFY' | string
+  type: 'DOCUMENT_NOTIFY' | 'TAG_NOTIFY' | 'SHARE_UPLOAD' | string
   title: string
   message: string
   target_type: 'DOCUMENT' | 'TAG' | string
