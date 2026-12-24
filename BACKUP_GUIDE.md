@@ -161,6 +161,15 @@ When rebuilding or migrating onto a brand-new blank server (copying only your `b
 
 > If the new server has already completed initial setup (`file_encrypt_locked=true`), enable `maintenance.mode=true` in `<data>/server.properties` and follow **Section 3.3** in **Settings ➔ Backup & Restore**.
 
+#### Credentials Behavior After Migration Restore
+Whether restoring via **Restic Full Restore** or **Lightweight ZIP Restore**, credentials behave as follows:
+
+| Credential Layer | Active Credentials After Restore | Notes |
+|---|---|---|
+| **Database Connection Credentials**<br>(PostgreSQL `DATABASE_USER` / `DATABASE_PASSWORD`, or embedded H2 `sa`) | **Always keeps the NEW server's settings** | Backup archives (Restic / ZIP) **never store** database connection credentials and never modify PostgreSQL user passwords. You can freely set brand-new PostgreSQL credentials on the new host, and cross-engine **H2 ↔ PostgreSQL** migration works seamlessly. |
+| **VBear Web Login Accounts**<br>(`admin` and all users in `T_USER`) | **Restored to the ORIGINAL server's credentials** | `dump.sql` restores all users, password hashes, private keys, 2FA, and LDAP settings and wipes active sessions. Sign back in using the **original server's `admin` password** from that snapshot. |
+| **Restic Repository Password** | **Automatically preserves the password used to unlock** | Re-encrypted at the end of restore using the restored `admin` private key so future incremental backups work immediately without re-configuration. |
+
 ### 3.5 Maintenance-Mode Restic Binary Upgrade (SHA-256 Verified & Linux `noexec` Preflight)
 In **Settings ➔ Backup & Restore**, a Direct Admin can click **"Check / Upgrade Restic"** to inspect the active binary version, source (`RESTIC_BIN`, `data/bin`, `Portable Bundled`, `PATH`, or `System`), and latest official release on GitHub (`restic/restic`).
 - **Strict Maintenance Gate**: Executing the binary upgrade requires `maintenance.mode=true` in `<data>/server.properties` (hot-reloaded without restarting; refresh the page) and no active backup/restore job (otherwise blocked with `403`).

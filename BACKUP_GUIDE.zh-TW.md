@@ -161,6 +161,15 @@ sequenceDiagram
 
 > 若新伺服器已完成過全新初始化（已非空白狀態），請依 **3.3 節** 先於 `<data>/server.properties` 開啟 `maintenance.mode=true` 後至 **設置 ➔ 備份與還原** 解鎖並還原。
 
+#### 移轉還原後的各層帳號密碼說明
+無論使用 **Restic 完整還原** 或 **輕量 ZIP 還原**，三種憑證的歸屬如下：
+
+| 帳密類型 | 還原後沿用哪一邊？ | 說明 |
+|---|---|---|
+| **資料庫連線帳密**<br>（PostgreSQL `DATABASE_USER` / `DATABASE_PASSWORD`，或 H2 內嵌 `sa`） | **一律維持「新伺服器」的設定** | 備份檔（Restic / ZIP）**不包含**資料庫連線帳密，還原僅透過新機既有連線寫入資料表，絕不會覆蓋新機 PostgreSQL 帳密；新機可放心使用全新密碼，亦支援 **H2 ↔ PostgreSQL 跨庫移轉還原**。 |
+| **VBear 網頁登入帳密**<br>（`admin` 與所有使用者、`T_USER`） | **還原為「舊伺服器（快照當時）」的帳密** | `dump.sql` 會完整還原所有帳號、密碼雜湊、私鑰、2FA 與 LDAP 設定並清空所有 Session；還原導回登入頁後請改用**舊機當時的 `admin` 密碼**登入。 |
+| **Restic 備份倉庫密碼** | **自動保留剛剛解鎖輸入的密碼** | 還原最後會自動以還原後的 `admin` 私鑰重新加密保存倉庫路徑與密碼，重登後無須重設即可繼續增量備份。 |
+
 ### 3.5 維護模式線上升級 Restic 執行檔（SHA-256 驗證 ＋ Linux `noexec` 防護）
 在 **設置 ➔ 備份與還原** 的 Restic 區塊中，直屬管理員可隨時點擊 **「檢查 / 升級 Restic」** 檢視目前生效版本、執行檔來源（`RESTIC_BIN`、`data/bin`、`Portable 內建`、`PATH` 或系統路徑）以及官方 GitHub Releases（`restic/restic`）最新穩定版。
 - **維護模式安全門檻**：實際下載與寫入升級按鈕僅於 `<data>/server.properties` 設定 **`maintenance.mode=true`**（熱載入免重啟，重新整理頁面即可生效）且無執行中備份／還原任務時開放（非維護模式回傳 `403`）。
