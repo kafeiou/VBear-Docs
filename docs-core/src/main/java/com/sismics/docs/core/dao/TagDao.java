@@ -419,7 +419,7 @@ public class TagDao {
                     .setCreator((String) o[i++])
                     .setOrder(o[i] == null ? null : ((Number) o[i]).intValue());
             i++;
-            tagDto.setCreateDate((Date) o[i++]);
+            tagDto.setCreateDate(QueryUtil.toDate(o[i++]));
             tagDto.setInheritAcl(o[i] == null ? true : (Boolean) o[i]);
             i++;
             tagDto.setHidden(o[i] != null && (Boolean) o[i]);
@@ -863,7 +863,7 @@ public class TagDao {
         List<TreeDocumentItem> docs = new ArrayList<>(rows.size());
         for (Object[] row : rows) {
             int fileCount = row[4] != null ? ((Number) row[4]).intValue() : 0;
-            docs.add(new TreeDocumentItem((String) row[0], (String) row[1], (Date) row[2], (String) row[3], fileCount));
+            docs.add(new TreeDocumentItem((String) row[0], (String) row[1], QueryUtil.toDate(row[2]), (String) row[3], fileCount));
         }
         return new TreeDocumentPage(total, docs);
     }
@@ -907,7 +907,7 @@ public class TagDao {
         List<TreeDocumentItem> docs = new ArrayList<>(rows.size());
         for (Object[] row : rows) {
             int fileCount = row[4] != null ? ((Number) row[4]).intValue() : 0;
-            docs.add(new TreeDocumentItem((String) row[0], (String) row[1], (Date) row[2], (String) row[3], fileCount));
+            docs.add(new TreeDocumentItem((String) row[0], (String) row[1], QueryUtil.toDate(row[2]), (String) row[3], fileCount));
         }
         return new TreeDocumentPage(total, docs);
     }

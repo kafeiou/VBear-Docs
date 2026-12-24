@@ -9,6 +9,7 @@ import com.sismics.docs.core.model.jpa.AuditLog;
 import com.sismics.docs.core.util.jpa.PaginatedList;
 import com.sismics.docs.core.util.jpa.PaginatedLists;
 import com.sismics.docs.core.util.jpa.QueryParam;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.docs.core.util.jpa.SortCriteria;
 import com.sismics.util.context.ThreadLocalContext;
 
@@ -98,7 +99,7 @@ public class AuditLogDao {
             int i = 0;
             AuditLogDto auditLogDto = new AuditLogDto();
             auditLogDto.setId((String) o[i++]);
-            auditLogDto.setCreateTimestamp(((Timestamp) o[i++]).getTime());
+            auditLogDto.setCreateTimestamp(QueryUtil.toEpochMillis(o[i++]));
             auditLogDto.setUsername((String) o[i++]);
             auditLogDto.setEntityId((String) o[i++]);
             auditLogDto.setEntityClass((String) o[i++]);

@@ -440,12 +440,12 @@ public class UserDao {
             userDto.setId((String) o[i++]);
             userDto.setUsername((String) o[i++]);
             userDto.setEmail((String) o[i++]);
-            userDto.setCreateTimestamp(((Timestamp) o[i++]).getTime());
+            userDto.setCreateTimestamp(QueryUtil.toEpochMillis(o[i++]));
             userDto.setStorageCurrent(((Number) o[i++]).longValue());
             userDto.setStorageQuota(((Number) o[i++]).longValue());
             userDto.setTotpKey((String) o[i++]);
             if (o[i] != null) {
-                userDto.setDisableTimestamp(((Timestamp) o[i]).getTime());
+                userDto.setDisableTimestamp(QueryUtil.toEpochMillis(o[i]));
             }
             i++;
             userDto.setAuthSource((String) o[i++]);

@@ -315,7 +315,7 @@ public class RouteModelDao {
             RouteModelDto dto = new RouteModelDto();
             dto.setId((String) o[i++]);
             dto.setName((String) o[i++]);
-            dto.setCreateTimestamp(((Timestamp) o[i++]).getTime());
+            dto.setCreateTimestamp(QueryUtil.toEpochMillis(o[i++]));
             Number ver = (Number) o[i++];
             dto.setVersion(ver == null ? 1 : ver.intValue());
             dto.setFormFields(com.sismics.docs.core.util.WorkflowFormUtil.clobToString(o[i++]));

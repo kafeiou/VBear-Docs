@@ -21,6 +21,11 @@
       <artifactId>hibernate-core</artifactId>
     </dependency>
 
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-scan-jandex</artifactId>
+    </dependency>
+
     <!-- Other external dependencies -->
     <dependency>
       <groupId>joda-time</groupId>

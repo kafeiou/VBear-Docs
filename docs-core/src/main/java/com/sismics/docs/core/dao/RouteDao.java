@@ -101,7 +101,7 @@ public class RouteDao {
             RouteDto dto = new RouteDto();
             dto.setId(id);
             dto.setName((String) o[i++]);
-            dto.setCreateTimestamp(((Timestamp) o[i++]).getTime());
+            dto.setCreateTimestamp(QueryUtil.toEpochMillis(o[i++]));
             Number ver = (Number) o[i++];
             dto.setVersion(ver == null ? 1 : ver.intValue());
             dto.setCreatorUsername((String) o[i++]);
@@ -443,8 +443,8 @@ public class RouteDao {
             String stepType = (String) o[i++];
             String status = (String) o[i++];
             String comment = (String) o[i++];
-            Timestamp actionTs = (Timestamp) o[i++];
-            Timestamp createTs = (Timestamp) o[i++];
+            long actionTs = QueryUtil.toEpochMillisOrZero(o[i++]);
+            long createTs = QueryUtil.toEpochMillisOrZero(o[i++]);
             String creatorUsername = (String) o[i++];
             String creatorName = (String) o[i++];
             String routeCategory = (String) o[i++];
@@ -469,8 +469,8 @@ public class RouteDao {
             item.put("step_type", Strings.nullToEmpty(stepType));
             item.put("status", Strings.nullToEmpty(status));
             item.put("comment", Strings.nullToEmpty(comment));
-            item.put("action_date", actionTs == null ? 0L : actionTs.getTime());
-            item.put("create_date", createTs == null ? 0L : createTs.getTime());
+            item.put("action_date", actionTs);
+            item.put("create_date", createTs);
             item.put("creator_username", Strings.nullToEmpty(creatorUsername));
             item.put("creator_name", Strings.nullToEmpty(creatorName));
             item.put("form_fields", formFields);
@@ -541,8 +541,7 @@ public class RouteDao {
         m.put("route_name", Strings.nullToEmpty((String) o[i++]));
         Number ver = (Number) o[i++];
         m.put("route_version", ver == null ? 1 : ver.intValue());
-        Timestamp ts = (Timestamp) o[i++];
-        m.put("create_date", ts == null ? 0L : ts.getTime());
+        m.put("create_date", QueryUtil.toEpochMillisOrZero(o[i++]));
         m.put("creator_user_id", Strings.nullToEmpty((String) o[i++]));
         m.put("creator_username", Strings.nullToEmpty((String) o[i++]));
         m.put("creator_name", Strings.nullToEmpty((String) o[i++]));
@@ -649,8 +648,7 @@ public class RouteDao {
             m.put("route_name", Strings.nullToEmpty((String) o[i++]));
             Number ver = (Number) o[i++];
             m.put("route_version", ver == null ? 1 : ver.intValue());
-            Timestamp ts = (Timestamp) o[i++];
-            m.put("create_date", ts == null ? 0L : ts.getTime());
+            m.put("create_date", QueryUtil.toEpochMillisOrZero(o[i++]));
             m.put("creator_username", Strings.nullToEmpty((String) o[i++]));
             m.put("creator_name", Strings.nullToEmpty((String) o[i++]));
             m.put("share_token", Strings.nullToEmpty((String) o[i++]));
@@ -772,8 +770,7 @@ public class RouteDao {
             m.put("route_name", Strings.nullToEmpty((String) o[4]));
             Number ver = (Number) o[5];
             m.put("route_version", ver == null ? 1 : ver.intValue());
-            Timestamp ts = (Timestamp) o[6];
-            m.put("create_date", ts == null ? 0L : ts.getTime());
+            m.put("create_date", QueryUtil.toEpochMillisOrZero(o[6]));
             m.put("description", Strings.nullToEmpty((String) o[7]));
             m.put("form_fields", com.sismics.docs.core.util.WorkflowFormUtil.clobToString(o[8]));
             m.put("form_data", com.sismics.docs.core.util.WorkflowFormUtil.clobToString(o[9]));
