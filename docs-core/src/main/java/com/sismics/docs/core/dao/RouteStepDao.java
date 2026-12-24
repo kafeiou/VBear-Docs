@@ -147,8 +147,7 @@ public class RouteStepDao {
                 dto.setTargetName("");
                 dto.setTargetType(com.sismics.docs.core.util.RoutingUtil.UNASSIGNED_TARGET_ID);
             }
-            Timestamp endDateTimestamp = (Timestamp) o[i++];
-            dto.setEndDateTimestamp(endDateTimestamp == null ? null : endDateTimestamp.getTime());
+            dto.setEndDateTimestamp(QueryUtil.toEpochMillis(o[i++]));
             dto.setValidatorUserName((String) o[i++]);
             dto.setRouteId((String) o[i++]);
             dto.setTransitions((String) o[i++]);

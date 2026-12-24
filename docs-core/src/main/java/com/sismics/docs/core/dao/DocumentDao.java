@@ -6,6 +6,7 @@ import com.sismics.docs.core.dao.dto.DocumentDto;
 import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.util.AuditLogUtil;
 import com.sismics.docs.core.util.ConfigUtil;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.persistence.EntityManager;
@@ -131,8 +132,8 @@ public class DocumentDao {
         documentDto.setType((String) o[i++]);
         documentDto.setCoverage((String) o[i++]);
         documentDto.setRights((String) o[i++]);
-        documentDto.setCreateTimestamp(((Timestamp) o[i++]).getTime());
-        documentDto.setUpdateTimestamp(((Timestamp) o[i++]).getTime());
+        documentDto.setCreateTimestamp(QueryUtil.toEpochMillis(o[i++]));
+        documentDto.setUpdateTimestamp(QueryUtil.toEpochMillis(o[i++]));
         documentDto.setLanguage((String) o[i++]);
         documentDto.setFileId((String) o[i++]);
         documentDto.setShared(((Number) o[i++]).intValue() > 0);

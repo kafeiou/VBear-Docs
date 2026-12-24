@@ -4,6 +4,7 @@ import com.sismics.docs.core.constant.AuditLogType;
 import com.sismics.docs.core.dao.dto.CommentDto;
 import com.sismics.docs.core.model.jpa.Comment;
 import com.sismics.docs.core.util.AuditLogUtil;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.persistence.EntityManager;
@@ -104,7 +105,7 @@ public class CommentDao {
             CommentDto commentDto = new CommentDto();
             commentDto.setId((String) o[i++]);
             commentDto.setContent((String) o[i++]);
-            commentDto.setCreateTimestamp(((Timestamp) o[i++]).getTime());
+            commentDto.setCreateTimestamp(QueryUtil.toEpochMillis(o[i++]));
             commentDto.setCreatorName((String) o[i++]);
             commentDto.setCreatorEmail((String) o[i++]);
             commentDto.setCreatorDisplayName((String) o[i]);

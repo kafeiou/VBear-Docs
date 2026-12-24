@@ -29,6 +29,7 @@ import com.sismics.docs.core.util.FileUtil;
 import com.sismics.docs.core.util.RoutingUtil;
 import com.sismics.docs.core.util.SecurityUtil;
 import com.sismics.docs.core.util.WorkflowFormUtil;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.docs.core.util.jpa.SortCriteria;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.rest.exception.ClientException;
@@ -2087,7 +2088,7 @@ public class RouteResource extends BaseResource {
                 int readCnt = 0;
                 JsonArrayBuilder recArr = Json.createArrayBuilder();
                 for (Object[] r : recRows) {
-                    Date readDt = r[3] instanceof Date ? (Date) r[3] : null;
+                    Date readDt = QueryUtil.toDate(r[3]);
                     if (readDt != null) {
                         readCnt++;
                     }
@@ -2855,7 +2856,7 @@ public class RouteResource extends BaseResource {
         List<Object[]> rows = readDao.findNotifiedRoutesByUser(principal.getId(), statusFilter, offset, limit);
         JsonArrayBuilder arr = Json.createArrayBuilder();
         for (Object[] r : rows) {
-            long lastNotified = r[6] instanceof Date ? ((Date) r[6]).getTime() : 0L;
+            long lastNotified = QueryUtil.toEpochMillisOrZero(r[6]);
             long unreadCnt = r[7] instanceof Number ? ((Number) r[7]).longValue() : 0L;
             long totalCnt = r[8] instanceof Number ? ((Number) r[8]).longValue() : 0L;
             arr.add(Json.createObjectBuilder()
@@ -3001,8 +3002,9 @@ public class RouteResource extends BaseResource {
                     .add("type", r[2] != null ? String.valueOf(r[2]) : "")
                     .add("username", r[4] != null ? String.valueOf(r[4]) : "")
                     .add("message", r[5] != null ? String.valueOf(r[5]) : "");
-            if (r[3] instanceof java.util.Date) {
-                lb.add("create_date", ((java.util.Date) r[3]).getTime());
+            Long logCreateDate = QueryUtil.toEpochMillis(r[3]);
+            if (logCreateDate != null) {
+                lb.add("create_date", logCreateDate);
             }
             logsArr.add(lb);
         }

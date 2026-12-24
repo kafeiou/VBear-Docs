@@ -1,6 +1,7 @@
 package com.sismics.docs.core.dao;
 
 import com.sismics.docs.core.model.jpa.Share;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.persistence.EntityManager;
@@ -142,7 +143,7 @@ public class ShareDao {
             result.add(new ShareItem(
                     (String) row[0],
                     (String) row[1],
-                    (Date) row[2],
+                    QueryUtil.toDate(row[2]),
                     row[3] != null && (Boolean) row[3],
                     (String) row[4],
                     (String) row[5],

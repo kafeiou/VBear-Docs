@@ -2,6 +2,7 @@ package com.sismics.docs.core.dao;
 
 import com.google.common.base.Strings;
 import com.sismics.docs.core.model.jpa.WebhookDelivery;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.util.context.ThreadLocalContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -256,12 +257,9 @@ public class WebhookDeliveryDao {
         Number attempts = (Number) o[i++];
         m.put("attempt_count", attempts == null ? 0 : attempts.intValue());
         m.put("last_error", Strings.nullToEmpty((String) o[i++]));
-        Timestamp createTs = (Timestamp) o[i++];
-        m.put("create_date", createTs == null ? 0L : createTs.getTime());
-        Timestamp lastTs = (Timestamp) o[i++];
-        m.put("last_attempt_date", lastTs == null ? null : lastTs.getTime());
-        Timestamp retryTs = (Timestamp) o[i];
-        m.put("next_retry_date", retryTs == null ? null : retryTs.getTime());
+        m.put("create_date", QueryUtil.toEpochMillisOrZero(o[i++]));
+        m.put("last_attempt_date", QueryUtil.toEpochMillis(o[i++]));
+        m.put("next_retry_date", QueryUtil.toEpochMillis(o[i]));
         return m;
     }
 

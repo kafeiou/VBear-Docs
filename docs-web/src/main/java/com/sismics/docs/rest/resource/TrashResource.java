@@ -12,6 +12,7 @@ import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.FileUtil;
+import com.sismics.docs.core.util.jpa.QueryUtil;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
@@ -93,8 +94,8 @@ public class TrashResource extends BaseResource {
             String docId = (String) row[i++];
             String title = (String) row[i++];
             String language = (String) row[i++];
-            Timestamp createTs = (Timestamp) row[i++];
-            Timestamp deleteTs = (Timestamp) row[i++];
+            Date createTs = QueryUtil.toDate(row[i++]);
+            Date deleteTs = QueryUtil.toDate(row[i++]);
             String creator = (String) row[i++];
             if (deleteTs == null || deleteTs.getTime() <= 0L) {
                 continue;
@@ -148,12 +149,12 @@ public class TrashResource extends BaseResource {
             Number versionNum = (Number) row[i++];
             String versionLabel = (String) row[i++];
             Object latestVersionObj = row[i++];
-            Timestamp createTs = (Timestamp) row[i++];
-            Timestamp fileDeleteTs = (Timestamp) row[i++];
+            Date createTs = QueryUtil.toDate(row[i++]);
+            Date fileDeleteTs = QueryUtil.toDate(row[i++]);
             String creator = (String) row[i++];
             String docId = (String) row[i++];
             String docTitle = (String) row[i++];
-            Timestamp docDeleteTs = (Timestamp) row[i];
+            Date docDeleteTs = QueryUtil.toDate(row[i]);
 
             if (fileDeleteTs == null || fileDeleteTs.getTime() <= 0L) {
                 continue;

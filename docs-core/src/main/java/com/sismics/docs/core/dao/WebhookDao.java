@@ -58,7 +58,7 @@ public class WebhookDao {
                 .setId((String) o[i++])
                 .setEvent((String) o[i++])
                 .setUrl((String) o[i++])
-                .setCreateTimestamp(((Timestamp) o[i]).getTime());
+                .setCreateTimestamp(QueryUtil.toEpochMillis(o[i]));
             webhookDtoList.add(webhookDto);
         }
         

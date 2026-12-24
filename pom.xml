@@ -36,7 +36,7 @@
     <org.apache.pdfbox.pdfbox.version>2.0.32</org.apache.pdfbox.pdfbox.version>
     <org.bouncycastle.bcprov-jdk18on.version>1.85</org.bouncycastle.bcprov-jdk18on.version>
     <joda-time.joda-time.version>2.12.2</joda-time.joda-time.version>
-    <org.hibernate.hibernate.version>6.3.1.Final</org.hibernate.hibernate.version>
+    <org.hibernate.hibernate.version>7.4.18.Final</org.hibernate.hibernate.version>
     <net.bytebuddy.byte-buddy.version>1.18.17</net.bytebuddy.byte-buddy.version>
     <fr.opensagres.xdocreport.version>2.0.4</fr.opensagres.xdocreport.version>
     <org.apache.poi.version>5.2.0</org.apache.poi.version>
@@ -384,6 +384,12 @@
       <dependency>
         <groupId>org.hibernate.orm</groupId>
         <artifactId>hibernate-core</artifactId>
+        <version>${org.hibernate.hibernate.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.hibernate.orm</groupId>
+        <artifactId>hibernate-scan-jandex</artifactId>
         <version>${org.hibernate.hibernate.version}</version>
       </dependency>
 

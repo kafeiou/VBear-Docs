@@ -293,6 +293,12 @@ public class BackupService {
                         sql.append("'").append(dateFormat.format((Timestamp) obj)).append("'");
                     } else if (obj instanceof java.sql.Date) {
                         sql.append("'").append(dateFormat.format((java.sql.Date) obj)).append("'");
+                    } else if (obj instanceof java.time.LocalDateTime
+                            || obj instanceof java.time.Instant
+                            || obj instanceof java.time.OffsetDateTime
+                            || obj instanceof java.time.ZonedDateTime
+                            || obj instanceof java.time.LocalDate) {
+                        sql.append("'").append(dateFormat.format(com.sismics.docs.core.util.jpa.QueryUtil.toDate(obj))).append("'");
                     } else if (obj instanceof Clob) {
                         Clob clob = (Clob) obj;
                         long len = clob.length();
