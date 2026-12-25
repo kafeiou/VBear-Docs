@@ -235,7 +235,7 @@ public final class OnlyOfficeService {
      * Rewrites a callback download URL from configured publicUrl prefix to internalUrl prefix when set,
      * and strictly enforces that the final download host/port matches configured OnlyOffice server (anti-SSRF).
      */
-    public static String resolveAndValidateDownloadUrl(String rawDownloadUrl, ConfigUtil.OnlyOfficeConfig cfg) {
+    public static URI resolveAndValidateDownloadUrl(String rawDownloadUrl, ConfigUtil.OnlyOfficeConfig cfg) {
         if (Strings.isNullOrEmpty(rawDownloadUrl) || cfg == null) {
             throw new SecurityException("Missing callback download URL or OnlyOffice configuration");
         }
@@ -271,7 +271,7 @@ public final class OnlyOfficeService {
         if (!matchesInternal && !matchesPublic) {
             throw new SecurityException("Callback download URL host/port does not match configured OnlyOffice server");
         }
-        return candidate;
+        return downloadUri;
     }
 
     /**
@@ -280,10 +280,13 @@ public final class OnlyOfficeService {
      * @return Exact downloaded byte size
      */
     public static long downloadEditedFile(String rawDownloadUrl, ConfigUtil.OnlyOfficeConfig cfg, Path targetFile) throws IOException {
-        String safeUrl = resolveAndValidateDownloadUrl(rawDownloadUrl, cfg);
-        OkHttpClient client = buildHttpClient(cfg.isTrustSelfSigned(), 120);
+        URI safeUri = resolveAndValidateDownloadUrl(rawDownloadUrl, cfg);
+        OkHttpClient client = buildHttpClient(cfg.isTrustSelfSigned(), 120).newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build();
         Request req = new Request.Builder()
-                .url(safeUrl)
+                .url(safeUri.toString())
                 .get()
                 .build();
         try (Response resp = client.newCall(req).execute()) {
