@@ -1,6 +1,6 @@
-version: '3'
+version: '3.8'
 services:
-# VBear-Docs 應用程式
+  # VBear-Docs 應用程式
   vbear-docs:
     image: kafeiou/vbear-docs:latest
     restart: unless-stopped
@@ -14,3 +14,22 @@ services:
       - ./docs/data:/data
       # 選填：掛載內建 Restic 備份儲存庫目錄（路徑與密碼請於「設置 → 備份與還原」UI 設定）
       - ./docs/backup:/backup
+
+  # 選配：OnlyOffice Document Server（預設不啟動，需時執行：docker compose --profile onlyoffice up -d）
+  # 建議至少 2–4 GB RAM；啟用後請於 VBear-Docs「設定 → 系統組態 → OnlyOffice」設定相同 JWT_SECRET 並測試連線。
+  onlyoffice:
+    image: onlyoffice/documentserver:latest
+    profiles: ["onlyoffice"]
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: "change-me-strong-onlyoffice-jwt-secret"
+      JWT_HEADER: "Authorization"
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_META_IP_ADDRESS: "false"
+      USE_UNAUTHORIZED_STORAGE: "true"
+    volumes:
+      - ./docs/onlyoffice/logs:/var/log/onlyoffice
+      - ./docs/onlyoffice/data:/var/www/onlyoffice/Data

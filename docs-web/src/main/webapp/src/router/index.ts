@@ -65,6 +65,12 @@ const router = createRouter({
       meta: { public: true },
     },
     {
+      path: '/onlyoffice/:documentId/:fileId',
+      name: 'onlyoffice-editor',
+      component: () => import('@/views/OnlyOfficeEditorView.vue'),
+      meta: {},
+    },
+    {
       path: '/',
       component: () => import('@/views/AppLayout.vue'),
       children: [

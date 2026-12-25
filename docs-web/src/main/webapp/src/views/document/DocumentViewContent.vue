@@ -23,6 +23,11 @@ import {
   uploadFile,
   type FileItem,
 } from '@/api/file'
+import {
+  buildOnlyOfficeEditorUrl,
+  isOnlyOfficeEditable,
+  isOnlyOfficeViewable,
+} from '@/api/onlyoffice'
 import { extractApiError } from '@/api/client'
 import {
   canDownloadFile,
@@ -76,6 +81,68 @@ const renameName = ref('')
 const renameSaving = ref(false)
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
+let pollMode: 'none' | 'processing' | 'editing' = 'none'
+let ooRefreshTimers: Array<ReturnType<typeof setTimeout>> = []
+const openedOnlyOfficeSession = ref(false)
+
+const onlyOfficeAvailable = computed(
+  () =>
+    Boolean(appStore.info?.onlyoffice_enabled) &&
+    !authStore.isAnonymous &&
+    authStore.user?.username !== 'guest',
+)
+
+function canEditInOnlyOffice(file: FileItem): boolean {
+  return (
+    onlyOfficeAvailable.value &&
+    Boolean(props.document.writable) &&
+    !authStore.isImpersonating &&
+    !appStore.isBackingUp &&
+    !appStore.isRestoring &&
+    file.latest_version !== false &&
+    isOnlyOfficeEditable(file.name)
+  )
+}
+
+function canViewInOnlyOffice(file: FileItem): boolean {
+  return onlyOfficeAvailable.value && isOnlyOfficeViewable(file.name)
+}
+
+function openInOnlyOffice(file: FileItem, mode: 'edit' | 'view') {
+  const url = buildOnlyOfficeEditorUrl(props.document.id, file.id, mode)
+  openedOnlyOfficeSession.value = true
+  window.open(url, '_blank', 'noopener')
+}
+
+function clearOoRefreshTimers() {
+  for (const tmr of ooRefreshTimers) {
+    clearTimeout(tmr)
+  }
+  ooRefreshTimers = []
+}
+
+function onVisibilityOrFocusRefresh() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  const hasEditing = files.value.some((f) => (f.editing_users_count ?? 0) > 0)
+  if (!openedOnlyOfficeSession.value && !hasEditing) return
+  void loadFiles(true)
+  if (openedOnlyOfficeSession.value) {
+    clearOoRefreshTimers()
+    ooRefreshTimers.push(
+      setTimeout(() => {
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+          void loadFiles(true)
+        }
+      }, 12000),
+      setTimeout(() => {
+        openedOnlyOfficeSession.value = false
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+          void loadFiles(true)
+        }
+      }, 20000),
+    )
+  }
+}
 
 const sanitizedDescription = computed(() =>
   props.document.description ? DOMPurify.sanitize(props.document.description) : '',
@@ -103,39 +170,62 @@ watch(displayMode, (v) => {
   localStorage.setItem('fileDisplayMode', v)
 })
 
+function mergeFileList(list: FileItem[]): FileItem[] {
+  const prevById = new Map(files.value.map((f) => [f.id, f]))
+  const now = Date.now()
+  return list.map((f) => {
+    const prev = prevById.get(f.id)
+    const unchanged = prev && prev.size === f.size && prev.processing === f.processing && prev.version === f.version
+    return { ...f, thumbTimestamp: unchanged ? prev.thumbTimestamp : now }
+  })
+}
+
 function syncPoll() {
   const hasProc = files.value.some((f) => f.processing)
-  if (hasProc && !pollTimer) {
-    pollTimer = setInterval(async () => {
-      try {
-        const list = await listFiles(props.document.id)
-        files.value = list.map((f) => ({ ...f, thumbTimestamp: Date.now() }))
-        if (!list.some((f) => f.processing) && pollTimer) {
-          clearInterval(pollTimer)
-          pollTimer = null
-        }
-      } catch {
-        // Ignore
-      }
-    }, 3000)
-  } else if (!hasProc && pollTimer) {
+  const hasEditing = files.value.some((f) => (f.editing_users_count ?? 0) > 0)
+  const targetMode: 'none' | 'processing' | 'editing' = hasProc ? 'processing' : hasEditing ? 'editing' : 'none'
+
+  if (targetMode === pollMode) return
+  if (pollTimer) {
     clearInterval(pollTimer)
     pollTimer = null
   }
+  pollMode = targetMode
+
+  if (targetMode === 'none') return
+  const intervalMs = targetMode === 'processing' ? 3000 : 10000
+  pollTimer = setInterval(async () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    try {
+      const list = await listFiles(props.document.id)
+      files.value = mergeFileList(list)
+      syncPoll()
+    } catch {
+      // Ignore
+    }
+  }, intervalMs)
 }
 
-async function loadFiles() {
-  loadingFiles.value = true
+async function loadFiles(silent = false) {
+  if (!silent) {
+    loadingFiles.value = true
+  }
   try {
     const list = await listFiles(props.document.id)
-    files.value = list.map((f) => ({ ...f, thumbTimestamp: Date.now() }))
-    thumbErrors.value = new Set()
+    files.value = silent ? mergeFileList(list) : list.map((f) => ({ ...f, thumbTimestamp: Date.now() }))
+    if (!silent) {
+      thumbErrors.value = new Set()
+    }
     emit('files-updated', list.length)
     syncPoll()
   } catch {
-    files.value = []
+    if (!silent) {
+      files.value = []
+    }
   } finally {
-    loadingFiles.value = false
+    if (!silent) {
+      loadingFiles.value = false
+    }
   }
 }
 
@@ -224,12 +314,26 @@ watch(
 onMounted(() => {
   directory.ensureLoaded()
   loadFiles()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('focus', onVisibilityOrFocusRefresh)
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityOrFocusRefresh)
+  }
 })
 
 onBeforeUnmount(() => {
   if (pollTimer) {
     clearInterval(pollTimer)
     pollTimer = null
+  }
+  pollMode = 'none'
+  clearOoRefreshTimers()
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('focus', onVisibilityOrFocusRefresh)
+  }
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onVisibilityOrFocusRefresh)
   }
 })
 
@@ -521,6 +625,14 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
           <span>{{ formatFileSize(file.size) }}</span>
           <span>{{ file.version_label || `v${(file.version ?? 0) + 1}.0` }}</span>
         </div>
+        <div v-if="(file.editing_users_count ?? 0) > 0" class="file-editing-row">
+          <Tag
+            :value="t('onlyoffice.editing_users_badge', { count: file.editing_users_count })"
+            icon="pi pi-users"
+            severity="warn"
+            data-testid="doc-file-editing-badge"
+          />
+        </div>
         <div class="file-actions">
           <Button
             icon="pi pi-eye"
@@ -531,6 +643,28 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
             :title="t('open')"
             data-testid="doc-file-preview-btn"
             @click="openPreview(file)"
+          />
+          <Button
+            v-if="canEditInOnlyOffice(file)"
+            icon="pi pi-file-edit"
+            severity="success"
+            text
+            rounded
+            size="small"
+            :title="t('onlyoffice.edit_online')"
+            data-testid="doc-file-onlyoffice-edit-btn"
+            @click="openInOnlyOffice(file, 'edit')"
+          />
+          <Button
+            v-if="canViewInOnlyOffice(file)"
+            icon="pi pi-desktop"
+            severity="info"
+            text
+            rounded
+            size="small"
+            :title="t('onlyoffice.view_in_onlyoffice')"
+            data-testid="doc-file-onlyoffice-view-btn"
+            @click="openInOnlyOffice(file, 'view')"
           />
           <a
             v-if="allowDownload(file)"
@@ -638,12 +772,42 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
                 :style="{ color: getFileIconColor(file.mimetype, file.name), marginRight: '6px' }"
               />
               <span>{{ file.name }}</span>
+              <Tag
+                v-if="(file.editing_users_count ?? 0) > 0"
+                :value="t('onlyoffice.editing_users_badge', { count: file.editing_users_count })"
+                icon="pi pi-users"
+                severity="warn"
+                style="margin-left: 6px;"
+                data-testid="doc-file-editing-badge"
+              />
             </td>
             <td>{{ file.mimetype }}</td>
             <td>{{ formatFileSize(file.size) }}</td>
             <td>{{ file.version_label || `v${(file.version ?? 0) + 1}.0` }}</td>
             <td style="text-align: right; white-space: nowrap;">
               <Button icon="pi pi-eye" severity="secondary" text rounded size="small" @click="openPreview(file)" />
+              <Button
+                v-if="canEditInOnlyOffice(file)"
+                icon="pi pi-file-edit"
+                severity="success"
+                text
+                rounded
+                size="small"
+                :title="t('onlyoffice.edit_online')"
+                data-testid="doc-file-onlyoffice-edit-btn"
+                @click="openInOnlyOffice(file, 'edit')"
+              />
+              <Button
+                v-if="canViewInOnlyOffice(file)"
+                icon="pi pi-desktop"
+                severity="info"
+                text
+                rounded
+                size="small"
+                :title="t('onlyoffice.view_in_onlyoffice')"
+                data-testid="doc-file-onlyoffice-view-btn"
+                @click="openInOnlyOffice(file, 'view')"
+              />
               <a v-if="allowDownload(file)" :href="fileDataUrl(file.id, { download: true })" target="_blank" rel="noopener">
                 <Button icon="pi pi-download" severity="secondary" text rounded size="small" />
               </a>
@@ -856,6 +1020,11 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
   justify-content: space-between;
   font-size: 0.76rem;
   color: var(--fbv-text-muted);
+}
+
+.file-editing-row {
+  display: flex;
+  justify-content: center;
 }
 
 .file-actions {

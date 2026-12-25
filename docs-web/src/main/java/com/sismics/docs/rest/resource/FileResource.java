@@ -627,7 +627,12 @@ public class FileResource extends BaseResource {
         FileDao fileDao = new FileDao();
         JsonArrayBuilder files = Json.createArrayBuilder();
         for (File fileDb : fileDao.getByDocumentId(principal.getId(), documentId)) {
-            files.add(RestUtil.fileToJsonObjectBuilder(fileDb));
+            JsonObjectBuilder fb = RestUtil.fileToJsonObjectBuilder(fileDb);
+            if (Strings.isNullOrEmpty(shareId)) {
+                fb.add("editing_users_count",
+                        com.sismics.docs.core.util.OnlyOfficeSessionTracker.getEditingUserCount(fileDb.getId()));
+            }
+            files.add(fb);
         }
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("files", files);
@@ -920,6 +925,7 @@ public class FileResource extends BaseResource {
         fileDeletedAsyncEvent.setDucumentId(file.getDocumentId());
         fileDeletedAsyncEvent.setFileSize(file.getSize());
         ThreadLocalContext.get().addAsyncEvent(fileDeletedAsyncEvent);
+        com.sismics.docs.core.util.OnlyOfficeSessionTracker.clearSession(file.getId());
         
         if (file.getDocumentId() != null) {
             // Raise a new document updated

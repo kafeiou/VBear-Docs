@@ -21,12 +21,14 @@ import {
   deleteSystemWebhook,
   getNotificationConfig,
   getOcrConfig,
+  getOnlyOfficeConfig,
   getSmtpConfig,
   getWorkflowManagerGroups,
   listSystemWebhooks,
   lockFileEncryptMode,
   saveNotificationConfig,
   saveOcrConfig,
+  saveOnlyOfficeConfig,
   saveSmtpConfig,
   saveWatermarkConfig,
   saveWorkflowManagerGroups,
@@ -38,6 +40,7 @@ import {
   setRobotsIndexing,
   setWebhookAllowLoopback,
   testAiOcrConnection,
+  testOnlyOfficeConnection,
   testSmtpConfig,
   testTesseract,
   updateGeneralConfig,
@@ -46,6 +49,8 @@ import {
   type AiOcrTestResult,
   type NotificationConfigData,
   type OcrConfigData,
+  type OnlyOfficeConfigData,
+  type OnlyOfficeTestResult,
   type SmtpConfigData,
   type SystemWebhookItem,
   type TesseractTestResult,
@@ -127,6 +132,34 @@ const ocrTestResult = ref<AiOcrTestResult | null>(null)
 const tesseractTesting = ref(false)
 const tesseractTestResult = ref<TesseractTestResult | null>(null)
 const ocrSaving = ref(false)
+
+// OnlyOffice Document Server
+const ooConfig = ref<OnlyOfficeConfigData | null>(null)
+const ooTesting = ref(false)
+const ooSaving = ref(false)
+const ooTestResult = ref<OnlyOfficeTestResult | null>(null)
+const ooMixedContentWarning = computed(() => {
+  if (typeof window === 'undefined' || !ooConfig.value) return false
+  const pub = (ooConfig.value.public_url || '').trim().toLowerCase()
+  return window.location.protocol === 'https:' && pub.startsWith('http://')
+})
+function isLoopbackUrl(raw: string): boolean {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return false
+  try {
+    const h = new URL(trimmed).hostname.toLowerCase()
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]'
+  } catch {
+    return false
+  }
+}
+const ooLocalhostCallbackWarning = computed(() => {
+  if (!ooConfig.value) return false
+  const pub = (ooConfig.value.public_url || '').trim()
+  if (!pub || isLoopbackUrl(pub)) return false
+  const effCb = (ooConfig.value.callback_url || '').trim() || (general.base_url || '').trim()
+  return isLoopbackUrl(effCb)
+})
 
 // Watermark
 const watermark = reactive({
@@ -472,6 +505,84 @@ async function handleSaveOcr() {
   }
 }
 
+async function handleTestOnlyOffice(): Promise<OnlyOfficeTestResult> {
+  if (!ooConfig.value) return { ok: false, error: 'OnlyOffice config not loaded' }
+  ooTesting.value = true
+  ooTestResult.value = null
+  try {
+    const res = await testOnlyOfficeConnection({
+      public_url: ooConfig.value.public_url.trim(),
+      internal_url: ooConfig.value.internal_url.trim(),
+      jwt_secret: ooConfig.value.jwt_secret || '',
+      clear_jwt_secret: Boolean(ooConfig.value.clear_jwt_secret),
+      trust_self_signed: ooConfig.value.trust_self_signed,
+    })
+    ooTestResult.value = res
+    return res
+  } catch (err) {
+    const res: OnlyOfficeTestResult = { ok: false, error: extractApiError(err).message }
+    ooTestResult.value = res
+    return res
+  } finally {
+    ooTesting.value = false
+  }
+}
+
+async function persistOnlyOffice(targetEnabled: boolean) {
+  if (!ooConfig.value || ooSaving.value) return
+  ooSaving.value = true
+  try {
+    if (targetEnabled) {
+      const check = await handleTestOnlyOffice()
+      if (!check.ok) {
+        toast.add({
+          severity: 'error',
+          summary: t('settings.config.onlyoffice_test_failed'),
+          detail: check.error || t('settings.config.onlyoffice_enable_blocked'),
+          life: 6000,
+        })
+        return
+      }
+    }
+
+    const res = await saveOnlyOfficeConfig({
+      enabled: targetEnabled,
+      public_url: ooConfig.value.public_url.trim(),
+      internal_url: ooConfig.value.internal_url.trim(),
+      callback_url: ooConfig.value.callback_url.trim(),
+      jwt_secret: ooConfig.value.jwt_secret || '',
+      clear_jwt_secret: Boolean(ooConfig.value.clear_jwt_secret),
+      trust_self_signed: ooConfig.value.trust_self_signed,
+    })
+    ooConfig.value.enabled = res.enabled
+    if (ooConfig.value.clear_jwt_secret) {
+      ooConfig.value.jwt_secret_set = false
+      ooConfig.value.clear_jwt_secret = false
+    } else if (ooConfig.value.jwt_secret) {
+      ooConfig.value.jwt_secret_set = true
+      ooConfig.value.jwt_secret = ''
+    }
+    if (res.version) {
+      ooTestResult.value = { ok: true, version: res.version }
+    }
+    await appStore.refresh()
+    showSavedToast(t('settings.config.onlyoffice_saved'))
+  } catch (err) {
+    showErrorToast(err)
+  } finally {
+    ooSaving.value = false
+  }
+}
+
+async function toggleOnlyOffice(enabled: boolean) {
+  await persistOnlyOffice(enabled)
+}
+
+async function handleSaveOnlyOffice() {
+  if (!ooConfig.value) return
+  await persistOnlyOffice(Boolean(app.value?.onlyoffice_enabled))
+}
+
 function handleLockFileEncrypt(enabled: boolean) {
   const modeText = enabled
     ? t('settings.config.file_encrypt_mode_encrypted')
@@ -687,6 +798,7 @@ onMounted(async () => {
     listGroups().then((res) => { allGroups.value = res }).catch(() => {}),
     getWorkflowManagerGroups().then((ids) => { wfManagerGroupIds.value = ids }).catch(() => {}),
     getOcrConfig().then((cfg) => { ocrConfig.value = cfg }).catch(() => {}),
+    getOnlyOfficeConfig().then((cfg) => { ooConfig.value = cfg }).catch(() => {}),
     fetchThemeInfo().then((th) => {
       themeForm.name = th.name || 'VBear'
       themeForm.color = th.color || '#0f766e'
@@ -1039,6 +1151,188 @@ onUnmounted(() => {
 
         <div class="form-actions">
           <Button type="submit" :label="t('save')" icon="pi pi-save" size="small" :loading="ocrSaving" />
+        </div>
+      </form>
+    </section>
+
+    <!-- 5b. OnlyOffice Online Document Editing -->
+    <section class="cfg-card" data-testid="config-onlyoffice">
+      <div class="section-head">
+        <h2 v-html="DOMPurify.sanitize(t('settings.config.title_onlyoffice'))" />
+        <Tag
+          v-if="app"
+          :value="app.onlyoffice_enabled ? t('enabled') : t('disabled')"
+          :severity="app.onlyoffice_enabled ? 'success' : 'secondary'"
+          data-testid="onlyoffice-status-tag"
+        />
+      </div>
+      <p class="desc-text">{{ t('settings.config.message_onlyoffice') }}</p>
+      <div v-if="app" class="btn-row">
+        <Button
+          v-if="!app.onlyoffice_enabled"
+          :label="t('settings.config.enable_onlyoffice')"
+          icon="pi pi-file-edit"
+          size="small"
+          :loading="ooSaving || ooTesting"
+          data-testid="onlyoffice-enable-btn"
+          @click="toggleOnlyOffice(true)"
+        />
+        <Button
+          v-else
+          :label="t('settings.config.disable_onlyoffice')"
+          icon="pi pi-power-off"
+          severity="danger"
+          size="small"
+          :loading="ooSaving"
+          data-testid="onlyoffice-disable-btn"
+          @click="toggleOnlyOffice(false)"
+        />
+      </div>
+
+      <form v-if="ooConfig" class="cfg-form sub-panel" @submit.prevent="handleSaveOnlyOffice">
+        <div class="form-row">
+          <label for="oo-public-url" class="form-label">{{ t('settings.config.onlyoffice_public_url') }}</label>
+          <div class="form-col">
+            <div class="inline-pair">
+              <InputText
+                id="oo-public-url"
+                v-model="ooConfig.public_url"
+                fluid
+                placeholder="https://office.example.com"
+                data-testid="onlyoffice-public-url-input"
+              />
+              <Button
+                type="button"
+                :label="t('settings.config.onlyoffice_test_connection')"
+                icon="pi pi-bolt"
+                severity="secondary"
+                outlined
+                size="small"
+                :loading="ooTesting"
+                data-testid="onlyoffice-test-btn"
+                @click="handleTestOnlyOffice"
+              />
+            </div>
+            <small class="help-text">{{ t('settings.config.onlyoffice_public_url_help') }}</small>
+          </div>
+        </div>
+
+        <Message
+          v-if="ooMixedContentWarning"
+          severity="warn"
+          :closable="false"
+          data-testid="onlyoffice-mixed-content-warn"
+        >
+          <div>
+            <strong>{{ t('settings.config.onlyoffice_mixed_content_title') }}</strong>
+            <div>{{ t('settings.config.onlyoffice_mixed_content_warning') }}</div>
+            <small class="help-text">{{ t('settings.config.onlyoffice_mixed_content_proxy_hint') }}</small>
+          </div>
+        </Message>
+
+        <div class="form-row">
+          <label for="oo-internal-url" class="form-label">{{ t('settings.config.onlyoffice_internal_url') }}</label>
+          <div class="form-col">
+            <InputText
+              id="oo-internal-url"
+              v-model="ooConfig.internal_url"
+              fluid
+              placeholder="http://onlyoffice"
+              data-testid="onlyoffice-internal-url-input"
+            />
+            <small class="help-text">{{ t('settings.config.onlyoffice_internal_url_help') }}</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label for="oo-callback-url" class="form-label">{{ t('settings.config.onlyoffice_callback_url') }}</label>
+          <div class="form-col">
+            <InputText
+              id="oo-callback-url"
+              v-model="ooConfig.callback_url"
+              fluid
+              placeholder="http://vbear-docs:8080"
+              data-testid="onlyoffice-callback-url-input"
+            />
+            <small class="help-text">{{ t('settings.config.onlyoffice_callback_url_help') }}</small>
+          </div>
+        </div>
+
+        <Message
+          v-if="ooLocalhostCallbackWarning"
+          severity="warn"
+          :closable="false"
+          data-testid="onlyoffice-localhost-callback-warn"
+        >
+          <div>
+            <strong>{{ t('settings.config.onlyoffice_localhost_callback_title') }}</strong>
+            <div>{{ t('settings.config.onlyoffice_localhost_callback_warning') }}</div>
+          </div>
+        </Message>
+
+        <div class="form-row">
+          <label for="oo-jwt-secret" class="form-label">{{ t('settings.config.onlyoffice_jwt_secret') }}</label>
+          <div class="form-col">
+            <div class="inline-pair">
+              <Password
+                input-id="oo-jwt-secret"
+                v-model="ooConfig.jwt_secret"
+                :feedback="false"
+                toggle-mask
+                fluid
+                data-testid="onlyoffice-jwt-secret-input"
+                :input-props="{ autocomplete: 'new-password' }"
+                :placeholder="ooConfig.jwt_secret_set && !ooConfig.clear_jwt_secret ? t('settings.config.onlyoffice_jwt_secret_saved') : t('settings.config.onlyoffice_jwt_secret_placeholder')"
+              />
+              <Button
+                v-if="ooConfig.jwt_secret_set && !ooConfig.clear_jwt_secret"
+                type="button"
+                :label="t('settings.config.onlyoffice_clear_jwt_secret')"
+                severity="secondary"
+                outlined
+                size="small"
+                @click="ooConfig.clear_jwt_secret = true; ooConfig.jwt_secret = ''"
+              />
+            </div>
+            <small class="help-text">{{ t('settings.config.onlyoffice_jwt_secret_help') }}</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <span class="form-label" />
+          <div class="form-col">
+            <label class="check-label">
+              <Checkbox v-model="ooConfig.trust_self_signed" binary data-testid="onlyoffice-trust-ssl-checkbox" />
+              <span>{{ t('settings.config.onlyoffice_trust_self_signed') }}</span>
+            </label>
+            <small class="help-text">{{ t('settings.config.onlyoffice_trust_self_signed_help') }}</small>
+          </div>
+        </div>
+
+        <Message
+          v-if="ooTestResult"
+          :severity="ooTestResult.ok ? 'success' : 'error'"
+          :closable="false"
+          data-testid="onlyoffice-test-result"
+        >
+          <span v-if="ooTestResult.ok">
+            <strong>{{ t('settings.config.onlyoffice_test_success') }}</strong>
+            <span v-if="ooTestResult.version"> — OnlyOffice v{{ ooTestResult.version }}</span>
+          </span>
+          <span v-else>
+            <strong>{{ t('settings.config.onlyoffice_test_failed') }}:</strong> {{ ooTestResult.error }}
+          </span>
+        </Message>
+
+        <div class="form-actions">
+          <Button
+            type="submit"
+            :label="t('save')"
+            icon="pi pi-save"
+            size="small"
+            :loading="ooSaving"
+            data-testid="onlyoffice-save-btn"
+          />
         </div>
       </form>
     </section>

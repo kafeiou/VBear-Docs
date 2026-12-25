@@ -13,6 +13,7 @@ export interface FileItem {
   document_id?: string
   latest_version?: boolean
   storage_path?: string
+  editing_users_count?: number
   thumbTimestamp?: number
 }
 

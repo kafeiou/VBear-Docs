@@ -27,6 +27,8 @@ export interface AppInfo {
   global_storage_current?: number
   guest_login?: boolean
   default_language: string
+  onlyoffice_enabled?: boolean
+  onlyoffice_public_url?: string
   file_encrypt?: boolean
   file_encrypt_locked?: boolean
   file_download?: boolean

@@ -123,6 +123,7 @@ public class AppResource extends BaseResource {
         Boolean guestLogin = Boolean.FALSE;
         Boolean ocrEnabled = ConfigUtil.getConfigBooleanValue(ConfigType.OCR_ENABLED, false);
         ConfigUtil.OcrConfig ocrConfig = ConfigUtil.getOcrConfig();
+        ConfigUtil.OnlyOfficeConfig onlyOfficeConfig = ConfigUtil.getOnlyOfficeConfig();
         String defaultLanguage = ConfigUtil.getConfigStringValue(ConfigType.DEFAULT_LANGUAGE);
         UserDao userDao = new UserDao();
         DocumentDao documentDao = new DocumentDao();
@@ -144,6 +145,8 @@ public class AppResource extends BaseResource {
                 .add("guest_login", guestLogin)
                 .add("ocr_enabled", ocrEnabled)
                 .add("ocr_engine", ocrConfig.getEngine())
+                .add("onlyoffice_enabled", onlyOfficeConfig.isOperational())
+                .add("onlyoffice_public_url", onlyOfficeConfig.isOperational() ? onlyOfficeConfig.getPublicUrl() : "")
                 .add("default_language", defaultLanguage)
                 .add("base_url", ConfigUtil.getBaseUrl())
                 .add("file_delete", ConfigUtil.isFileDelete())
@@ -422,6 +425,147 @@ public class AppResource extends BaseResource {
                 .add("version", result.getVersion())
                 .add("languages", langsArray)
                 .add("error", result.getError());
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Get OnlyOffice Document Server configuration (admin only; never returns plaintext JWT secret).
+     */
+    @GET
+    @Path("onlyoffice")
+    public Response getOnlyOfficeConfig() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        ConfigUtil.OnlyOfficeConfig cfg = ConfigUtil.getOnlyOfficeConfig();
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("enabled", cfg.isEnabled())
+                .add("public_url", cfg.getPublicUrl())
+                .add("internal_url", cfg.getInternalUrl())
+                .add("callback_url", cfg.getCallbackUrl())
+                .add("jwt_secret_set", cfg.isJwtSecretSet())
+                .add("trust_self_signed", cfg.isTrustSelfSigned());
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Test connectivity, SSL (respecting trust_self_signed), and HS256 JWT secret match against OnlyOffice Document Server.
+     */
+    @POST
+    @Path("onlyoffice/test")
+    public Response testOnlyOfficeConnection(
+            @FormParam("public_url") String publicUrl,
+            @FormParam("internal_url") String internalUrl,
+            @FormParam("jwt_secret") String jwtSecret,
+            @FormParam("clear_jwt_secret") Boolean clearJwtSecret,
+            @FormParam("trust_self_signed") Boolean trustSelfSigned) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        ConfigUtil.OnlyOfficeConfig current = ConfigUtil.getOnlyOfficeConfig();
+        String effectivePublicUrl = publicUrl != null ? publicUrl.trim() : current.getPublicUrl();
+        String effectiveInternalUrl = internalUrl != null ? internalUrl.trim() : current.getInternalUrl();
+        String effectiveSecret = Boolean.TRUE.equals(clearJwtSecret)
+                ? ""
+                : (!Strings.isNullOrEmpty(jwtSecret) ? jwtSecret.trim() : current.getJwtSecret());
+        boolean effectiveTrust = trustSelfSigned != null ? trustSelfSigned : current.isTrustSelfSigned();
+
+        com.sismics.docs.core.service.OnlyOfficeService.TestResult result =
+                com.sismics.docs.core.service.OnlyOfficeService.testConnection(
+                        effectivePublicUrl, effectiveInternalUrl, effectiveSecret, effectiveTrust);
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("ok", result.isOk())
+                .add("version", result.getVersion())
+                .add("error", result.getError());
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Save OnlyOffice Document Server configuration.
+     * When enabled=true, enforces live healthcheck + HS256 JWT verification before persisting.
+     */
+    @POST
+    @Path("onlyoffice")
+    public Response updateOnlyOfficeConfig(
+            @FormParam("enabled") Boolean enabled,
+            @FormParam("public_url") String publicUrl,
+            @FormParam("internal_url") String internalUrl,
+            @FormParam("callback_url") String callbackUrl,
+            @FormParam("jwt_secret") String jwtSecret,
+            @FormParam("clear_jwt_secret") Boolean clearJwtSecret,
+            @FormParam("trust_self_signed") Boolean trustSelfSigned) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        boolean targetEnabled = Boolean.TRUE.equals(enabled);
+        ConfigUtil.OnlyOfficeConfig current = ConfigUtil.getOnlyOfficeConfig();
+
+        String normalizedPublic;
+        String normalizedInternal;
+        String normalizedCallback;
+        try {
+            normalizedPublic = com.sismics.docs.core.service.OnlyOfficeService.validateAndNormalizeUrl(
+                    publicUrl != null ? publicUrl : current.getPublicUrl(), "public_url", targetEnabled);
+            normalizedInternal = com.sismics.docs.core.service.OnlyOfficeService.validateAndNormalizeUrl(
+                    internalUrl != null ? internalUrl : current.getInternalUrl(), "internal_url", false);
+            normalizedCallback = com.sismics.docs.core.service.OnlyOfficeService.validateAndNormalizeUrl(
+                    callbackUrl != null ? callbackUrl : current.getCallbackUrl(), "callback_url", false);
+        } catch (IllegalArgumentException e) {
+            throw new ClientException("ValidationError", e.getMessage());
+        }
+
+        String effectiveSecret;
+        if (Boolean.TRUE.equals(clearJwtSecret)) {
+            effectiveSecret = "";
+        } else if (!Strings.isNullOrEmpty(jwtSecret)) {
+            try {
+                effectiveSecret = com.sismics.docs.core.service.OnlyOfficeService.validateJwtSecret(jwtSecret);
+            } catch (IllegalArgumentException e) {
+                throw new ClientException("ValidationError", e.getMessage());
+            }
+        } else {
+            effectiveSecret = current.getJwtSecret();
+        }
+        boolean effectiveTrust = trustSelfSigned != null ? trustSelfSigned : current.isTrustSelfSigned();
+
+        String verifiedVersion = "";
+        if (targetEnabled) {
+            if (effectiveSecret.isEmpty()) {
+                throw new ClientException("ValidationError", "JWT secret is required when enabling OnlyOffice");
+            }
+            com.sismics.docs.core.service.OnlyOfficeService.TestResult testResult =
+                    com.sismics.docs.core.service.OnlyOfficeService.testConnection(
+                            normalizedPublic, normalizedInternal, effectiveSecret, effectiveTrust);
+            if (!testResult.isOk()) {
+                throw new ClientException("OnlyOfficeTestFailed", testResult.getError());
+            }
+            verifiedVersion = testResult.getVersion();
+        }
+
+        ConfigDao configDao = new ConfigDao();
+        configDao.update(ConfigType.ONLYOFFICE_ENABLED, Boolean.toString(targetEnabled));
+        configDao.update(ConfigType.ONLYOFFICE_PUBLIC_URL, normalizedPublic);
+        configDao.update(ConfigType.ONLYOFFICE_INTERNAL_URL, normalizedInternal);
+        configDao.update(ConfigType.ONLYOFFICE_CALLBACK_URL, normalizedCallback);
+        if (Boolean.TRUE.equals(clearJwtSecret)) {
+            configDao.update(ConfigType.ONLYOFFICE_JWT_SECRET, "");
+        } else if (!Strings.isNullOrEmpty(jwtSecret)) {
+            configDao.update(ConfigType.ONLYOFFICE_JWT_SECRET, ConfigUtil.encryptOnlyOfficeSecret(effectiveSecret));
+        }
+        configDao.update(ConfigType.ONLYOFFICE_TRUST_SELF_SIGNED, Boolean.toString(effectiveTrust));
+        ConfigUtil.resetCache();
+
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("enabled", targetEnabled)
+                .add("version", verifiedVersion);
         return Response.ok().entity(response.build()).build();
     }
 
