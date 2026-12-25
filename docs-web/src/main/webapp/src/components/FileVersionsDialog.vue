@@ -17,15 +17,17 @@ import {
   uploadFile,
   type FileItem,
 } from '@/api/file'
+import type { DocumentDetail } from '@/api/document'
 import { extractApiError } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import { formatDateTime, formatFileSize } from '@/utils/format'
+import { canDownloadFile, formatDateTime, formatFileSize } from '@/utils/format'
 import FileDiffModal from '@/components/FileDiffModal.vue'
 
 const props = defineProps<{
   visible: boolean
   file: FileItem | null
+  document?: DocumentDetail | null
   documentId?: string
   writable?: boolean
 }>()
@@ -305,6 +307,7 @@ async function handleDeleteVersion(ver: FileItem) {
               <div style="display: inline-flex; gap: 6px; align-items: center;">
                 <Button icon="pi pi-eye" size="small" severity="secondary" text :title="t('open')" @click="emit('open-file', ver)" />
                 <a
+                  v-if="canDownloadFile(appStore.info, authStore.user, ver, props.document)"
                   :href="fileDataUrl(ver.id, { download: true, silent: isPrivileged })"
                   target="_blank"
                   rel="noopener"

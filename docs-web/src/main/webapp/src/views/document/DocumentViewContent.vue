@@ -836,6 +836,7 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
     <FileVersionsDialog
       v-model:visible="versionsOpen"
       :file="versionsFile"
+      :document="document"
       :document-id="document.id"
       :writable="document.writable"
       @changed="loadFiles"
