@@ -265,11 +265,19 @@ public final class OnlyOfficeService {
         if (downloadUri.getUserInfo() != null && !downloadUri.getUserInfo().isEmpty()) {
             throw new SecurityException("Callback download URL must not include credentials");
         }
+        if (!Strings.isNullOrEmpty(downloadUri.getFragment())) {
+            throw new SecurityException("Callback download URL must not include fragment");
+        }
 
         boolean matchesInternal = !internalUrl.isEmpty() && matchesOrigin(downloadUri, URI.create(internalUrl));
         boolean matchesPublic = !publicUrl.isEmpty() && matchesOrigin(downloadUri, URI.create(publicUrl));
         if (!matchesInternal && !matchesPublic) {
             throw new SecurityException("Callback download URL host/port does not match configured OnlyOffice server");
+        }
+
+        String path = Strings.nullToEmpty(downloadUri.getPath());
+        if (!path.startsWith("/cache/files/")) {
+            throw new SecurityException("Callback download URL path is not allowed");
         }
         return downloadUri;
     }
