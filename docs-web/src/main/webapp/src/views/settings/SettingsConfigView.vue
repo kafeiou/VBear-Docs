@@ -19,6 +19,7 @@ import { listGroups, type GroupItem } from '@/api/group'
 import {
   createSystemWebhook,
   deleteSystemWebhook,
+  disableOnlyOffice,
   getNotificationConfig,
   getOcrConfig,
   getOnlyOfficeConfig,
@@ -505,7 +506,20 @@ async function handleSaveOcr() {
   }
 }
 
-async function handleTestOnlyOffice(): Promise<OnlyOfficeTestResult> {
+async function autoDisableOnlyOfficeOnFailure() {
+  if (!app.value?.onlyoffice_enabled) return
+  try {
+    await disableOnlyOffice()
+    if (ooConfig.value) {
+      ooConfig.value.enabled = false
+    }
+    await appStore.refresh()
+  } catch {
+    // Best-effort disable
+  }
+}
+
+async function handleTestOnlyOffice(autoDisableOnFail = true): Promise<OnlyOfficeTestResult> {
   if (!ooConfig.value) return { ok: false, error: 'OnlyOffice config not loaded' }
   ooTesting.value = true
   ooTestResult.value = null
@@ -518,10 +532,29 @@ async function handleTestOnlyOffice(): Promise<OnlyOfficeTestResult> {
       trust_self_signed: ooConfig.value.trust_self_signed,
     })
     ooTestResult.value = res
+    if (!res.ok && autoDisableOnFail && app.value?.onlyoffice_enabled) {
+      await autoDisableOnlyOfficeOnFailure()
+      toast.add({
+        severity: 'error',
+        summary: t('settings.config.onlyoffice_test_failed'),
+        detail: `${res.error || t('settings.config.onlyoffice_enable_blocked')} (${t('disabled')})`,
+        life: 6000,
+      })
+    }
     return res
   } catch (err) {
-    const res: OnlyOfficeTestResult = { ok: false, error: extractApiError(err).message }
+    const msg = extractApiError(err).message
+    const res: OnlyOfficeTestResult = { ok: false, error: msg }
     ooTestResult.value = res
+    if (autoDisableOnFail && app.value?.onlyoffice_enabled) {
+      await autoDisableOnlyOfficeOnFailure()
+      toast.add({
+        severity: 'error',
+        summary: t('settings.config.onlyoffice_test_failed'),
+        detail: `${msg} (${t('disabled')})`,
+        life: 6000,
+      })
+    }
     return res
   } finally {
     ooTesting.value = false
@@ -533,12 +566,18 @@ async function persistOnlyOffice(targetEnabled: boolean) {
   ooSaving.value = true
   try {
     if (targetEnabled) {
-      const check = await handleTestOnlyOffice()
+      const check = await handleTestOnlyOffice(false)
       if (!check.ok) {
+        const wasEnabled = Boolean(app.value?.onlyoffice_enabled)
+        if (wasEnabled) {
+          await autoDisableOnlyOfficeOnFailure()
+        }
         toast.add({
           severity: 'error',
           summary: t('settings.config.onlyoffice_test_failed'),
-          detail: check.error || t('settings.config.onlyoffice_enable_blocked'),
+          detail: wasEnabled
+            ? `${check.error || t('settings.config.onlyoffice_enable_blocked')} (${t('disabled')})`
+            : (check.error || t('settings.config.onlyoffice_enable_blocked')),
           life: 6000,
         })
         return
@@ -568,6 +607,9 @@ async function persistOnlyOffice(targetEnabled: boolean) {
     await appStore.refresh()
     showSavedToast(t('settings.config.onlyoffice_saved'))
   } catch (err) {
+    if (targetEnabled && app.value?.onlyoffice_enabled) {
+      await autoDisableOnlyOfficeOnFailure()
+    }
     showErrorToast(err)
   } finally {
     ooSaving.value = false
@@ -580,7 +622,12 @@ async function toggleOnlyOffice(enabled: boolean) {
 
 async function handleSaveOnlyOffice() {
   if (!ooConfig.value) return
-  await persistOnlyOffice(Boolean(app.value?.onlyoffice_enabled))
+  await persistOnlyOffice(true)
+}
+
+async function handleSaveOnlyOfficeDisabled() {
+  if (!ooConfig.value) return
+  await persistOnlyOffice(false)
 }
 
 function handleLockFileEncrypt(enabled: boolean) {
@@ -1210,7 +1257,7 @@ onUnmounted(() => {
                 size="small"
                 :loading="ooTesting"
                 data-testid="onlyoffice-test-btn"
-                @click="handleTestOnlyOffice"
+                @click="handleTestOnlyOffice(true)"
               />
             </div>
             <small class="help-text">{{ t('settings.config.onlyoffice_public_url_help') }}</small>
@@ -1324,14 +1371,25 @@ onUnmounted(() => {
           </span>
         </Message>
 
-        <div class="form-actions">
+        <div class="form-actions btn-row">
           <Button
             type="submit"
-            :label="t('save')"
+            :label="app?.onlyoffice_enabled ? t('save') : t('settings.config.save_and_enable_onlyoffice')"
             icon="pi pi-save"
             size="small"
-            :loading="ooSaving"
+            :loading="ooSaving || ooTesting"
             data-testid="onlyoffice-save-btn"
+          />
+          <Button
+            v-if="!app?.onlyoffice_enabled"
+            type="button"
+            :label="t('settings.config.save_disabled_onlyoffice')"
+            severity="secondary"
+            outlined
+            size="small"
+            :loading="ooSaving"
+            data-testid="onlyoffice-save-draft-btn"
+            @click="handleSaveOnlyOfficeDisabled"
           />
         </div>
       </form>

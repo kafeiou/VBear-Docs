@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "Kjo faqe hapet përmes HTTPS; shfletuesi do të bllokojë skriptet OnlyOffice nga HTTP.",
       "onlyoffice_mixed_content_proxy_hint": "Rekomandim: publikoni OnlyOffice me HTTPS përmes reverse proxy (p.sh. /onlyoffice/ me WebSocket Upgrade).",
       "onlyoffice_localhost_callback_title": "URL e kthimit përdor localhost ndërsa OnlyOffice është në tjetër host",
-      "onlyoffice_localhost_callback_warning": "Një server i largët OnlyOffice nuk mund të lidhet me localhost/127.0.0.1. Vendosni URL-në e kthimit VBear në një IP ose domen të arritshëm nga OnlyOffice."
+      "onlyoffice_localhost_callback_warning": "Një server i largët OnlyOffice nuk mund të lidhet me localhost/127.0.0.1. Vendosni URL-në e kthimit VBear në një IP ose domen të arritshëm nga OnlyOffice.",
+      "save_and_enable_onlyoffice": "Ruaj dhe aktivizo",
+      "save_disabled_onlyoffice": "Ruaj (i çaktivizuar)"
     },
     "menu_personal_settings": "Cilësimet personale",
     "menu_user_account": "Llogaria e përdoruesit",

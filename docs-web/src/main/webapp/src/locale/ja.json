@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "このページは HTTPS で開かれているため、HTTP の OnlyOffice スクリプト読み込みはブラウザによりブロックされます。",
       "onlyoffice_mixed_content_proxy_hint": "推奨: リバースプロキシ経由で同一ドメインの HTTPS パス（例: https://domain/onlyoffice/ -> http://127.0.0.1:8082/、WebSocket Upgrade 対応）として公開してください。",
       "onlyoffice_localhost_callback_title": "外部 OnlyOffice に対してコールバック URL が localhost になっています",
-      "onlyoffice_localhost_callback_warning": "別ホストの OnlyOffice サーバーは localhost / 127.0.0.1 に接続できないため「ダウンロード失敗」になります。VBear コールバック URL には OnlyOffice から到達可能な LAN IP またはホスト名を設定してください。"
+      "onlyoffice_localhost_callback_warning": "別ホストの OnlyOffice サーバーは localhost / 127.0.0.1 に接続できないため「ダウンロード失敗」になります。VBear コールバック URL には OnlyOffice から到達可能な LAN IP またはホスト名を設定してください。",
+      "save_and_enable_onlyoffice": "保存して有効化",
+      "save_disabled_onlyoffice": "無効のまま保存"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "アカウント",

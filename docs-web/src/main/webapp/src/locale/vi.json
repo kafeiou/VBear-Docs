@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "Hệ thống đang mở qua HTTPS nên trình duyệt sẽ chặn tải tập lệnh OnlyOffice từ URL HTTP.",
       "onlyoffice_mixed_content_proxy_hint": "Khuyến nghị: cấu hình reverse proxy HTTPS cùng tên miền (ví dụ: https://domain/onlyoffice/ -> http://127.0.0.1:8082/ có hỗ trợ WebSocket Upgrade).",
       "onlyoffice_localhost_callback_title": "URL gọi lại là localhost trong khi OnlyOffice ở máy chủ khác",
-      "onlyoffice_localhost_callback_warning": "Máy chủ OnlyOffice từ xa không thể kết nối tới localhost/127.0.0.1 để tải tệp hoặc gửi callback. Hãy đặt URL gọi lại VBear thành IP nội bộ hoặc tên miền mà OnlyOffice truy cập được."
+      "onlyoffice_localhost_callback_warning": "Máy chủ OnlyOffice từ xa không thể kết nối tới localhost/127.0.0.1 để tải tệp hoặc gửi callback. Hãy đặt URL gọi lại VBear thành IP nội bộ hoặc tên miền mà OnlyOffice truy cập được.",
+      "save_and_enable_onlyoffice": "Lưu & Bật",
+      "save_disabled_onlyoffice": "Chỉ lưu (Giữ tắt)"
     },
     "menu_personal_settings": "Cài đặt cá nhân",
     "menu_user_account": "Tài khoản người dùng",

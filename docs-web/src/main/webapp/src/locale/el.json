@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "Η σελίδα φορτώνεται μέσω HTTPS· ο περιηγητής θα μπλοκάρει σενάρια OnlyOffice από HTTP.",
       "onlyoffice_mixed_content_proxy_hint": "Πρόταση: δημοσιεύστε το OnlyOffice μέσω HTTPS reverse proxy (π.χ. /onlyoffice/ με WebSocket Upgrade).",
       "onlyoffice_localhost_callback_title": "Το URL επιστροφής χρησιμοποιεί localhost ενώ το OnlyOffice είναι σε άλλο διακομιστή",
-      "onlyoffice_localhost_callback_warning": "Ένας απομακρυσμένος διακομιστής OnlyOffice δεν μπορεί να συνδεθεί στο localhost/127.0.0.1. Ορίστε στο URL επιστροφής VBear μια IP ή όνομα κεντρικού υπολογιστή προσβάσιμο από το OnlyOffice."
+      "onlyoffice_localhost_callback_warning": "Ένας απομακρυσμένος διακομιστής OnlyOffice δεν μπορεί να συνδεθεί στο localhost/127.0.0.1. Ορίστε στο URL επιστροφής VBear μια IP ή όνομα κεντρικού υπολογιστή προσβάσιμο από το OnlyOffice.",
+      "save_and_enable_onlyoffice": "Αποθήκευση & ενεργοποίηση",
+      "save_disabled_onlyoffice": "Αποθήκευση (ανενεργό)"
     },
     "menu_personal_settings": "Προσωπικές ρυθμίσεις",
     "menu_user_account": "Λογαριασμός χρήστη",

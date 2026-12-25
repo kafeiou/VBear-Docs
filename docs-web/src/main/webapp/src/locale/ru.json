@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "Сайт открыт по HTTPS; браузер заблокирует загрузку скриптов OnlyOffice по HTTP.",
       "onlyoffice_mixed_content_proxy_hint": "Рекомендация: настройте обратный прокси по HTTPS (например, /onlyoffice/ с поддержкой WebSocket Upgrade).",
       "onlyoffice_localhost_callback_title": "URL обратного вызова указывает на localhost при внешнем OnlyOffice",
-      "onlyoffice_localhost_callback_warning": "Удалённый сервер OnlyOffice не сможет подключиться к localhost/127.0.0.1. Укажите в URL обратного вызова VBear IP-адрес или домен, доступный с сервера OnlyOffice."
+      "onlyoffice_localhost_callback_warning": "Удалённый сервер OnlyOffice не сможет подключиться к localhost/127.0.0.1. Укажите в URL обратного вызова VBear IP-адрес или домен, доступный с сервера OnlyOffice.",
+      "save_and_enable_onlyoffice": "Сохранить и включить",
+      "save_disabled_onlyoffice": "Сохранить (откл.)"
     },
     "menu_personal_settings": "Персональные настройки",
     "menu_user_account": "Учетная запись пользователя",

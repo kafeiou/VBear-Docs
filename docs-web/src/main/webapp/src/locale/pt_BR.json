@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "Este site é acessado via HTTPS; os navegadores bloquearão scripts OnlyOffice em HTTP.",
       "onlyoffice_mixed_content_proxy_hint": "Recomendação: exponha o OnlyOffice em HTTPS via proxy reverso (ex.: /onlyoffice/ com cabeçalhos WebSocket Upgrade).",
       "onlyoffice_localhost_callback_title": "URL de callback usa localhost com OnlyOffice em outro host",
-      "onlyoffice_localhost_callback_warning": "Um servidor OnlyOffice remoto não consegue acessar localhost/127.0.0.1. Defina a URL de callback do VBear como um IP ou domínio acessível pelo OnlyOffice."
+      "onlyoffice_localhost_callback_warning": "Um servidor OnlyOffice remoto não consegue acessar localhost/127.0.0.1. Defina a URL de callback do VBear como um IP ou domínio acessível pelo OnlyOffice.",
+      "save_and_enable_onlyoffice": "Salvar e ativar",
+      "save_disabled_onlyoffice": "Salvar (desativado)"
     },
     "menu_personal_settings": "Configurações pessoais",
     "menu_user_account": "Conta de usuário",

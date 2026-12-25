@@ -751,7 +751,9 @@
       "onlyoffice_mixed_content_warning": "目前系統透過 HTTPS 開啟，瀏覽器將會封鎖載入 HTTP 協定的 OnlyOffice 編輯器腳本。",
       "onlyoffice_mixed_content_proxy_hint": "建議：透過現有反向代理掛載同網域 HTTPS 子路徑（例如 https://您的網域/onlyoffice/ 轉發至 http://127.0.0.1:8082/ 並開啟 WebSocket Upgrade）。",
       "onlyoffice_localhost_callback_title": "回呼網址為 localhost，但 OnlyOffice 位於另一台主機",
-      "onlyoffice_localhost_callback_warning": "遠端 OnlyOffice 伺服器無法連回 localhost / 127.0.0.1 下載檔案或回傳存檔，將導致「下載失敗」。請將「VBear 回呼網址」改填 OnlyOffice 連得到的本機內網 IP 或網域（例如 http://10.x.x.x:8080 或 https://vbear.example.com）。"
+      "onlyoffice_localhost_callback_warning": "遠端 OnlyOffice 伺服器無法連回 localhost / 127.0.0.1 下載檔案或回傳存檔，將導致「下載失敗」。請將「VBear 回呼網址」改填 OnlyOffice 連得到的本機內網 IP 或網域（例如 http://10.x.x.x:8080 或 https://vbear.example.com）。",
+      "save_and_enable_onlyoffice": "儲存並啟用",
+      "save_disabled_onlyoffice": "僅儲存（維持停用）"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "帳號",

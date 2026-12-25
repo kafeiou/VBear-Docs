@@ -288,6 +288,14 @@ export async function saveOnlyOfficeConfig(payload: OnlyOfficeConfigData): Promi
   return data
 }
 
+export async function disableOnlyOffice(): Promise<OnlyOfficeSaveResult> {
+  const { data } = await api.post<OnlyOfficeSaveResult>(
+    '/app/onlyoffice',
+    toFormBody({ enabled: false }),
+  )
+  return data
+}
+
 export async function setFileDeleteMode(enabled: boolean): Promise<void> {
   await api.post('/app/file_delete', toFormBody({ enabled }))
 }
