@@ -95,6 +95,9 @@ public final class OnlyOfficeService {
         if (uri.getUserInfo() != null && !uri.getUserInfo().isEmpty()) {
             throw new IllegalArgumentException(fieldName + " must not contain embedded credentials");
         }
+        if (isIpLiteralHost(uri.getHost())) {
+            throw new IllegalArgumentException(fieldName + " host must be a DNS hostname");
+        }
 
         // SSRF hardening: reject local/private/special-use network destinations.
         try {
@@ -113,6 +116,13 @@ public final class OnlyOfficeService {
         }
 
         return trimmed;
+    }
+
+    private static boolean isIpLiteralHost(String host) {
+        if (host == null || host.isBlank()) {
+            return false;
+        }
+        return host.matches("^\\d{1,3}(\\.\\d{1,3}){3}$") || host.contains(":");
     }
 
     /**
