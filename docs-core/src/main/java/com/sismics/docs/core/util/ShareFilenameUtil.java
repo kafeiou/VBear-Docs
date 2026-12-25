@@ -38,9 +38,26 @@ public final class ShareFilenameUtil {
         }
         // Collapse repeated spaces and underscores cleanly
         s = s.replaceAll("\\s+", " ").trim();
-        // Strip leading/trailing dots and spaces that cause OS/storage issues
-        s = s.replaceAll("^[.\\s_]+|[.\\s]+$", "");
-        return s;
+        // Strip leading dots/spaces/underscores and trailing dots/spaces in O(n) without regex backtracking
+        int start = 0;
+        int end = s.length();
+        while (start < end) {
+            char c = s.charAt(start);
+            if (c == '.' || c == '_' || Character.isWhitespace(c)) {
+                start++;
+            } else {
+                break;
+            }
+        }
+        while (end > start) {
+            char c = s.charAt(end - 1);
+            if (c == '.' || Character.isWhitespace(c)) {
+                end--;
+            } else {
+                break;
+            }
+        }
+        return s.substring(start, end);
     }
 
     /**

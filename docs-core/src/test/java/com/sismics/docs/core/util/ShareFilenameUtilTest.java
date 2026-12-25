@@ -58,4 +58,22 @@ public class ShareFilenameUtilTest {
         Assert.assertEquals("file", ShareFilenameUtil.resolveUniqueFileName("   ", " \r\n ", Collections.emptyList()));
         Assert.assertEquals("file (2)", ShareFilenameUtil.resolveUniqueFileName("...", null, Collections.singletonList("file")));
     }
+
+    @Test
+    public void testLeadingTrailingDotsUnderscoresAndLongRunsLinearTime() {
+        Assert.assertEquals("foo_", ShareFilenameUtil.sanitizeComponent(" ._ foo_ . "));
+        Assert.assertEquals("", ShareFilenameUtil.sanitizeComponent("___"));
+        Assert.assertEquals("", ShareFilenameUtil.sanitizeComponent(" . . . "));
+
+        // Guard against polynomial ReDoS on pathological dot/space sequences
+        StringBuilder pathological = new StringBuilder("a");
+        for (int i = 0; i < 10_000; i++) {
+            pathological.append(" .");
+        }
+        long startNs = System.nanoTime();
+        String cleaned = ShareFilenameUtil.sanitizeComponent(pathological.toString());
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
+        Assert.assertEquals("a", cleaned);
+        Assert.assertTrue("Sanitization should stay linear and fast, took " + elapsedMs + "ms", elapsedMs < 500);
+    }
 }

@@ -702,14 +702,40 @@ public class RouteResource extends BaseResource {
      */
     private static String validateRequiredDescription(String description) {
         description = ValidationUtil.validateLength(description, "description", 1, 4000, false);
-        String plain = description
-                .replaceAll("(?i)<[^>]+>", " ")
+        String plain = stripHtmlTags(description)
                 .replace("&nbsp;", " ")
                 .trim();
         if (plain.isEmpty()) {
             throw new ClientException("ValidationError", "description must not be empty");
         }
         return description;
+    }
+
+    /**
+     * Strips simple {@code <...>} HTML tag sequences in linear O(n) time without polynomial regex backtracking.
+     */
+    private static String stripHtmlTags(String input) {
+        int len = input.length();
+        StringBuilder out = new StringBuilder(len);
+        int i = 0;
+        while (i < len) {
+            char c = input.charAt(i);
+            if (c == '<') {
+                int close = input.indexOf('>', i + 1);
+                if (close == -1) {
+                    out.append(input, i, len);
+                    break;
+                }
+                if (close > i + 1) {
+                    out.append(' ');
+                    i = close + 1;
+                    continue;
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
     }
 
     /**

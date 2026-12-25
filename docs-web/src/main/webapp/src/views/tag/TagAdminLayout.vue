@@ -100,7 +100,9 @@ const canManageTags = computed(() => authStore.canManageTags)
 
 const activeTagId = computed(() => {
   if (route.name === 'tagadmin-edit' && typeof route.params.id === 'string') {
-    return route.params.id
+    const id = route.params.id
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype') return null
+    return id
   }
   return null
 })
@@ -118,7 +120,9 @@ const focusRootId = computed(() => {
   const val = Array.isArray(raw) ? raw[0] : raw
   if (!val) return null
   if (val === '1' || val === 'true') return activeTagId.value
-  return String(val)
+  const id = String(val)
+  if (id === '__proto__' || id === 'constructor' || id === 'prototype') return null
+  return id
 })
 
 const isFocusMode = computed(() => Boolean(focusRootId.value))
@@ -185,12 +189,13 @@ async function loadTags() {
     if (activeTagId.value) {
       expandAncestors(activeTagId.value)
     }
-    if (focusRootId.value) {
-      expandedMap[focusRootId.value] = true
+    const focusId = focusRootId.value
+    if (focusId && focusId !== '__proto__' && focusId !== 'constructor' && focusId !== 'prototype') {
+      expandedMap[focusId] = true
       if (showTreeDocuments.value) {
-        const bucket = tagDocs[focusRootId.value]
+        const bucket = Object.prototype.hasOwnProperty.call(tagDocs, focusId) ? tagDocs[focusId] : undefined
         if (!bucket || !bucket.loaded) {
-          void loadTagDocuments(focusRootId.value, false)
+          void loadTagDocuments(focusId, false)
         }
       }
     }
@@ -200,8 +205,8 @@ async function loadTags() {
 }
 
 async function loadTagDocuments(tagId: string, append = false) {
-  if (!tagId) return
-  if (!tagDocs[tagId]) {
+  if (!tagId || tagId === '__proto__' || tagId === 'constructor' || tagId === 'prototype') return
+  if (!Object.prototype.hasOwnProperty.call(tagDocs, tagId)) {
     tagDocs[tagId] = {
       loading: false,
       loaded: false,
