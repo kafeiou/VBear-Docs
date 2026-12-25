@@ -23,10 +23,12 @@ import {
   getNotificationConfig,
   getOcrConfig,
   getOnlyOfficeConfig,
+  getFileDiffConfig,
   getSmtpConfig,
   getWorkflowManagerGroups,
   listSystemWebhooks,
   lockFileEncryptMode,
+  saveFileDiffConfig,
   saveNotificationConfig,
   saveOcrConfig,
   saveOnlyOfficeConfig,
@@ -52,6 +54,7 @@ import {
   type OcrConfigData,
   type OnlyOfficeConfigData,
   type OnlyOfficeTestResult,
+  type FileDiffConfigData,
   type SmtpConfigData,
   type SystemWebhookItem,
   type TesseractTestResult,
@@ -161,6 +164,10 @@ const ooLocalhostCallbackWarning = computed(() => {
   const effCb = (ooConfig.value.callback_url || '').trim() || (general.base_url || '').trim()
   return isLoopbackUrl(effCb)
 })
+
+// File Version Diff
+const fileDiffConfig = ref<FileDiffConfigData | null>(null)
+const fileDiffSaving = ref(false)
 
 // Watermark
 const watermark = reactive({
@@ -629,6 +636,36 @@ async function handleSaveOnlyOffice() {
   await persistOnlyOffice(true)
 }
 
+async function persistFileDiff(targetEnabled: boolean) {
+  if (!fileDiffConfig.value || fileDiffSaving.value) return
+  fileDiffSaving.value = true
+  try {
+    const saved = await saveFileDiffConfig({
+      enabled: targetEnabled,
+      types: [...(fileDiffConfig.value.types || [])],
+    })
+    fileDiffConfig.value = saved
+    await appStore.refresh()
+    showSavedToast(t('settings.config.file_diff_saved'))
+  } catch (err) {
+    showErrorToast(err)
+  } finally {
+    fileDiffSaving.value = false
+  }
+}
+
+async function toggleFileDiff(enabled: boolean) {
+  await persistFileDiff(enabled)
+}
+
+async function handleSaveFileDiff() {
+  await persistFileDiff(true)
+}
+
+async function handleSaveFileDiffDisabled() {
+  await persistFileDiff(false)
+}
+
 async function handleSaveOnlyOfficeDisabled() {
   if (!ooConfig.value) return
   await persistOnlyOffice(false)
@@ -850,6 +887,7 @@ onMounted(async () => {
     getWorkflowManagerGroups().then((ids) => { wfManagerGroupIds.value = ids }).catch(() => {}),
     getOcrConfig().then((cfg) => { ocrConfig.value = cfg }).catch(() => {}),
     getOnlyOfficeConfig().then((cfg) => { ooConfig.value = cfg }).catch(() => {}),
+    getFileDiffConfig().then((cfg) => { fileDiffConfig.value = cfg }).catch(() => {}),
     fetchThemeInfo().then((th) => {
       themeForm.name = th.name || 'VBear'
       themeForm.color = th.color || '#0f766e'
@@ -1419,6 +1457,90 @@ onUnmounted(() => {
             :loading="ooSaving"
             data-testid="onlyoffice-save-draft-btn"
             @click="handleSaveOnlyOfficeDisabled"
+          />
+        </div>
+      </form>
+    </section>
+
+    <!-- 5c. File Version Diff -->
+    <section class="cfg-card" data-testid="config-file-diff">
+      <div class="section-head">
+        <h2 v-html="DOMPurify.sanitize(t('settings.config.title_file_diff'))" />
+        <Tag
+          v-if="app"
+          :value="app.file_diff_enabled ? t('enabled') : t('disabled')"
+          :severity="app.file_diff_enabled ? 'success' : 'secondary'"
+          data-testid="file-diff-status-tag"
+        />
+      </div>
+      <p class="desc-text">{{ t('settings.config.message_file_diff') }}</p>
+      <div v-if="app" class="btn-row">
+        <Button
+          v-if="!app.file_diff_enabled"
+          :label="t('settings.config.enable_file_diff')"
+          icon="pi pi-arrows-h"
+          size="small"
+          :loading="fileDiffSaving"
+          data-testid="file-diff-enable-btn"
+          @click="toggleFileDiff(true)"
+        />
+        <Button
+          v-else
+          :label="t('settings.config.disable_file_diff')"
+          icon="pi pi-power-off"
+          severity="danger"
+          size="small"
+          :loading="fileDiffSaving"
+          data-testid="file-diff-disable-btn"
+          @click="toggleFileDiff(false)"
+        />
+      </div>
+
+      <form v-if="fileDiffConfig" class="cfg-form sub-panel" @submit.prevent="handleSaveFileDiff">
+        <div class="form-row">
+          <span class="form-label">{{ t('settings.config.file_diff_types') }}</span>
+          <div class="form-col">
+            <div class="oo-type-checks" data-testid="file-diff-types">
+              <label class="check-label">
+                <Checkbox v-model="fileDiffConfig.types" value="word" data-testid="file-diff-type-word" />
+                <span>Word (.docx, .odt)</span>
+              </label>
+              <label class="check-label">
+                <Checkbox v-model="fileDiffConfig.types" value="excel" data-testid="file-diff-type-excel" />
+                <span>Excel (.xlsx, .csv)</span>
+              </label>
+              <label class="check-label">
+                <Checkbox v-model="fileDiffConfig.types" value="text" data-testid="file-diff-type-text" />
+                <span>{{ t('settings.config.file_diff_type_text_label') }}</span>
+              </label>
+              <label class="check-label">
+                <Checkbox v-model="fileDiffConfig.types" value="pdf" data-testid="file-diff-type-pdf" />
+                <span>PDF (.pdf)</span>
+              </label>
+            </div>
+            <small class="help-text">{{ t('settings.config.file_diff_types_help') }}</small>
+          </div>
+        </div>
+
+        <div class="form-actions btn-row">
+          <Button
+            type="submit"
+            :label="app?.file_diff_enabled ? t('save') : t('settings.config.save_and_enable_file_diff')"
+            icon="pi pi-save"
+            size="small"
+            :loading="fileDiffSaving"
+            data-testid="file-diff-save-btn"
+          />
+          <Button
+            v-if="!app?.file_diff_enabled"
+            type="button"
+            :label="t('settings.config.save_disabled_file_diff')"
+            severity="secondary"
+            outlined
+            size="small"
+            :loading="fileDiffSaving"
+            data-testid="file-diff-save-draft-btn"
+            @click="handleSaveFileDiffDisabled"
           />
         </div>
       </form>

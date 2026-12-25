@@ -34,7 +34,8 @@ password : Demo@2026
 
 - **現代化架構與跨平台免安裝部署**：基於 Java 25 (LTS)、Eclipse Jetty 12 與 Vue 3 + PrimeVue 4 + Vite 7 + TypeScript 現代化前端（支援深淺雙主題與完全離線運作）打造，支援標準 WAR、Docker 容器化與免安裝可攜綠色版（Portable Edition）即開即用。
 - **多格式文件與 Office 線上互動預覽**：支援圖片、影片、PDF、ODT、DOCX、PPTX、Markdown、HTML 與純文字檔案，整合線上互動預覽、動態防洩漏浮水印覆蓋層與內建中日韓 (Pan-CJK) 字型渲染。
-- **選配 OnlyOffice 線上編輯**：可串接 OnlyOffice Document Server（同機 Docker Compose profile 或外部主機，支援自簽 HTTPS），於瀏覽器線上編輯 Word／Excel／PowerPoint 並支援多人共編與顯式儲存進版（詳見 [ONLYOFFICE_GUIDE.zh-TW.md](ONLYOFFICE_GUIDE.zh-TW.md)）。
+- **選配 OnlyOffice 線上編輯**：可串接 OnlyOffice Document Server（同機 Docker Compose profile 或外部主機，支援自簽 HTTPS），於瀏覽器線上編輯 Word／Excel／PowerPoint／PDF，並支援可編輯類型開關、多人共編與顯式儲存進版（詳見 [ONLYOFFICE_GUIDE.zh-TW.md](ONLYOFFICE_GUIDE.zh-TW.md)）。
+- **線上檔案版本差異比對 (File Version Diff)**：內建零外部依賴的同檔案版本比對能力，支援 Word、Excel（多工作表）、純文字與 PDF，可由管理員控管開關與檔案類別、限具文件編輯（`WRITE`）權限者使用，並連動全域禁止下載防複製與預覽浮水印保護。
 - **全文檢索與可擴充 AI 光學文字辨識 (OCR)**：內建 Apache Lucene 全文搜尋（支援即時建議與關鍵字醒目標示）與可擴充 OCR 架構，支援本機 Tesseract、Ollama 視覺模型與 OpenAI 相容 Vision API，並具備 PDF 逐頁文字品質偵測與自動降級保底機制。
 - **階層式標籤、權限繼承與報表匯出**：支援多層次樹狀標籤導航、父子標籤權限自動繼承、獨立權限邊界控管，以及階層式標籤報表與歸檔匯出（PDF、HTML、Excel 與 JSON ZIP）。
 - **細粒度文件、分享與下載安全管控**：提供使用者與群組權限、全域與單一文件級別的下載權限控管、公開分享連結匯出限制（可限制僅供線上閱覽、禁止下載檔案或匯出 PDF），以及 256-bit AES 儲存串流加密。

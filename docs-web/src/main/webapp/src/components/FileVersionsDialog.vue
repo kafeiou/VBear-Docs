@@ -18,8 +18,10 @@ import {
   type FileItem,
 } from '@/api/file'
 import { extractApiError } from '@/api/client'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime, formatFileSize } from '@/utils/format'
+import FileDiffModal from '@/components/FileDiffModal.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -36,6 +38,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const toast = useToast()
+const appStore = useAppStore()
 const authStore = useAuthStore()
 
 const versions = ref<FileItem[]>([])
@@ -45,8 +48,18 @@ const swapEnabled = ref(false)
 const fileDeleteMode = ref(false)
 const uploadingNew = ref(false)
 const errorMsg = ref('')
+const diffOpen = ref(false)
 
 const isPrivileged = computed(() => authStore.isAdmin || authStore.canManageTags)
+const canCompareVersions = computed(() => {
+  return Boolean(
+    !loading.value &&
+    props.writable &&
+    appStore.info?.file_diff_enabled &&
+    !authStore.isAnonymous &&
+    versions.value.length >= 2,
+  )
+})
 
 async function loadVersions(targetId?: string) {
   const queryId = targetId || activeFileId.value || props.file?.id
@@ -73,6 +86,8 @@ watch(
   () => [props.visible, props.file?.id] as const,
   ([vis, fid]) => {
     if (vis && fid) {
+      versions.value = []
+      diffOpen.value = false
       activeFileId.value = fid
       void loadVersions(fid)
     }
@@ -205,8 +220,21 @@ async function handleDeleteVersion(ver: FileItem) {
   >
     <Message v-if="errorMsg" severity="error" :closable="false" style="margin-bottom: 12px;">{{ errorMsg }}</Message>
 
-    <div v-if="writable && file" style="margin-bottom: 12px; display: flex; justify-content: flex-end;">
-      <label class="p-button p-component p-button-sm" style="cursor: pointer;">
+    <div
+      v-if="canCompareVersions || (writable && file)"
+      style="margin-bottom: 12px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;"
+    >
+      <Button
+        v-if="canCompareVersions"
+        :label="t('file.diff.compare_versions')"
+        icon="pi pi-arrows-h"
+        size="small"
+        severity="secondary"
+        outlined
+        data-testid="version-compare-btn"
+        @click="diffOpen = true"
+      />
+      <label v-if="writable && file" class="p-button p-component p-button-sm" style="cursor: pointer;">
         <i :class="uploadingNew ? 'pi pi-spin pi-spinner' : 'pi pi-upload'" style="margin-right: 6px;" />
         <span>{{ t('document.view.content.upload_new_version') }}</span>
         <input type="file" style="display: none;" :disabled="uploadingNew" @change="handleUploadNewVersion" />
@@ -315,6 +343,11 @@ async function handleDeleteVersion(ver: FileItem) {
       </table>
     </div>
   </Dialog>
+
+  <FileDiffModal
+    v-model:visible="diffOpen"
+    :versions="versions"
+  />
 </template>
 
 <style scoped>

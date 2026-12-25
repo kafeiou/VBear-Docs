@@ -30,6 +30,8 @@ export interface AppInfo {
   onlyoffice_enabled?: boolean
   onlyoffice_public_url?: string
   onlyoffice_editable_types?: string[]
+  file_diff_enabled?: boolean
+  file_diff_types?: string[]
   file_encrypt?: boolean
   file_encrypt_locked?: boolean
   file_download?: boolean
