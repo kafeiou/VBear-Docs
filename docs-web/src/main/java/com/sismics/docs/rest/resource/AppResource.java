@@ -124,6 +124,7 @@ public class AppResource extends BaseResource {
         Boolean ocrEnabled = ConfigUtil.getConfigBooleanValue(ConfigType.OCR_ENABLED, false);
         ConfigUtil.OcrConfig ocrConfig = ConfigUtil.getOcrConfig();
         ConfigUtil.OnlyOfficeConfig onlyOfficeConfig = ConfigUtil.getOnlyOfficeConfig();
+        ConfigUtil.FileDiffConfig fileDiffConfig = ConfigUtil.getFileDiffConfig();
         String defaultLanguage = ConfigUtil.getConfigStringValue(ConfigType.DEFAULT_LANGUAGE);
         UserDao userDao = new UserDao();
         DocumentDao documentDao = new DocumentDao();
@@ -145,6 +146,12 @@ public class AppResource extends BaseResource {
                 onlyOfficeEditableTypesArr.add(dt);
             }
         }
+        JsonArrayBuilder fileDiffTypesArr = Json.createArrayBuilder();
+        if (fileDiffConfig.isEnabled()) {
+            for (String ft : fileDiffConfig.getTypes()) {
+                fileDiffTypesArr.add(ft);
+            }
+        }
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("current_version", currentVersion)
                 .add("min_version", minVersion)
@@ -154,6 +161,8 @@ public class AppResource extends BaseResource {
                 .add("onlyoffice_enabled", onlyOfficeConfig.isOperational())
                 .add("onlyoffice_public_url", onlyOfficeConfig.isOperational() ? onlyOfficeConfig.getPublicUrl() : "")
                 .add("onlyoffice_editable_types", onlyOfficeEditableTypesArr)
+                .add("file_diff_enabled", fileDiffConfig.isEnabled())
+                .add("file_diff_types", fileDiffTypesArr)
                 .add("default_language", defaultLanguage)
                 .add("base_url", ConfigUtil.getBaseUrl())
                 .add("file_delete", ConfigUtil.isFileDelete())
@@ -460,6 +469,62 @@ public class AppResource extends BaseResource {
                 .add("trust_self_signed", cfg.isTrustSelfSigned())
                 .add("editable_types", editableTypesArr);
         return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Get File Version Diff configuration (Admin only).
+     */
+    @GET
+    @Path("file_diff")
+    public Response getFileDiffConfig() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        ConfigUtil.FileDiffConfig cfg = ConfigUtil.getFileDiffConfig();
+        JsonArrayBuilder typesArr = Json.createArrayBuilder();
+        for (String ft : cfg.getTypes()) {
+            typesArr.add(ft);
+        }
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("enabled", cfg.isEnabled())
+                .add("types", typesArr);
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Update File Version Diff master toggle and allowed format categories (Admin only).
+     */
+    @POST
+    @Path("file_diff")
+    public Response updateFileDiffConfig(
+            @FormParam("enabled") Boolean enabled,
+            @FormParam("types") String typesCsv) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        ConfigUtil.FileDiffConfig current = ConfigUtil.getFileDiffConfig();
+        boolean targetEnabled = enabled != null ? enabled : current.isEnabled();
+        java.util.Set<String> targetTypes = typesCsv != null
+                ? ConfigUtil.parseFileDiffTypes(typesCsv)
+                : current.getTypes();
+
+        ConfigDao configDao = new ConfigDao();
+        configDao.update(ConfigType.FILE_DIFF_ENABLED, Boolean.toString(targetEnabled));
+        configDao.update(ConfigType.FILE_DIFF_TYPES, ConfigUtil.formatFileDiffTypesForStorage(targetTypes));
+        ConfigUtil.resetCache();
+
+        JsonArrayBuilder typesArr = Json.createArrayBuilder();
+        for (String ft : targetTypes) {
+            typesArr.add(ft);
+        }
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("enabled", targetEnabled)
+                .add("types", typesArr)
+                .build()).build();
     }
 
     /**

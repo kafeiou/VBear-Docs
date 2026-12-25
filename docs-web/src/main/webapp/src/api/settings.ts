@@ -310,6 +310,37 @@ export async function disableOnlyOffice(): Promise<OnlyOfficeSaveResult> {
   return data
 }
 
+// --- File Version Diff ---
+
+export interface FileDiffConfigData {
+  enabled: boolean
+  types: string[]
+}
+
+export const DEFAULT_FILE_DIFF_TYPES = ['word', 'excel', 'text', 'pdf']
+
+export async function getFileDiffConfig(): Promise<FileDiffConfigData> {
+  const { data } = await api.get<Partial<FileDiffConfigData>>('/app/file_diff')
+  return {
+    enabled: Boolean(data?.enabled),
+    types: Array.isArray(data?.types) ? data.types : [...DEFAULT_FILE_DIFF_TYPES],
+  }
+}
+
+export async function saveFileDiffConfig(payload: FileDiffConfigData): Promise<FileDiffConfigData> {
+  const { data } = await api.post<FileDiffConfigData>(
+    '/app/file_diff',
+    toFormBody({
+      enabled: payload.enabled,
+      types: (payload.types || []).join(','),
+    }),
+  )
+  return {
+    enabled: Boolean(data?.enabled),
+    types: Array.isArray(data?.types) ? data.types : [],
+  }
+}
+
 export async function setFileDeleteMode(enabled: boolean): Promise<void> {
   await api.post('/app/file_delete', toFormBody({ enabled }))
 }

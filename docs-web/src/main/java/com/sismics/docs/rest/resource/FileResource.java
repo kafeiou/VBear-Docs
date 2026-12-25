@@ -723,6 +723,264 @@ public class FileResource extends BaseResource {
         return Response.ok().entity(response.build()).build();
     }
 
+    private static final com.sismics.docs.core.service.FileDiffService FILE_DIFF_SERVICE =
+            new com.sismics.docs.core.service.FileDiffService();
+
+    /**
+     * Compare two versions within the same file version chain (Word, Excel, Plain Text, PDF).
+     * Authenticated non-guest users with WRITE permission only; never exposed on public shares;
+     * does not create document audit logs.
+     */
+    @GET
+    @Path("diff")
+    public Response diffVersions(
+            @QueryParam("base") String baseId,
+            @QueryParam("target") String targetId,
+            @QueryParam("sheet") String sheetName) {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+
+        ConfigUtil.FileDiffConfig cfg = ConfigUtil.getFileDiffConfig();
+        if (!cfg.isEnabled()) {
+            throw new ClientException("FileDiffDisabled", "File version diff is disabled");
+        }
+
+        ValidationUtil.validateRequired(baseId, "base");
+        ValidationUtil.validateRequired(targetId, "target");
+        if (baseId.trim().equals(targetId.trim())) {
+            throw new ClientException("SameVersionSelected", "Base and target versions must be different");
+        }
+
+        File baseFile = findFile(baseId.trim(), null);
+        File targetFile = findFile(targetId.trim(), null);
+
+        if (baseFile.getVersionId() == null
+                || !baseFile.getVersionId().equals(targetFile.getVersionId())
+                || !java.util.Objects.equals(baseFile.getDocumentId(), targetFile.getDocumentId())) {
+            throw new ClientException("DifferentVersionChain", "Both files must belong to the same file version chain");
+        }
+
+        if (baseFile.getDocumentId() != null) {
+            boolean hasWritePerm = new AclDao().checkPermission(
+                    baseFile.getDocumentId(), PermType.WRITE, getTargetIdList(null));
+            if (!hasWritePerm) {
+                throw new ForbiddenClientException();
+            }
+        } else if (principal.getId() == null || !principal.getId().equals(baseFile.getUserId())) {
+            throw new ForbiddenClientException();
+        }
+
+        java.nio.file.Path basePath = DirectoryUtil.getStorageDirectory(baseFile).resolve(Strings.nullToEmpty(baseFile.getName()));
+        java.nio.file.Path targetPath = DirectoryUtil.getStorageDirectory(targetFile).resolve(Strings.nullToEmpty(targetFile.getName()));
+        if (!Files.exists(basePath) || !Files.exists(targetPath)) {
+            throw new NotFoundException();
+        }
+
+        UserDao userDao = new UserDao();
+        User baseOwner = userDao.getById(baseFile.getUserId());
+        User targetOwner = userDao.getById(targetFile.getUserId());
+
+        Document doc = baseFile.getDocumentId() != null ? new DocumentDao().getById(baseFile.getDocumentId()) : null;
+        boolean canDownload = checkDownloadAllowed(baseFile, doc) && checkDownloadAllowed(targetFile, doc);
+
+        com.sismics.docs.core.service.FileDiffService.FileVersionInput baseInput =
+                new com.sismics.docs.core.service.FileDiffService.FileVersionInput(
+                        baseFile.getId(),
+                        Strings.nullToEmpty(baseFile.getName()),
+                        Strings.nullToEmpty(baseFile.getMimeType()),
+                        (baseFile.getVersion() != null ? baseFile.getVersion() : 0) + 1,
+                        baseFile.getVersionLabel(),
+                        baseFile.getSize() != null ? baseFile.getSize() : 0L,
+                        baseFile.getCreateDate() != null ? baseFile.getCreateDate().getTime() : 0L,
+                        basePath,
+                        baseOwner != null ? baseOwner.getPrivateKey() : null);
+
+        com.sismics.docs.core.service.FileDiffService.FileVersionInput targetInput =
+                new com.sismics.docs.core.service.FileDiffService.FileVersionInput(
+                        targetFile.getId(),
+                        Strings.nullToEmpty(targetFile.getName()),
+                        Strings.nullToEmpty(targetFile.getMimeType()),
+                        (targetFile.getVersion() != null ? targetFile.getVersion() : 0) + 1,
+                        targetFile.getVersionLabel(),
+                        targetFile.getSize() != null ? targetFile.getSize() : 0L,
+                        targetFile.getCreateDate() != null ? targetFile.getCreateDate().getTime() : 0L,
+                        targetPath,
+                        targetOwner != null ? targetOwner.getPrivateKey() : null);
+
+        com.sismics.docs.core.service.FileDiffService.DiffResponse result;
+        try {
+            result = FILE_DIFF_SERVICE.diff(baseInput, targetInput, sheetName, cfg);
+        } catch (com.sismics.docs.core.service.FileDiffService.DiffFormatDisabledException e) {
+            throw new ClientException("FileDiffFormatDisabled", e.getMessage());
+        } catch (com.sismics.docs.core.service.FileDiffService.FileTooLargeException e) {
+            throw new ClientException("FileTooLargeForDiff", e.getMessage());
+        } catch (com.sismics.docs.core.service.FileDiffService.DiffBusyException e) {
+            return Response.status(Status.SERVICE_UNAVAILABLE)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "FileDiffBusy")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (Exception e) {
+            throw new ServerException("FileDiffError", "Failed to compute file version diff", e);
+        }
+
+        return Response.ok().entity(serializeDiffResponse(result, canDownload)).build();
+    }
+
+    private jakarta.json.JsonObject serializeDiffResponse(
+            com.sismics.docs.core.service.FileDiffService.DiffResponse res, boolean canDownload) {
+        JsonObjectBuilder root = Json.createObjectBuilder()
+                .add("status", res.status.name())
+                .add("category", JsonUtil.nullable(res.category))
+                .add("message", JsonUtil.nullable(res.message))
+                .add("can_download", canDownload)
+                .add("base_ext", JsonUtil.nullable(res.baseExt))
+                .add("target_ext", JsonUtil.nullable(res.targetExt))
+                .add("base_category", JsonUtil.nullable(res.baseCategory))
+                .add("target_category", JsonUtil.nullable(res.targetCategory))
+                .add("detected_encoding", JsonUtil.nullable(res.detectedEncoding))
+                .add("input_truncated", res.inputTruncated)
+                .add("base_total_units", res.baseTotalUnits)
+                .add("target_total_units", res.targetTotalUnits)
+                .add("base", buildDiffVersionMetaJson(res.baseMeta))
+                .add("target", buildDiffVersionMetaJson(res.targetMeta));
+
+        if (res.textDiff != null) {
+            JsonArrayBuilder linesArr = Json.createArrayBuilder();
+            for (com.sismics.docs.core.util.diff.MyersDiffUtil.TextDiffLine line : res.textDiff.lines) {
+                JsonObjectBuilder lb = Json.createObjectBuilder()
+                        .add("op", line.op.name())
+                        .add("base_line", JsonUtil.nullable(line.baseLine))
+                        .add("target_line", JsonUtil.nullable(line.targetLine))
+                        .add("base_text", JsonUtil.nullable(line.baseText))
+                        .add("target_text", JsonUtil.nullable(line.targetText));
+                if (line.op == com.sismics.docs.core.util.diff.MyersDiffUtil.OpType.COLLAPSED) {
+                    lb.add("skipped_count", line.skippedCount);
+                }
+                if (line.baseSpans != null) {
+                    lb.add("base_spans", buildInlineSpansJson(line.baseSpans));
+                }
+                if (line.targetSpans != null) {
+                    lb.add("target_spans", buildInlineSpansJson(line.targetSpans));
+                }
+                linesArr.add(lb);
+            }
+            root.add("text_diff", Json.createObjectBuilder()
+                    .add("base_count", res.textDiff.baseCount)
+                    .add("target_count", res.textDiff.targetCount)
+                    .add("added_count", res.textDiff.addedCount)
+                    .add("removed_count", res.textDiff.removedCount)
+                    .add("modified_count", res.textDiff.modifiedCount)
+                    .add("unchanged_count", res.textDiff.unchangedCount)
+                    .add("change_ratio", Math.round(res.textDiff.changeRatio * 10000.0) / 10000.0)
+                    .add("high_churn", res.textDiff.highChurn)
+                    .add("diff_truncated", res.textDiff.diffTruncated)
+                    .add("total_diff_items", res.textDiff.totalDiffItems)
+                    .add("full_text_included", res.textDiff.fullTextIncluded)
+                    .add("fallback_algorithm_used", res.textDiff.fallbackAlgorithmUsed)
+                    .add("lines", linesArr));
+        }
+
+        if (res.excelSheets != null && !res.excelSheets.isEmpty()) {
+            JsonArrayBuilder sheetsArr = Json.createArrayBuilder();
+            for (com.sismics.docs.core.util.diff.XlsxStreamingDiffExtractor.SheetSummaryItem s : res.excelSheets) {
+                sheetsArr.add(Json.createObjectBuilder()
+                        .add("name", s.name)
+                        .add("status", s.status.name())
+                        .add("base_rows", s.baseRows)
+                        .add("target_rows", s.targetRows)
+                        .add("added_rows", s.addedRows)
+                        .add("removed_rows", s.removedRows)
+                        .add("modified_rows", s.modifiedRows)
+                        .add("truncated_rows", s.truncatedRows)
+                        .add("truncated_cols", s.truncatedCols));
+            }
+            root.add("excel_sheets", sheetsArr)
+                    .add("excel_total_sheets", res.excelTotalSheets)
+                    .add("excel_sheets_truncated", res.excelSheetsTruncated);
+        }
+
+        if (res.activeSheetDiff != null) {
+            com.sismics.docs.core.util.diff.XlsxStreamingDiffExtractor.SheetDiffDetail d = res.activeSheetDiff;
+            JsonArrayBuilder colHeaders = Json.createArrayBuilder();
+            for (String h : d.columnHeaders) {
+                colHeaders.add(h);
+            }
+            JsonArrayBuilder headerVals = Json.createArrayBuilder();
+            for (String hv : d.headerRowValues) {
+                headerVals.add(hv);
+            }
+            JsonArrayBuilder rowsArr = Json.createArrayBuilder();
+            for (com.sismics.docs.core.util.diff.XlsxStreamingDiffExtractor.ExcelDiffRow r : d.rows) {
+                JsonObjectBuilder rb = Json.createObjectBuilder()
+                        .add("op", r.op.name())
+                        .add("base_row", JsonUtil.nullable(r.baseRowNum))
+                        .add("target_row", JsonUtil.nullable(r.targetRowNum));
+                if (r.op == com.sismics.docs.core.util.diff.MyersDiffUtil.OpType.COLLAPSED) {
+                    rb.add("skipped_count", r.skippedCount);
+                } else {
+                    JsonArrayBuilder cellsArr = Json.createArrayBuilder();
+                    for (com.sismics.docs.core.util.diff.XlsxStreamingDiffExtractor.CellDiff c : r.cells) {
+                        cellsArr.add(Json.createObjectBuilder()
+                                .add("col", c.colIndex)
+                                .add("op", c.op.name())
+                                .add("base", JsonUtil.nullable(c.baseValue))
+                                .add("target", JsonUtil.nullable(c.targetValue)));
+                    }
+                    rb.add("cells", cellsArr);
+                }
+                rowsArr.add(rb);
+            }
+            root.add("active_sheet_diff", Json.createObjectBuilder()
+                    .add("sheet_name", d.sheetName)
+                    .add("status", d.status.name())
+                    .add("column_headers", colHeaders)
+                    .add("header_row_values", headerVals)
+                    .add("base_row_count", d.baseRowCount)
+                    .add("target_row_count", d.targetRowCount)
+                    .add("added_rows", d.addedRows)
+                    .add("removed_rows", d.removedRows)
+                    .add("modified_rows", d.modifiedRows)
+                    .add("unchanged_rows", d.unchangedRows)
+                    .add("change_ratio", Math.round(d.changeRatio * 10000.0) / 10000.0)
+                    .add("high_churn", d.highChurn)
+                    .add("truncated_rows", d.truncatedRows)
+                    .add("truncated_cols", d.truncatedCols)
+                    .add("diff_truncated", d.diffTruncated)
+                    .add("total_diff_rows", d.totalDiffRows)
+                    .add("full_sheet_included", d.fullSheetIncluded)
+                    .add("total_base_rows_raw", d.totalBaseRowsRaw)
+                    .add("total_target_rows_raw", d.totalTargetRowsRaw)
+                    .add("rows", rowsArr));
+        }
+        return root.build();
+    }
+
+    private jakarta.json.JsonObject buildDiffVersionMetaJson(com.sismics.docs.core.service.FileDiffService.FileVersionInput meta) {
+        return Json.createObjectBuilder()
+                .add("id", meta.id)
+                .add("name", meta.name)
+                .add("mimetype", meta.mimeType)
+                .add("version", meta.versionNumber)
+                .add("version_label", JsonUtil.nullable(meta.versionLabel))
+                .add("size", meta.size)
+                .add("create_date", meta.createTimestamp)
+                .build();
+    }
+
+    private JsonArrayBuilder buildInlineSpansJson(
+            List<com.sismics.docs.core.util.diff.MyersDiffUtil.InlineSpan> spans) {
+        JsonArrayBuilder arr = Json.createArrayBuilder();
+        for (com.sismics.docs.core.util.diff.MyersDiffUtil.InlineSpan s : spans) {
+            arr.add(Json.createObjectBuilder()
+                    .add("op", s.op.name())
+                    .add("text", s.text));
+        }
+        return arr;
+    }
+
     /**
      * Silently swap/replace an existing file version in-place without creating audit logs.
      * Restricted to administrators and tag_editor group members.

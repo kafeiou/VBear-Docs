@@ -30,11 +30,13 @@ public class ConfigUtil {
     private static Boolean cachedFileEncrypt = null;
     private static volatile OcrConfig cachedOcrConfig = null;
     private static volatile OnlyOfficeConfig cachedOnlyOfficeConfig = null;
+    private static volatile FileDiffConfig cachedFileDiffConfig = null;
 
     public static void resetCache() {
         cachedFileEncrypt = null;
         cachedOcrConfig = null;
         cachedOnlyOfficeConfig = null;
+        cachedFileDiffConfig = null;
         cachedServerPropsMtime = -1L;
         cachedMaintenanceMode = false;
     }
@@ -853,5 +855,110 @@ public class ConfigUtil {
             return cached;
         }
         return new OnlyOfficeConfig(false, "", "", "", "", true);
+    }
+
+    public static final java.util.List<String> ALL_FILE_DIFF_TYPES =
+            java.util.List.of("word", "excel", "text", "pdf");
+    private static final String FILE_DIFF_TYPES_NONE = "NONE";
+
+    /**
+     * Parses a comma-separated file diff category string into a canonical ordered unmodifiable set
+     * containing only known diff categories ({@code word}, {@code excel}, {@code text}, {@code pdf}).
+     * {@code null} means unconfigured and defaults to all four categories; empty or {@code NONE} means empty set.
+     */
+    public static java.util.Set<String> parseFileDiffTypes(String raw) {
+        if (raw == null) {
+            return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(ALL_FILE_DIFF_TYPES));
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || FILE_DIFF_TYPES_NONE.equalsIgnoreCase(trimmed)) {
+            return java.util.Collections.emptySet();
+        }
+        java.util.Set<String> parsed = new java.util.LinkedHashSet<>();
+        for (String part : trimmed.split(",")) {
+            String token = part.trim().toLowerCase(java.util.Locale.ROOT);
+            if (ALL_FILE_DIFF_TYPES.contains(token)) {
+                parsed.add(token);
+            }
+        }
+        java.util.Set<String> ordered = new java.util.LinkedHashSet<>();
+        for (String canonical : ALL_FILE_DIFF_TYPES) {
+            if (parsed.contains(canonical)) {
+                ordered.add(canonical);
+            }
+        }
+        return java.util.Collections.unmodifiableSet(ordered);
+    }
+
+    /**
+     * Formats file diff categories into a canonical storage value ({@code NONE} when empty).
+     */
+    public static String formatFileDiffTypesForStorage(java.util.Collection<String> types) {
+        if (types == null || types.isEmpty()) {
+            return FILE_DIFF_TYPES_NONE;
+        }
+        java.util.List<String> ordered = new java.util.ArrayList<>();
+        for (String canonical : ALL_FILE_DIFF_TYPES) {
+            for (String t : types) {
+                if (t != null && canonical.equalsIgnoreCase(t.trim())) {
+                    ordered.add(canonical);
+                    break;
+                }
+            }
+        }
+        return ordered.isEmpty() ? FILE_DIFF_TYPES_NONE : String.join(",", ordered);
+    }
+
+    /**
+     * Immutable snapshot of File Version Diff configuration.
+     */
+    public static class FileDiffConfig {
+        private final boolean enabled;
+        private final java.util.Set<String> types;
+
+        public FileDiffConfig(boolean enabled, java.util.Set<String> types) {
+            this.enabled = enabled;
+            this.types = types != null
+                    ? java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(types))
+                    : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(ALL_FILE_DIFF_TYPES));
+        }
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public java.util.Set<String> getTypes() {
+            return types;
+        }
+
+        public boolean isTypeAllowed(String category) {
+            if (!enabled || category == null || category.isEmpty()) {
+                return false;
+            }
+            return types.contains(category.trim().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    /**
+     * Returns File Version Diff configuration from T_CONFIG (default disabled, all 4 categories enabled when turned on).
+     */
+    public static FileDiffConfig getFileDiffConfig() {
+        if (hasActiveEntityManager()) {
+            try {
+                ConfigDao dao = new ConfigDao();
+                boolean enabled = readOptionalBoolConfig(dao, ConfigType.FILE_DIFF_ENABLED, false);
+                Config typesCfg = dao.getById(ConfigType.FILE_DIFF_TYPES);
+                java.util.Set<String> types = parseFileDiffTypes(typesCfg != null ? typesCfg.getValue() : null);
+                FileDiffConfig loaded = new FileDiffConfig(enabled, types);
+                cachedFileDiffConfig = loaded;
+                return loaded;
+            } catch (Exception ignored) {
+            }
+        }
+        FileDiffConfig cached = cachedFileDiffConfig;
+        if (cached != null) {
+            return cached;
+        }
+        return new FileDiffConfig(false, new java.util.LinkedHashSet<>(ALL_FILE_DIFF_TYPES));
     }
 }

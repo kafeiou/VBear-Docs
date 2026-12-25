@@ -174,5 +174,11 @@ public enum ConfigType {
     ONLYOFFICE_CALLBACK_URL,
     ONLYOFFICE_JWT_SECRET,
     ONLYOFFICE_TRUST_SELF_SIGNED,
-    ONLYOFFICE_EDITABLE_TYPES
+    ONLYOFFICE_EDITABLE_TYPES,
+
+    /**
+     * File version diff master toggle and enabled format categories.
+     */
+    FILE_DIFF_ENABLED,
+    FILE_DIFF_TYPES
 }
