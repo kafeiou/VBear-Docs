@@ -7,6 +7,11 @@ import Button from 'primevue/button'
 import ProgressSpinner from 'primevue/progressspinner'
 import Message from 'primevue/message'
 import { fetchFileTextContent, fileDataUrl, filePdfPreviewUrl, type FileItem } from '@/api/file'
+import {
+  buildOnlyOfficeEditorUrl,
+  isOnlyOfficeEditable,
+  isOnlyOfficeViewable,
+} from '@/api/onlyoffice'
 import type { DocumentDetail } from '@/api/document'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -80,6 +85,41 @@ const currentFile = computed<FileItem | null>(() => props.files[currentIndex.val
 const downloadable = computed(() =>
   canDownloadFile(appStore.info, authStore.user, currentFile.value, props.document, props.shareAllowExport),
 )
+
+const onlyOfficeAllowed = computed(
+  () =>
+    !props.shareId &&
+    Boolean(appStore.info?.onlyoffice_enabled) &&
+    !authStore.isAnonymous &&
+    authStore.user?.username !== 'guest' &&
+    Boolean(props.document?.id),
+)
+
+const canOnlyOfficeEdit = computed(() => {
+  const f = currentFile.value
+  return (
+    Boolean(f) &&
+    onlyOfficeAllowed.value &&
+    Boolean(props.document?.writable) &&
+    !authStore.isImpersonating &&
+    !appStore.isBackingUp &&
+    !appStore.isRestoring &&
+    f?.latest_version !== false &&
+    isOnlyOfficeEditable(f?.name)
+  )
+})
+
+const canOnlyOfficeView = computed(() => {
+  const f = currentFile.value
+  return Boolean(f) && onlyOfficeAllowed.value && isOnlyOfficeViewable(f?.name)
+})
+
+function openCurrentInOnlyOffice(mode: 'edit' | 'view') {
+  const f = currentFile.value
+  const docId = props.document?.id
+  if (!f || !docId) return
+  window.open(buildOnlyOfficeEditorUrl(docId, f.id, mode), '_blank', 'noopener')
+}
 
 const watermarkStyle = computed(() => buildWatermarkStyle(appStore.info, authStore.user))
 
@@ -440,6 +480,26 @@ onUnmounted(() => {
             <i class="pi pi-download" style="margin-right: 6px;" />
             {{ t('download') }}
           </a>
+
+          <Button
+            v-if="canOnlyOfficeEdit"
+            :label="t('onlyoffice.edit_online')"
+            icon="pi pi-file-edit"
+            size="small"
+            severity="success"
+            data-testid="preview-onlyoffice-edit-btn"
+            @click="openCurrentInOnlyOffice('edit')"
+          />
+          <Button
+            v-else-if="canOnlyOfficeView"
+            :label="t('onlyoffice.view_in_onlyoffice')"
+            icon="pi pi-desktop"
+            size="small"
+            severity="secondary"
+            outlined
+            data-testid="preview-onlyoffice-view-btn"
+            @click="openCurrentInOnlyOffice('view')"
+          />
 
           <!-- Toggle raw source (Markdown/HTML) or OCR extracted text (PDF/Images/Office) -->
           <Button

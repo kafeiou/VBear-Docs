@@ -118,6 +118,11 @@ public class TokenBasedSecurityFilter extends SecurityFilter {
             return user;
         }
 
+        // Skip DB lookup for non-session Bearer tokens (e.g. external HS256 JWTs from OnlyOffice callbacks)
+        if (authTokenId.length() > 128 || authTokenId.indexOf('.') >= 0) {
+            return null;
+        }
+
         // Get the corresponding server token
         AuthenticationTokenDao authTokenDao = new AuthenticationTokenDao();
         AuthenticationToken authToken = authTokenDao.get(authTokenId);

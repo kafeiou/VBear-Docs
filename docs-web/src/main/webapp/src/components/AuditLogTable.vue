@@ -102,16 +102,20 @@ function actionLabel(type: string): string {
   return k && te(k) ? t(k) : type
 }
 
+const UUID_PREFIX_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
 function parseFileDocId(message?: string): string {
   if (!message || message.length < 36) return ''
-  const head = message.substring(0, 36).trim()
-  return head.length === 36 ? head : ''
+  const head = message.substring(0, 36)
+  return UUID_PREFIX_RE.test(head) ? head : ''
 }
 
 function parseFileName(message?: string): string {
   if (!message) return t('open')
-  if (message.length > 36) return message.substring(36).trim() || t('open')
-  return t('open')
+  if (message.length >= 36 && UUID_PREFIX_RE.test(message.substring(0, 36))) {
+    return message.substring(36).trim() || t('open')
+  }
+  return message.trim() || t('open')
 }
 
 watch(() => props.documentId, () => {

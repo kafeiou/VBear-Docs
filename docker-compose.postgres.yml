@@ -1,4 +1,4 @@
-version: '3'
+version: '3.8'
 services:
   # VBear-Docs Application
   vbear-docs:
@@ -45,6 +45,27 @@ services:
       - ./docs/db:/var/lib/postgresql/data
     networks:
       - docker-internal
+
+  # Optional: OnlyOffice Document Server (not started by default; run: docker compose -f docker-compose.postgres.yml --profile onlyoffice up -d)
+  # Recommended: at least 2-4 GB RAM. Configure the matching JWT_SECRET in VBear-Docs Settings -> Configuration -> OnlyOffice.
+  onlyoffice:
+    image: onlyoffice/documentserver:latest
+    profiles: ["onlyoffice"]
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: "change-me-strong-onlyoffice-jwt-secret"
+      JWT_HEADER: "Authorization"
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      ALLOW_META_IP_ADDRESS: "false"
+      USE_UNAUTHORIZED_STORAGE: "true"
+    volumes:
+      - ./docs/onlyoffice/logs:/var/log/onlyoffice
+      - ./docs/onlyoffice/data:/var/www/onlyoffice/Data
+    networks:
+      - internet
 
 networks:
   # Network without internet access. The db does not need

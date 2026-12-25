@@ -29,10 +29,12 @@ public class ConfigUtil {
 
     private static Boolean cachedFileEncrypt = null;
     private static volatile OcrConfig cachedOcrConfig = null;
+    private static volatile OnlyOfficeConfig cachedOnlyOfficeConfig = null;
 
     public static void resetCache() {
         cachedFileEncrypt = null;
         cachedOcrConfig = null;
+        cachedOnlyOfficeConfig = null;
         cachedServerPropsMtime = -1L;
         cachedMaintenanceMode = false;
     }
@@ -613,5 +615,169 @@ public class ConfigUtil {
      */
     public static void setCachedRobotsIndexingEnabled(boolean enabled) {
         cachedRobotsIndexingEnabled = enabled;
+    }
+
+    private static final String ONLYOFFICE_ENC_PREFIX = "enc:v1:";
+    private static final int ONLYOFFICE_GCM_IV_BYTES = 12;
+    private static final int ONLYOFFICE_GCM_TAG_BITS = 128;
+    private static final java.security.SecureRandom ONLYOFFICE_RANDOM = new java.security.SecureRandom();
+
+    /**
+     * Immutable snapshot of OnlyOffice Document Server configuration.
+     */
+    public static class OnlyOfficeConfig {
+        private final boolean enabled;
+        private final String publicUrl;
+        private final String internalUrl;
+        private final String callbackUrl;
+        private final String jwtSecret;
+        private final boolean trustSelfSigned;
+
+        public OnlyOfficeConfig(boolean enabled, String publicUrl, String internalUrl,
+                                String callbackUrl, String jwtSecret, boolean trustSelfSigned) {
+            this.enabled = enabled;
+            this.publicUrl = publicUrl != null ? publicUrl : "";
+            this.internalUrl = internalUrl != null ? internalUrl : "";
+            this.callbackUrl = callbackUrl != null ? callbackUrl : "";
+            this.jwtSecret = jwtSecret != null ? jwtSecret : "";
+            this.trustSelfSigned = trustSelfSigned;
+        }
+
+        public boolean isEnabled() { return enabled; }
+        public String getPublicUrl() { return publicUrl; }
+        public String getInternalUrl() { return internalUrl; }
+        public String getCallbackUrl() { return callbackUrl; }
+        public String getJwtSecret() { return jwtSecret; }
+        public boolean isJwtSecretSet() { return !jwtSecret.isEmpty(); }
+        public boolean isTrustSelfSigned() { return trustSelfSigned; }
+
+        /**
+         * Returns the effective server-to-server base URL (internal URL if configured, otherwise public URL).
+         */
+        public String getEffectiveInternalUrl() {
+            return !internalUrl.isEmpty() ? internalUrl : publicUrl;
+        }
+
+        /**
+         * Returns true when OnlyOffice is enabled and has both public URL and JWT secret configured.
+         */
+        public boolean isOperational() {
+            return enabled && !publicUrl.isEmpty() && !jwtSecret.isEmpty();
+        }
+    }
+
+    private static byte[] deriveOnlyOfficeKeyBytes() throws Exception {
+        String seed = "VBear-OnlyOffice-Secret-Fallback-Seed";
+        if (hasActiveEntityManager()) {
+            try {
+                com.sismics.docs.core.dao.UserDao userDao = new com.sismics.docs.core.dao.UserDao();
+                com.sismics.docs.core.model.jpa.User admin = userDao.getById("admin");
+                if (admin != null && !Strings.isNullOrEmpty(admin.getPrivateKey())) {
+                    seed = "VBear-OnlyOffice:" + admin.getPrivateKey();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        return sha.digest(seed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Encrypts an OnlyOffice JWT secret using AES-256-GCM before storing in T_CONFIG.
+     */
+    public static String encryptOnlyOfficeSecret(String plaintext) {
+        if (plaintext == null || plaintext.isEmpty()) {
+            return "";
+        }
+        try {
+            byte[] keyBytes = deriveOnlyOfficeKeyBytes();
+            byte[] iv = new byte[ONLYOFFICE_GCM_IV_BYTES];
+            ONLYOFFICE_RANDOM.nextBytes(iv);
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,
+                    new javax.crypto.spec.SecretKeySpec(keyBytes, "AES"),
+                    new javax.crypto.spec.GCMParameterSpec(ONLYOFFICE_GCM_TAG_BITS, iv));
+            byte[] ct = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            byte[] combined = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(ct, 0, combined, iv.length, ct.length);
+            return ONLYOFFICE_ENC_PREFIX + java.util.Base64.getEncoder().encodeToString(combined);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to encrypt OnlyOffice JWT secret", e);
+        }
+    }
+
+    /**
+     * Decrypts a stored OnlyOffice JWT secret from T_CONFIG.
+     */
+    public static String decryptOnlyOfficeSecret(String stored) {
+        if (stored == null || stored.isEmpty()) {
+            return "";
+        }
+        if (!stored.startsWith(ONLYOFFICE_ENC_PREFIX)) {
+            return stored;
+        }
+        try {
+            byte[] combined = java.util.Base64.getDecoder().decode(stored.substring(ONLYOFFICE_ENC_PREFIX.length()));
+            if (combined.length <= ONLYOFFICE_GCM_IV_BYTES) {
+                return "";
+            }
+            byte[] iv = java.util.Arrays.copyOfRange(combined, 0, ONLYOFFICE_GCM_IV_BYTES);
+            byte[] ct = java.util.Arrays.copyOfRange(combined, ONLYOFFICE_GCM_IV_BYTES, combined.length);
+            byte[] keyBytes = deriveOnlyOfficeKeyBytes();
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE,
+                    new javax.crypto.spec.SecretKeySpec(keyBytes, "AES"),
+                    new javax.crypto.spec.GCMParameterSpec(ONLYOFFICE_GCM_TAG_BITS, iv));
+            return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Normalizes an optional URL by trimming and removing trailing slashes, preserving empty string.
+     */
+    private static String normalizeOptionalUrl(String url) {
+        if (Strings.isNullOrEmpty(url)) {
+            return "";
+        }
+        String trimmed = url.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        int end = trimmed.length();
+        while (end > 0 && trimmed.charAt(end - 1) == '/') {
+            end--;
+        }
+        return trimmed.substring(0, end);
+    }
+
+    /**
+     * Returns OnlyOffice configuration from T_CONFIG (cached for fast reads).
+     */
+    public static OnlyOfficeConfig getOnlyOfficeConfig() {
+        if (hasActiveEntityManager()) {
+            try {
+                ConfigDao dao = new ConfigDao();
+                String storedSecret = readOptionalConfig(dao, ConfigType.ONLYOFFICE_JWT_SECRET, "");
+                OnlyOfficeConfig loaded = new OnlyOfficeConfig(
+                        readOptionalBoolConfig(dao, ConfigType.ONLYOFFICE_ENABLED, false),
+                        normalizeOptionalUrl(readOptionalConfig(dao, ConfigType.ONLYOFFICE_PUBLIC_URL, "")),
+                        normalizeOptionalUrl(readOptionalConfig(dao, ConfigType.ONLYOFFICE_INTERNAL_URL, "")),
+                        normalizeOptionalUrl(readOptionalConfig(dao, ConfigType.ONLYOFFICE_CALLBACK_URL, "")),
+                        decryptOnlyOfficeSecret(storedSecret),
+                        readOptionalBoolConfig(dao, ConfigType.ONLYOFFICE_TRUST_SELF_SIGNED, true)
+                );
+                cachedOnlyOfficeConfig = loaded;
+                return loaded;
+            } catch (Exception ignored) {
+            }
+        }
+        OnlyOfficeConfig cached = cachedOnlyOfficeConfig;
+        if (cached != null) {
+            return cached;
+        }
+        return new OnlyOfficeConfig(false, "", "", "", "", true);
     }
 }

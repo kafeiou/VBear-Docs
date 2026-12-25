@@ -163,5 +163,15 @@ public enum ConfigType {
     /**
      * Comma-separated list of bundled user manual PDF filenames already seeded into the manuals document.
      */
-    MANUALS_SEEDED
+    MANUALS_SEEDED,
+
+    /**
+     * Optional OnlyOffice Document Server online editing configuration.
+     */
+    ONLYOFFICE_ENABLED,
+    ONLYOFFICE_PUBLIC_URL,
+    ONLYOFFICE_INTERNAL_URL,
+    ONLYOFFICE_CALLBACK_URL,
+    ONLYOFFICE_JWT_SECRET,
+    ONLYOFFICE_TRUST_SELF_SIGNED
 }

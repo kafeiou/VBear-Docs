@@ -227,6 +227,67 @@ export async function testAiOcrConnection(payload: {
   return data
 }
 
+// --- OnlyOffice Document Server ---
+
+export interface OnlyOfficeConfigData {
+  enabled: boolean
+  public_url: string
+  internal_url: string
+  callback_url: string
+  jwt_secret?: string
+  jwt_secret_set?: boolean
+  clear_jwt_secret?: boolean
+  trust_self_signed: boolean
+}
+
+export interface OnlyOfficeTestResult {
+  ok: boolean
+  version?: string
+  error?: string
+}
+
+export interface OnlyOfficeSaveResult {
+  status: string
+  enabled: boolean
+  version?: string
+}
+
+export async function getOnlyOfficeConfig(): Promise<OnlyOfficeConfigData> {
+  const { data } = await api.get<Partial<OnlyOfficeConfigData>>('/app/onlyoffice')
+  return {
+    enabled: Boolean(data?.enabled),
+    public_url: data?.public_url || '',
+    internal_url: data?.internal_url || '',
+    callback_url: data?.callback_url || '',
+    jwt_secret: '',
+    jwt_secret_set: Boolean(data?.jwt_secret_set),
+    clear_jwt_secret: false,
+    trust_self_signed: data?.trust_self_signed !== false,
+  }
+}
+
+export async function testOnlyOfficeConnection(payload: {
+  public_url: string
+  internal_url?: string
+  jwt_secret?: string
+  clear_jwt_secret?: boolean
+  trust_self_signed: boolean
+}): Promise<OnlyOfficeTestResult> {
+  const { data } = await api.post<OnlyOfficeTestResult>(
+    '/app/onlyoffice/test',
+    toFormBody(payload as unknown as Record<string, unknown>),
+  )
+  return data
+}
+
+export async function saveOnlyOfficeConfig(payload: OnlyOfficeConfigData): Promise<OnlyOfficeSaveResult> {
+  const { data } = await api.post<OnlyOfficeSaveResult>(
+    '/app/onlyoffice',
+    toFormBody(payload as unknown as Record<string, unknown>),
+  )
+  return data
+}
+
 export async function setFileDeleteMode(enabled: boolean): Promise<void> {
   await api.post('/app/file_delete', toFormBody({ enabled }))
 }
