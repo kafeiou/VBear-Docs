@@ -621,6 +621,57 @@ public class ConfigUtil {
     private static final int ONLYOFFICE_GCM_IV_BYTES = 12;
     private static final int ONLYOFFICE_GCM_TAG_BITS = 128;
     private static final java.security.SecureRandom ONLYOFFICE_RANDOM = new java.security.SecureRandom();
+    public static final java.util.List<String> ALL_ONLYOFFICE_EDITABLE_TYPES =
+            java.util.List.of("word", "cell", "slide", "pdf");
+    private static final String ONLYOFFICE_EDITABLE_NONE = "NONE";
+
+    /**
+     * Parses a comma-separated editable types string into a canonical ordered unmodifiable set
+     * containing only known OnlyOffice document types ({@code word}, {@code cell}, {@code slide}, {@code pdf}).
+     */
+    public static java.util.Set<String> parseOnlyOfficeEditableTypes(String raw) {
+        if (raw == null) {
+            return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(ALL_ONLYOFFICE_EDITABLE_TYPES));
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || ONLYOFFICE_EDITABLE_NONE.equalsIgnoreCase(trimmed)) {
+            return java.util.Collections.emptySet();
+        }
+        java.util.Set<String> parsed = new java.util.LinkedHashSet<>();
+        for (String part : trimmed.split(",")) {
+            String token = part.trim().toLowerCase(java.util.Locale.ROOT);
+            if (ALL_ONLYOFFICE_EDITABLE_TYPES.contains(token)) {
+                parsed.add(token);
+            }
+        }
+        // Preserve canonical ordering
+        java.util.Set<String> ordered = new java.util.LinkedHashSet<>();
+        for (String canonical : ALL_ONLYOFFICE_EDITABLE_TYPES) {
+            if (parsed.contains(canonical)) {
+                ordered.add(canonical);
+            }
+        }
+        return java.util.Collections.unmodifiableSet(ordered);
+    }
+
+    /**
+     * Formats editable types into a canonical storage value ({@code NONE} when empty).
+     */
+    public static String formatOnlyOfficeEditableTypesForStorage(java.util.Collection<String> types) {
+        if (types == null || types.isEmpty()) {
+            return ONLYOFFICE_EDITABLE_NONE;
+        }
+        java.util.List<String> ordered = new java.util.ArrayList<>();
+        for (String canonical : ALL_ONLYOFFICE_EDITABLE_TYPES) {
+            for (String t : types) {
+                if (t != null && canonical.equalsIgnoreCase(t.trim())) {
+                    ordered.add(canonical);
+                    break;
+                }
+            }
+        }
+        return ordered.isEmpty() ? ONLYOFFICE_EDITABLE_NONE : String.join(",", ordered);
+    }
 
     /**
      * Immutable snapshot of OnlyOffice Document Server configuration.
@@ -632,15 +683,26 @@ public class ConfigUtil {
         private final String callbackUrl;
         private final String jwtSecret;
         private final boolean trustSelfSigned;
+        private final java.util.Set<String> editableTypes;
 
         public OnlyOfficeConfig(boolean enabled, String publicUrl, String internalUrl,
                                 String callbackUrl, String jwtSecret, boolean trustSelfSigned) {
+            this(enabled, publicUrl, internalUrl, callbackUrl, jwtSecret, trustSelfSigned,
+                    new java.util.LinkedHashSet<>(ALL_ONLYOFFICE_EDITABLE_TYPES));
+        }
+
+        public OnlyOfficeConfig(boolean enabled, String publicUrl, String internalUrl,
+                                String callbackUrl, String jwtSecret, boolean trustSelfSigned,
+                                java.util.Set<String> editableTypes) {
             this.enabled = enabled;
             this.publicUrl = publicUrl != null ? publicUrl : "";
             this.internalUrl = internalUrl != null ? internalUrl : "";
             this.callbackUrl = callbackUrl != null ? callbackUrl : "";
             this.jwtSecret = jwtSecret != null ? jwtSecret : "";
             this.trustSelfSigned = trustSelfSigned;
+            this.editableTypes = editableTypes != null
+                    ? java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(editableTypes))
+                    : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(ALL_ONLYOFFICE_EDITABLE_TYPES));
         }
 
         public boolean isEnabled() { return enabled; }
@@ -650,6 +712,14 @@ public class ConfigUtil {
         public String getJwtSecret() { return jwtSecret; }
         public boolean isJwtSecretSet() { return !jwtSecret.isEmpty(); }
         public boolean isTrustSelfSigned() { return trustSelfSigned; }
+        public java.util.Set<String> getEditableTypes() { return editableTypes; }
+
+        public boolean isEditableTypeAllowed(String documentType) {
+            if (documentType == null || documentType.isEmpty()) {
+                return false;
+            }
+            return editableTypes.contains(documentType.trim().toLowerCase(java.util.Locale.ROOT));
+        }
 
         /**
          * Returns the effective server-to-server base URL (internal URL if configured, otherwise public URL).
@@ -761,13 +831,17 @@ public class ConfigUtil {
             try {
                 ConfigDao dao = new ConfigDao();
                 String storedSecret = readOptionalConfig(dao, ConfigType.ONLYOFFICE_JWT_SECRET, "");
+                Config editableCfg = dao.getById(ConfigType.ONLYOFFICE_EDITABLE_TYPES);
+                java.util.Set<String> editableTypes = parseOnlyOfficeEditableTypes(
+                        editableCfg != null ? editableCfg.getValue() : null);
                 OnlyOfficeConfig loaded = new OnlyOfficeConfig(
                         readOptionalBoolConfig(dao, ConfigType.ONLYOFFICE_ENABLED, false),
                         normalizeOptionalUrl(readOptionalConfig(dao, ConfigType.ONLYOFFICE_PUBLIC_URL, "")),
                         normalizeOptionalUrl(readOptionalConfig(dao, ConfigType.ONLYOFFICE_INTERNAL_URL, "")),
                         normalizeOptionalUrl(readOptionalConfig(dao, ConfigType.ONLYOFFICE_CALLBACK_URL, "")),
                         decryptOnlyOfficeSecret(storedSecret),
-                        readOptionalBoolConfig(dao, ConfigType.ONLYOFFICE_TRUST_SELF_SIGNED, true)
+                        readOptionalBoolConfig(dao, ConfigType.ONLYOFFICE_TRUST_SELF_SIGNED, true),
+                        editableTypes
                 );
                 cachedOnlyOfficeConfig = loaded;
                 return loaded;

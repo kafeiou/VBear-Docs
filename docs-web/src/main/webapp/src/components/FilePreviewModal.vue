@@ -105,7 +105,7 @@ const canOnlyOfficeEdit = computed(() => {
     !appStore.isBackingUp &&
     !appStore.isRestoring &&
     f?.latest_version !== false &&
-    isOnlyOfficeEditable(f?.name)
+    isOnlyOfficeEditable(f?.name, appStore.info?.onlyoffice_editable_types)
   )
 })
 

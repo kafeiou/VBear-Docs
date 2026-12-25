@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "URL e kthimit përdor localhost ndërsa OnlyOffice është në tjetër host",
       "onlyoffice_localhost_callback_warning": "Një server i largët OnlyOffice nuk mund të lidhet me localhost/127.0.0.1. Vendosni URL-në e kthimit VBear në një IP ose domen të arritshëm nga OnlyOffice.",
       "save_and_enable_onlyoffice": "Ruaj dhe aktivizo",
-      "save_disabled_onlyoffice": "Ruaj (i çaktivizuar)"
+      "save_disabled_onlyoffice": "Ruaj (i çaktivizuar)",
+      "onlyoffice_editable_types": "Llojet e skedarëve të redaktueshëm",
+      "onlyoffice_editable_types_help": "Zgjidhni cilat lloje shfaqin butonin «Redakto online» (të gjitha aktive si parazgjedhje). Skedarët Office të çaktivizuar mbeten vetëm për lexim; pa PDF nuk shfaqet asnjë buton OnlyOffice për PDF."
     },
     "menu_personal_settings": "Cilësimet personale",
     "menu_user_account": "Llogaria e përdoruesit",

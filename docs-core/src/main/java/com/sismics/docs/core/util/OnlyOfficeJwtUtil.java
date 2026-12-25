@@ -28,6 +28,7 @@ public final class OnlyOfficeJwtUtil {
     private static final Set<String> WORD_EDIT_EXTS = Set.of("docx", "odt");
     private static final Set<String> CELL_EDIT_EXTS = Set.of("xlsx", "ods", "csv");
     private static final Set<String> SLIDE_EDIT_EXTS = Set.of("pptx", "odp");
+    private static final Set<String> PDF_EDIT_EXTS = Set.of("pdf");
 
     private static final Set<String> WORD_VIEW_ONLY_EXTS = Set.of("doc");
     private static final Set<String> CELL_VIEW_ONLY_EXTS = Set.of("xls");
@@ -186,15 +187,24 @@ public final class OnlyOfficeJwtUtil {
             return false;
         }
         String lower = ext.trim().toLowerCase(Locale.ROOT);
-        return WORD_EDIT_EXTS.contains(lower) || CELL_EDIT_EXTS.contains(lower) || SLIDE_EDIT_EXTS.contains(lower);
+        return WORD_EDIT_EXTS.contains(lower)
+                || CELL_EDIT_EXTS.contains(lower)
+                || SLIDE_EDIT_EXTS.contains(lower)
+                || PDF_EDIT_EXTS.contains(lower);
     }
 
+    /**
+     * Returns true if the extension supports OnlyOffice "View in OnlyOffice" mode.
+     * PDF intentionally uses the built-in PDF.js viewer rather than OnlyOffice view-only mode.
+     */
     public static boolean isViewableExtension(String ext) {
         if (ext == null) {
             return false;
         }
         String lower = ext.trim().toLowerCase(Locale.ROOT);
-        return isEditableExtension(lower)
+        return WORD_EDIT_EXTS.contains(lower)
+                || CELL_EDIT_EXTS.contains(lower)
+                || SLIDE_EDIT_EXTS.contains(lower)
                 || WORD_VIEW_ONLY_EXTS.contains(lower)
                 || CELL_VIEW_ONLY_EXTS.contains(lower)
                 || SLIDE_VIEW_ONLY_EXTS.contains(lower);
@@ -213,6 +223,9 @@ public final class OnlyOfficeJwtUtil {
         }
         if (SLIDE_EDIT_EXTS.contains(lower) || SLIDE_VIEW_ONLY_EXTS.contains(lower)) {
             return "slide";
+        }
+        if (PDF_EDIT_EXTS.contains(lower)) {
+            return "pdf";
         }
         return null;
     }

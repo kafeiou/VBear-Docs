@@ -8,8 +8,8 @@ VBear-Docs 可選配串接 **OnlyOffice Document Server**，讓已登入使用�
 
 | 項目 | 說明 |
 |---|---|
-| 可編輯格式 | `.docx` `.xlsx` `.pptx` `.odt` `.ods` `.odp` `.csv`（僅最新版、需文件 `WRITE` 權限） |
-| 僅檢視格式 | 上述格式加上 `.doc` `.xls` `.ppt`（按鈕「以 OnlyOffice 檢視」） |
+| 可編輯格式 | Word（`.docx` `.odt`）、Excel（`.xlsx` `.ods` `.csv`）、PowerPoint（`.pptx` `.odp`）、PDF（`.pdf`，需 OnlyOffice 8.1+）—— 皆預設勾選，可於系統組態個別啟用或停用（僅最新版、需文件 `WRITE` 權限） |
+| 僅檢視格式 | 上述 Office 格式加上 `.doc` `.xls` `.ppt`（按鈕「以 OnlyOffice 檢視」）；PDF 永遠維持內建 PDF.js 預覽，不顯示「以 OnlyOffice 檢視」，取消勾選 PDF 編輯時完全不出現任何 OnlyOffice 按鈕 |
 | 存檔方式 | **顯式存檔**：按編輯器「儲存」或 `Ctrl+S` 才會建立新版本；同一次開啟內連續多次儲存會合併為同一個新版本；**未按儲存直接關閉（不論有無修改）絕不進版** |
 | 協作模式 | Strict（自行儲存後他人才看到你的變更），畫面顯示「線上編輯中 (N)」徽章 |
 | 權限 | 僅限已登入非 `guest` 使用者；公開分享連結不提供；管理員變身、備份／還原期間不可編輯 |
@@ -25,8 +25,9 @@ VBear-Docs 可選配串接 **OnlyOffice Document Server**，讓已登入使用�
 | VBear 回呼網址（選填） | **OnlyOffice 伺服器**連回 VBear 用；留空則沿用「網站基礎網址」。**不可為 `localhost`**（遠端 OnlyOffice 會下載失敗） |
 | JWT 密鑰（必填） | 須與 OnlyOffice 的 `JWT_SECRET` 完全一致；以 AES-256-GCM 加密儲存，不回傳明文 |
 | 信任自簽憑證 | 後端連線至自簽 HTTPS 的 OnlyOffice 時勾選 |
+| 允許線上編輯的檔案類型 | 勾選 Word／Excel／PowerPoint／PDF（預設全勾），未勾選類別會隱藏編輯按鈕並於後端拒絕編輯請求 |
 
-啟用前系統會強制執行「測試連線」（`/healthcheck` ＋ HS256 JWT 驗證）；未通過不會啟用，全站也不會出現任何 OnlyOffice 按鈕。
+啟用前系統會強制執行「測試連線」（`/healthcheck` ＋ HS256 JWT 驗證）；測試失敗會自動維持或切換為「停用」，全站不會出現任何 OnlyOffice 按鈕。
 
 ## 3. 部署情境
 
@@ -78,6 +79,7 @@ location /onlyoffice/ {
 
 | 現象 | 原因與處理 |
 |---|---|
+| 編輯 PDF／Office 出現中文缺字或方塊亂碼 | OnlyOffice 容器缺少該語系字型；將 `.ttf`/`.otf`/`.ttc`（如 Noto Sans CJK）放進 `./docs/onlyoffice/fonts` 並掛載至 `/usr/share/fonts/truetype/custom:ro` 後重啟 OnlyOffice 容器即可自動建置字型快取 |
 | 編輯器顯示「下載失敗」 | 回呼網址為 `localhost`，或 OnlyOffice 連不到 VBear（防火牆／網段）；改填 OnlyOffice 連得到的 IP／網域；OnlyOffice 端開啟 `ALLOW_PRIVATE_IP_ADDRESS=true` |
 | 測試連線回報 SSL 驗證失敗 | 勾選「信任自簽憑證」或改用受信任憑證 |
 | 測試連線回報 JWT 密鑰不符（error 6） | 與 OnlyOffice 的 `JWT_SECRET` 不一致，重新填寫 |

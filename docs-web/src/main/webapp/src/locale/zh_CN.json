@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "回调网址为 localhost，但 OnlyOffice 位于另一台主机",
       "onlyoffice_localhost_callback_warning": "远程 OnlyOffice 服务器无法连回 localhost / 127.0.0.1 下载文件或回传存档，将导致“下载失败”。请将“VBear 回调网址”改为 OnlyOffice 可访问的内网 IP 或域名（例如 http://10.x.x.x:8080 或 https://vbear.example.com）。",
       "save_and_enable_onlyoffice": "保存并启用",
-      "save_disabled_onlyoffice": "仅保存（保持停用）"
+      "save_disabled_onlyoffice": "仅保存（保持停用）",
+      "onlyoffice_editable_types": "允许在线编辑的文件类型",
+      "onlyoffice_editable_types_help": "勾选允许通过 OnlyOffice 在线编辑的文件类型（默认全选）。未勾选的 Office 文件仍可“用 OnlyOffice 查看”；未勾选 PDF 时不显示任何 OnlyOffice 按钮（保持内置 PDF 预览）。"
     },
     "menu_personal_settings": "个人设置",
     "menu_user_account": "用户帐号",

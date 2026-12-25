@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "Callback URL koristi localhost dok je OnlyOffice na drugom serveru",
       "onlyoffice_localhost_callback_warning": "Udaljeni OnlyOffice server ne može pristupiti adresi localhost/127.0.0.1. Postavite VBear callback URL na IP adresu ili domen dostupan sa OnlyOffice servera.",
       "save_and_enable_onlyoffice": "Sačuvaj i omogući",
-      "save_disabled_onlyoffice": "Sačuvaj (onemogućeno)"
+      "save_disabled_onlyoffice": "Sačuvaj (onemogućeno)",
+      "onlyoffice_editable_types": "Tipovi datoteka za uređivanje",
+      "onlyoffice_editable_types_help": "Izaberite tipove datoteka sa dugmetom „Uredi onlajn“ (podrazumevano svi). Neoznačeni Office formati ostaju samo za prikaz; bez PDF-a se ne prikazuje nijedno OnlyOffice dugme na PDF datotekama."
     },
     "menu_personal_settings": "Лична подешавања",
     "menu_user_account": "Кориснички налог",

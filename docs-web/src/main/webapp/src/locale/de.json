@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "Callback-URL verwendet localhost bei externem OnlyOffice-Server",
       "onlyoffice_localhost_callback_warning": "Ein entfernter OnlyOffice-Server kann localhost/127.0.0.1 nicht erreichen. Geben Sie unter VBear-Callback-URL eine vom OnlyOffice-Server erreichbare IP-Adresse oder Domain an.",
       "save_and_enable_onlyoffice": "Speichern & aktivieren",
-      "save_disabled_onlyoffice": "Deaktiviert speichern"
+      "save_disabled_onlyoffice": "Deaktiviert speichern",
+      "onlyoffice_editable_types": "Bearbeitbare Dateitypen",
+      "onlyoffice_editable_types_help": "Wählen Sie, welche Dateitypen die Schaltfläche „Online bearbeiten“ anzeigen (standardmäßig alle). Nicht gewählte Office-Typen bleiben schreibgeschützt; ohne PDF wird kein OnlyOffice-Button angezeigt."
     },
     "menu_personal_settings": "Persönliche Einstellungen",
     "menu_user_account": "Benutzerkonto",

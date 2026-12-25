@@ -64,6 +64,8 @@ services:
     volumes:
       - ./docs/onlyoffice/logs:/var/log/onlyoffice
       - ./docs/onlyoffice/data:/var/www/onlyoffice/Data
+      # Optional: mount custom fonts (.ttf/.otf/.ttc, e.g. Noto Sans CJK) so PDF/Office editing renders all locales accurately
+      # - ./docs/onlyoffice/fonts:/usr/share/fonts/truetype/custom:ro
     networks:
       - internet
 

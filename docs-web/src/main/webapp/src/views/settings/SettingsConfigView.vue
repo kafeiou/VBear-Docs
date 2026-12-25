@@ -592,8 +592,12 @@ async function persistOnlyOffice(targetEnabled: boolean) {
       jwt_secret: ooConfig.value.jwt_secret || '',
       clear_jwt_secret: Boolean(ooConfig.value.clear_jwt_secret),
       trust_self_signed: ooConfig.value.trust_self_signed,
+      editable_types: ooConfig.value.editable_types || [],
     })
     ooConfig.value.enabled = res.enabled
+    if (Array.isArray(res.editable_types)) {
+      ooConfig.value.editable_types = res.editable_types
+    }
     if (ooConfig.value.clear_jwt_secret) {
       ooConfig.value.jwt_secret_set = false
       ooConfig.value.clear_jwt_secret = false
@@ -1356,6 +1360,31 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <div class="form-row">
+          <span class="form-label">{{ t('settings.config.onlyoffice_editable_types') }}</span>
+          <div class="form-col">
+            <div class="oo-type-checks" data-testid="onlyoffice-editable-types">
+              <label class="check-label">
+                <Checkbox v-model="ooConfig.editable_types" value="word" data-testid="onlyoffice-type-word" />
+                <span>Word (.docx, .odt)</span>
+              </label>
+              <label class="check-label">
+                <Checkbox v-model="ooConfig.editable_types" value="cell" data-testid="onlyoffice-type-cell" />
+                <span>Excel (.xlsx, .ods, .csv)</span>
+              </label>
+              <label class="check-label">
+                <Checkbox v-model="ooConfig.editable_types" value="slide" data-testid="onlyoffice-type-slide" />
+                <span>PowerPoint (.pptx, .odp)</span>
+              </label>
+              <label class="check-label">
+                <Checkbox v-model="ooConfig.editable_types" value="pdf" data-testid="onlyoffice-type-pdf" />
+                <span>PDF (.pdf, OnlyOffice 8.1+)</span>
+              </label>
+            </div>
+            <small class="help-text">{{ t('settings.config.onlyoffice_editable_types_help') }}</small>
+          </div>
+        </div>
+
         <Message
           v-if="ooTestResult"
           :severity="ooTestResult.ok ? 'success' : 'error'"
@@ -1971,6 +2000,22 @@ onUnmounted(() => {
   gap: 8px;
 }
 
+.inline-pair > :deep(.p-inputtext),
+.inline-pair > :deep(.p-password) {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.inline-pair :deep(.p-password-input) {
+  width: 100%;
+  padding-right: 2.5rem;
+}
+
+.inline-pair > :deep(.p-button) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .help-text {
   display: block;
   color: var(--fbv-text-muted);
@@ -2108,6 +2153,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.oo-type-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
 }
 
 .color-swatch {

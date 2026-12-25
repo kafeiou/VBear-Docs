@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "URL gọi lại là localhost trong khi OnlyOffice ở máy chủ khác",
       "onlyoffice_localhost_callback_warning": "Máy chủ OnlyOffice từ xa không thể kết nối tới localhost/127.0.0.1 để tải tệp hoặc gửi callback. Hãy đặt URL gọi lại VBear thành IP nội bộ hoặc tên miền mà OnlyOffice truy cập được.",
       "save_and_enable_onlyoffice": "Lưu & Bật",
-      "save_disabled_onlyoffice": "Chỉ lưu (Giữ tắt)"
+      "save_disabled_onlyoffice": "Chỉ lưu (Giữ tắt)",
+      "onlyoffice_editable_types": "Loại tệp cho phép chỉnh sửa trực tuyến",
+      "onlyoffice_editable_types_help": "Chọn các loại tệp hiển thị nút \"Chỉnh sửa trực tuyến\" (mặc định chọn tất cả). Tệp Office bỏ chọn vẫn xem được bằng OnlyOffice; bỏ chọn PDF sẽ ẩn hoàn toàn nút OnlyOffice và dùng trình xem PDF tích hợp."
     },
     "menu_personal_settings": "Cài đặt cá nhân",
     "menu_user_account": "Tài khoản người dùng",

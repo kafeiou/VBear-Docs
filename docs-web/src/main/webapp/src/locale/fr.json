@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "L'URL de rappel utilise localhost avec un serveur OnlyOffice distant",
       "onlyoffice_localhost_callback_warning": "Un serveur OnlyOffice distant ne peut pas joindre localhost/127.0.0.1. Définissez l'URL de rappel VBear sur une IP ou un nom d'hôte accessible depuis OnlyOffice.",
       "save_and_enable_onlyoffice": "Enregistrer et activer",
-      "save_disabled_onlyoffice": "Enregistrer (désactivé)"
+      "save_disabled_onlyoffice": "Enregistrer (désactivé)",
+      "onlyoffice_editable_types": "Types de fichiers modifiables",
+      "onlyoffice_editable_types_help": "Choisissez les types affichant le bouton « Éditer en ligne » (tous activés par défaut). Les formats Office décochés restent en lecture seule ; sans PDF, aucun bouton OnlyOffice n'apparaît pour les PDF."
     },
     "menu_personal_settings": "Paramètres personnels",
     "menu_user_account": "Compte utilisateur",

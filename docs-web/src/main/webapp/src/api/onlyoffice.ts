@@ -1,17 +1,24 @@
 import api from './client'
 
+export type OnlyOfficeEditableType = 'word' | 'cell' | 'slide' | 'pdf'
+
+const WORD_EDIT_EXTS = new Set(['docx', 'odt'])
+const CELL_EDIT_EXTS = new Set(['xlsx', 'ods', 'csv'])
+const SLIDE_EDIT_EXTS = new Set(['pptx', 'odp'])
+const PDF_EDIT_EXTS = new Set(['pdf'])
+
 export const ONLYOFFICE_EDITABLE_EXTENSIONS = new Set([
-  'docx',
-  'xlsx',
-  'pptx',
-  'odt',
-  'ods',
-  'odp',
-  'csv',
+  ...WORD_EDIT_EXTS,
+  ...CELL_EDIT_EXTS,
+  ...SLIDE_EDIT_EXTS,
+  ...PDF_EDIT_EXTS,
 ])
 
+// PDF intentionally uses the built-in PDF.js preview rather than OnlyOffice view-only mode.
 export const ONLYOFFICE_VIEWABLE_EXTENSIONS = new Set([
-  ...ONLYOFFICE_EDITABLE_EXTENSIONS,
+  ...WORD_EDIT_EXTS,
+  ...CELL_EDIT_EXTS,
+  ...SLIDE_EDIT_EXTS,
   'doc',
   'xls',
   'ppt',
@@ -24,8 +31,22 @@ export function getFileExtension(fileName?: string | null): string {
   return fileName.substring(dot + 1).trim().toLowerCase()
 }
 
-export function isOnlyOfficeEditable(fileName?: string | null): boolean {
-  return ONLYOFFICE_EDITABLE_EXTENSIONS.has(getFileExtension(fileName))
+export function getOnlyOfficeEditableType(fileName?: string | null): OnlyOfficeEditableType | null {
+  const ext = getFileExtension(fileName)
+  if (WORD_EDIT_EXTS.has(ext)) return 'word'
+  if (CELL_EDIT_EXTS.has(ext)) return 'cell'
+  if (SLIDE_EDIT_EXTS.has(ext)) return 'slide'
+  if (PDF_EDIT_EXTS.has(ext)) return 'pdf'
+  return null
+}
+
+export function isOnlyOfficeEditable(fileName?: string | null, allowedTypes?: string[]): boolean {
+  const docType = getOnlyOfficeEditableType(fileName)
+  if (!docType) return false
+  if (Array.isArray(allowedTypes)) {
+    return allowedTypes.includes(docType)
+  }
+  return true
 }
 
 export function isOnlyOfficeViewable(fileName?: string | null): boolean {

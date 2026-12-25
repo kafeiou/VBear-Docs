@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "Το URL επιστροφής χρησιμοποιεί localhost ενώ το OnlyOffice είναι σε άλλο διακομιστή",
       "onlyoffice_localhost_callback_warning": "Ένας απομακρυσμένος διακομιστής OnlyOffice δεν μπορεί να συνδεθεί στο localhost/127.0.0.1. Ορίστε στο URL επιστροφής VBear μια IP ή όνομα κεντρικού υπολογιστή προσβάσιμο από το OnlyOffice.",
       "save_and_enable_onlyoffice": "Αποθήκευση & ενεργοποίηση",
-      "save_disabled_onlyoffice": "Αποθήκευση (ανενεργό)"
+      "save_disabled_onlyoffice": "Αποθήκευση (ανενεργό)",
+      "onlyoffice_editable_types": "Επεξεργάσιμοι τύποι αρχείων",
+      "onlyoffice_editable_types_help": "Επιλέξτε ποιοι τύποι εμφανίζουν το κουμπί «Επεξεργασία online» (όλοι ενεργοί από προεπιλογή). Οι μη επιλεγμένοι τύποι Office παραμένουν μόνο για προβολή· χωρίς PDF δεν εμφανίζεται κουμπί OnlyOffice στα PDF."
     },
     "menu_personal_settings": "Προσωπικές ρυθμίσεις",
     "menu_user_account": "Λογαριασμός χρήστη",

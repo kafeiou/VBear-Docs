@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "URL zwrotny używa localhost, gdy OnlyOffice działa na innym hoście",
       "onlyoffice_localhost_callback_warning": "Zdalny serwer OnlyOffice nie połączy się z localhost/127.0.0.1. Ustaw URL zwrotny VBear na adres IP lub domenę dostępną z serwera OnlyOffice.",
       "save_and_enable_onlyoffice": "Zapisz i włącz",
-      "save_disabled_onlyoffice": "Zapisz (wyłączony)"
+      "save_disabled_onlyoffice": "Zapisz (wyłączony)",
+      "onlyoffice_editable_types": "Edytowalne typy plików",
+      "onlyoffice_editable_types_help": "Wybierz typy plików z przyciskiem „Edytuj online” (domyślnie wszystkie). Odznaczone pliki Office pozostają tylko do odczytu; bez PDF przyciski OnlyOffice nie pojawiają się dla PDF."
     },
     "menu_personal_settings": "Ustawienia prywatności",
     "menu_user_account": "Konto użytkownika",

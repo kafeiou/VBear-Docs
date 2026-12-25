@@ -126,22 +126,53 @@ public class OnlyOfficeResource extends BaseResource {
 
         String ext = OnlyOfficeJwtUtil.getExtension(file.getName());
         String documentType = OnlyOfficeJwtUtil.getDocumentType(ext);
-        if (documentType == null || !OnlyOfficeJwtUtil.isViewableExtension(ext)) {
+        boolean isPdf = "pdf".equals(documentType);
+        if (documentType == null || (!isPdf && !OnlyOfficeJwtUtil.isViewableExtension(ext))) {
             throw new ClientException("UnsupportedFileType", "This file format is not supported by OnlyOffice");
         }
 
         boolean writable = new AclDao().checkPermission(file.getDocumentId(), PermType.WRITE, targetIdList);
         boolean editableExt = OnlyOfficeJwtUtil.isEditableExtension(ext);
+        boolean editTypeAllowed = cfg.isEditableTypeAllowed(documentType);
         boolean impersonating = isCurrentRequestImpersonating();
         boolean readOnlyMaintenance = SystemRestoreState.isBackingUp() || SystemRestoreState.isRestoring();
 
         String effectiveMode;
-        if ("edit".equalsIgnoreCase(requestedMode)) {
+        if (isPdf) {
+            if (!editTypeAllowed) {
+                throw new ClientException("OnlyOfficeFormatEditDisabled", "PDF editing is disabled in OnlyOffice configuration");
+            }
+            if ("view".equalsIgnoreCase(requestedMode)) {
+                throw new ClientException("UnsupportedFileType", "PDF view-only mode uses the built-in PDF viewer");
+            }
+            if (!file.isLatestVersion()) {
+                throw new ClientException("OnlyLatestVersionEditable", "Only the latest version of a file can be edited");
+            }
+            if (impersonating) {
+                throw new ForbiddenClientException("ImpersonationActionForbidden", "Online editing is disabled while impersonating");
+            }
+            if (readOnlyMaintenance) {
+                return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "SystemBackupReadOnly")
+                                .add("message", "System is currently in backup or restore mode")
+                                .build())
+                        .build();
+            }
+            if (!writable) {
+                throw new ForbiddenClientException("ForbiddenError", "Write permission is required to edit this document");
+            }
+            effectiveMode = "edit";
+        } else if ("edit".equalsIgnoreCase(requestedMode)) {
             if (!file.isLatestVersion()) {
                 throw new ClientException("OnlyLatestVersionEditable", "Only the latest version of a file can be edited");
             }
             if (!editableExt) {
                 throw new ClientException("UnsupportedEditFormat", "This file format is view-only in OnlyOffice");
+            }
+            if (!editTypeAllowed) {
+                throw new ClientException("OnlyOfficeFormatEditDisabled",
+                        "Online editing for this file type is disabled in OnlyOffice configuration");
             }
             if (impersonating) {
                 throw new ForbiddenClientException("ImpersonationActionForbidden", "Online editing is disabled while impersonating");
@@ -161,7 +192,7 @@ public class OnlyOfficeResource extends BaseResource {
         } else if ("view".equalsIgnoreCase(requestedMode)) {
             effectiveMode = "view";
         } else {
-            effectiveMode = (writable && editableExt && file.isLatestVersion() && !impersonating && !readOnlyMaintenance)
+            effectiveMode = (writable && editableExt && editTypeAllowed && file.isLatestVersion() && !impersonating && !readOnlyMaintenance)
                     ? "edit"
                     : "view";
         }
@@ -198,6 +229,9 @@ public class OnlyOfficeResource extends BaseResource {
                 .add("copy", canDownload)
                 .add("comment", isEditMode)
                 .add("review", isEditMode);
+        if (isPdf) {
+            permissionsBuilder.add("fillForms", isEditMode);
+        }
 
         JsonObject documentObj = Json.createObjectBuilder()
                 .add("fileType", ext)

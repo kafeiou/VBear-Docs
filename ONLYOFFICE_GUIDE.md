@@ -8,8 +8,8 @@ VBear-Docs can optionally integrate with **OnlyOffice Document Server** so signe
 
 | Item | Details |
 |---|---|
-| Editable formats | `.docx` `.xlsx` `.pptx` `.odt` `.ods` `.odp` `.csv` (latest version only, requires document `WRITE` permission) |
-| View-only formats | Above plus `.doc` `.xls` `.ppt` ("View in OnlyOffice" button) |
+| Editable formats | Word (`.docx` `.odt`), Excel (`.xlsx` `.ods` `.csv`), PowerPoint (`.pptx` `.odp`), PDF (`.pdf`, requires OnlyOffice 8.1+) — all checked by default and individually toggleable in Settings (latest version only, requires document `WRITE` permission) |
+| View-only formats | Above Office formats plus `.doc` `.xls` `.ppt` ("View in OnlyOffice" button); PDF always uses the built-in PDF.js viewer (no "View in OnlyOffice" button — unchecking PDF hides all OnlyOffice buttons on PDFs) |
 | Saving | **Explicit save**: a new version is created only when the user clicks Save or presses `Ctrl+S`. Repeated saves in the same open session merge into the same new version. **Closing without saving never creates a version** (with or without edits) |
 | Co-editing | Strict mode (others see your changes after you save); an "Editing (N)" badge is shown on the file |
 | Access | Signed-in non-`guest` users only; not available on public share links; disabled while impersonating or during backup/restore |
@@ -25,8 +25,9 @@ VBear-Docs can optionally integrate with **OnlyOffice Document Server** so signe
 | VBear Callback URL (optional) | Address the **OnlyOffice server** uses to reach VBear; blank falls back to the general Base URL. **Must not be `localhost`** for a remote OnlyOffice (causes "Download failed") |
 | JWT Secret (required) | Must match OnlyOffice `JWT_SECRET`; stored with AES-256-GCM, never returned in plaintext |
 | Trust self-signed certificates | Enable when the backend connects to OnlyOffice over self-signed HTTPS |
+| Editable file types | Toggle Word / Excel / PowerPoint / PDF individually (all checked by default); unchecked types hide "Edit Online" and are rejected by the backend |
 
-Before enabling, a mandatory connection test runs (`/healthcheck` + HS256 JWT check). If it fails the feature stays off and no OnlyOffice button appears anywhere.
+Before enabling, a mandatory connection test runs (`/healthcheck` + HS256 JWT check). If a test fails, OnlyOffice automatically stays or switches to disabled and no OnlyOffice button appears anywhere.
 
 ## 3. Deployment Scenarios
 
@@ -78,6 +79,7 @@ location /onlyoffice/ {
 
 | Symptom | Cause / fix |
 |---|---|
+| Missing CJK / locale fonts when editing PDF or Office files | Mount custom `.ttf`/`.otf`/`.ttc` fonts (e.g. Noto Sans CJK) into `./docs/onlyoffice/fonts:/usr/share/fonts/truetype/custom:ro` and restart the OnlyOffice container so it rebuilds its font cache |
 | Editor shows "Download failed" | Callback URL is `localhost`, or OnlyOffice cannot reach VBear (firewall / network). Use an IP/hostname reachable from OnlyOffice and enable `ALLOW_PRIVATE_IP_ADDRESS=true` on OnlyOffice |
 | Test reports SSL verification failure | Enable "Trust self-signed certificates" or use a trusted certificate |
 | Test reports JWT secret mismatch (error 6) | Secret differs from OnlyOffice `JWT_SECRET`; re-enter it |

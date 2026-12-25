@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "回呼網址為 localhost，但 OnlyOffice 位於另一台主機",
       "onlyoffice_localhost_callback_warning": "遠端 OnlyOffice 伺服器無法連回 localhost / 127.0.0.1 下載檔案或回傳存檔，將導致「下載失敗」。請將「VBear 回呼網址」改填 OnlyOffice 連得到的本機內網 IP 或網域（例如 http://10.x.x.x:8080 或 https://vbear.example.com）。",
       "save_and_enable_onlyoffice": "儲存並啟用",
-      "save_disabled_onlyoffice": "僅儲存（維持停用）"
+      "save_disabled_onlyoffice": "僅儲存（維持停用）",
+      "onlyoffice_editable_types": "允許線上編輯的檔案類型",
+      "onlyoffice_editable_types_help": "勾選允許透過 OnlyOffice 線上編輯的檔案類型（預設全選）。未勾選的 Office 檔案仍可「以 OnlyOffice 檢視」；未勾選 PDF 時不會顯示任何 OnlyOffice 按鈕（維持內建 PDF 預覽）。"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "帳號",

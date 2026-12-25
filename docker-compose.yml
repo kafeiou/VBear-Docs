@@ -33,3 +33,5 @@ services:
     volumes:
       - ./docs/onlyoffice/logs:/var/log/onlyoffice
       - ./docs/onlyoffice/data:/var/www/onlyoffice/Data
+      # 選填：掛載自訂字型（如 Noto Sans CJK 等 .ttf/.otf/.ttc），避免編輯 PDF / Office 時缺少語系字型
+      # - ./docs/onlyoffice/fonts:/usr/share/fonts/truetype/custom:ro

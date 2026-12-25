@@ -100,7 +100,7 @@ function canEditInOnlyOffice(file: FileItem): boolean {
     !appStore.isBackingUp &&
     !appStore.isRestoring &&
     file.latest_version !== false &&
-    isOnlyOfficeEditable(file.name)
+    isOnlyOfficeEditable(file.name, appStore.info?.onlyoffice_editable_types)
   )
 }
 

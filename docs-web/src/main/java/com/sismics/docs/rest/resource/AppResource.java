@@ -139,6 +139,12 @@ public class AppResource extends BaseResource {
                 && !isApiKeyAuth()
                 && !isCurrentRequestImpersonating();
         boolean maintenanceAvailable = isDirectAdmin && ConfigUtil.isMaintenanceModeEnabled();
+        JsonArrayBuilder onlyOfficeEditableTypesArr = Json.createArrayBuilder();
+        if (onlyOfficeConfig.isOperational()) {
+            for (String dt : onlyOfficeConfig.getEditableTypes()) {
+                onlyOfficeEditableTypesArr.add(dt);
+            }
+        }
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("current_version", currentVersion)
                 .add("min_version", minVersion)
@@ -147,6 +153,7 @@ public class AppResource extends BaseResource {
                 .add("ocr_engine", ocrConfig.getEngine())
                 .add("onlyoffice_enabled", onlyOfficeConfig.isOperational())
                 .add("onlyoffice_public_url", onlyOfficeConfig.isOperational() ? onlyOfficeConfig.getPublicUrl() : "")
+                .add("onlyoffice_editable_types", onlyOfficeEditableTypesArr)
                 .add("default_language", defaultLanguage)
                 .add("base_url", ConfigUtil.getBaseUrl())
                 .add("file_delete", ConfigUtil.isFileDelete())
@@ -440,13 +447,18 @@ public class AppResource extends BaseResource {
         checkBaseFunction(BaseFunction.ADMIN);
 
         ConfigUtil.OnlyOfficeConfig cfg = ConfigUtil.getOnlyOfficeConfig();
+        JsonArrayBuilder editableTypesArr = Json.createArrayBuilder();
+        for (String dt : cfg.getEditableTypes()) {
+            editableTypesArr.add(dt);
+        }
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("enabled", cfg.isEnabled())
                 .add("public_url", cfg.getPublicUrl())
                 .add("internal_url", cfg.getInternalUrl())
                 .add("callback_url", cfg.getCallbackUrl())
                 .add("jwt_secret_set", cfg.isJwtSecretSet())
-                .add("trust_self_signed", cfg.isTrustSelfSigned());
+                .add("trust_self_signed", cfg.isTrustSelfSigned())
+                .add("editable_types", editableTypesArr);
         return Response.ok().entity(response.build()).build();
     }
 
@@ -498,7 +510,8 @@ public class AppResource extends BaseResource {
             @FormParam("callback_url") String callbackUrl,
             @FormParam("jwt_secret") String jwtSecret,
             @FormParam("clear_jwt_secret") Boolean clearJwtSecret,
-            @FormParam("trust_self_signed") Boolean trustSelfSigned) {
+            @FormParam("trust_self_signed") Boolean trustSelfSigned,
+            @FormParam("editable_types") String editableTypesCsv) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -560,12 +573,24 @@ public class AppResource extends BaseResource {
             configDao.update(ConfigType.ONLYOFFICE_JWT_SECRET, ConfigUtil.encryptOnlyOfficeSecret(effectiveSecret));
         }
         configDao.update(ConfigType.ONLYOFFICE_TRUST_SELF_SIGNED, Boolean.toString(effectiveTrust));
+        java.util.Set<String> effectiveEditableTypes = editableTypesCsv != null
+                ? ConfigUtil.parseOnlyOfficeEditableTypes(editableTypesCsv)
+                : current.getEditableTypes();
+        if (editableTypesCsv != null) {
+            configDao.update(ConfigType.ONLYOFFICE_EDITABLE_TYPES,
+                    ConfigUtil.formatOnlyOfficeEditableTypesForStorage(effectiveEditableTypes));
+        }
         ConfigUtil.resetCache();
 
+        JsonArrayBuilder editableTypesOut = Json.createArrayBuilder();
+        for (String dt : effectiveEditableTypes) {
+            editableTypesOut.add(dt);
+        }
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("status", "ok")
                 .add("enabled", targetEnabled)
-                .add("version", verifiedVersion);
+                .add("version", verifiedVersion)
+                .add("editable_types", editableTypesOut);
         return Response.ok().entity(response.build()).build();
     }
 

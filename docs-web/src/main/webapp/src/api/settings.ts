@@ -238,6 +238,7 @@ export interface OnlyOfficeConfigData {
   jwt_secret_set?: boolean
   clear_jwt_secret?: boolean
   trust_self_signed: boolean
+  editable_types: string[]
 }
 
 export interface OnlyOfficeTestResult {
@@ -250,7 +251,10 @@ export interface OnlyOfficeSaveResult {
   status: string
   enabled: boolean
   version?: string
+  editable_types?: string[]
 }
+
+export const DEFAULT_ONLYOFFICE_EDITABLE_TYPES = ['word', 'cell', 'slide', 'pdf']
 
 export async function getOnlyOfficeConfig(): Promise<OnlyOfficeConfigData> {
   const { data } = await api.get<Partial<OnlyOfficeConfigData>>('/app/onlyoffice')
@@ -263,6 +267,9 @@ export async function getOnlyOfficeConfig(): Promise<OnlyOfficeConfigData> {
     jwt_secret_set: Boolean(data?.jwt_secret_set),
     clear_jwt_secret: false,
     trust_self_signed: data?.trust_self_signed !== false,
+    editable_types: Array.isArray(data?.editable_types)
+      ? data.editable_types
+      : [...DEFAULT_ONLYOFFICE_EDITABLE_TYPES],
   }
 }
 
@@ -281,10 +288,17 @@ export async function testOnlyOfficeConnection(payload: {
 }
 
 export async function saveOnlyOfficeConfig(payload: OnlyOfficeConfigData): Promise<OnlyOfficeSaveResult> {
-  const { data } = await api.post<OnlyOfficeSaveResult>(
-    '/app/onlyoffice',
-    toFormBody(payload as unknown as Record<string, unknown>),
-  )
+  const body: Record<string, unknown> = {
+    enabled: payload.enabled,
+    public_url: payload.public_url,
+    internal_url: payload.internal_url,
+    callback_url: payload.callback_url,
+    jwt_secret: payload.jwt_secret || '',
+    clear_jwt_secret: Boolean(payload.clear_jwt_secret),
+    trust_self_signed: payload.trust_self_signed,
+    editable_types: (payload.editable_types || []).join(','),
+  }
+  const { data } = await api.post<OnlyOfficeSaveResult>('/app/onlyoffice', toFormBody(body))
   return data
 }
 

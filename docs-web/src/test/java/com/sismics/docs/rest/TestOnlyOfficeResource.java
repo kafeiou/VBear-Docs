@@ -512,7 +512,74 @@ public class TestOnlyOfficeResource extends BaseJerseyTest {
             Assert.assertTrue("Audit log should list co-editors", sawEditorsAudit);
             Assert.assertTrue("Audit log should record concurrent OnlyOffice save", sawConcurrentAudit);
 
-            // Regression: blank optional URLs (internal_url / callback_url) must remain empty, never default to localhost:8080
+            // Editable types (Word / Excel / PowerPoint / PDF) toggle verification
+            String pdfFileId = uploadSampleFile(aliceToken, docId, null, "contract.pdf", "%PDF-1.4\n%test\n%%EOF");
+            Assert.assertNotNull(pdfFileId);
+
+            // Default config includes all 4 editable types (word, cell, slide, pdf)
+            JsonObject appEnabled = target().path("/app").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class);
+            Assert.assertEquals(4, appEnabled.getJsonArray("onlyoffice_editable_types").size());
+
+            // PDF edit works with WRITE when pdf is enabled (default), includes documentType=pdf & fillForms=true
+            JsonObject pdfEditCfg = target().path("/onlyoffice/config/" + pdfFileId)
+                    .queryParam("mode", "edit")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get(JsonObject.class);
+            Assert.assertEquals("edit", pdfEditCfg.getString("mode"));
+            Assert.assertEquals("pdf", pdfEditCfg.getJsonObject("config").getString("documentType"));
+            JsonObject pdfPerms = pdfEditCfg.getJsonObject("config").getJsonObject("document").getJsonObject("permissions");
+            Assert.assertTrue(pdfPerms.getBoolean("edit"));
+            Assert.assertTrue(pdfPerms.getBoolean("fillForms"));
+
+            // PDF view-only mode is NOT exposed via OnlyOffice (uses built-in PDF.js viewer -> 400)
+            Response pdfViewResp = target().path("/onlyoffice/config/" + pdfFileId)
+                    .queryParam("mode", "view")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get();
+            Assert.assertEquals(Status.BAD_REQUEST.getStatusCode(), pdfViewResp.getStatus());
+
+            // Disable word & pdf editing (keep only cell,slide)
+            JsonObject savePartialTypes = target().path("/app/onlyoffice").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form()
+                            .param("enabled", "true")
+                            .param("public_url", ooPublicUrl)
+                            .param("internal_url", ooInternalUrl)
+                            .param("trust_self_signed", "true")
+                            .param("editable_types", "cell,slide")), JsonObject.class);
+            Assert.assertEquals(2, savePartialTypes.getJsonArray("editable_types").size());
+
+            // PDF edit now rejected (400 OnlyOfficeFormatEditDisabled)
+            Response pdfDisabledResp = target().path("/onlyoffice/config/" + pdfFileId)
+                    .queryParam("mode", "edit")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get();
+            Assert.assertEquals(Status.BAD_REQUEST.getStatusCode(), pdfDisabledResp.getStatus());
+
+            // Word (.docx) edit rejected (400 OnlyOfficeFormatEditDisabled), while view-only still works (200)
+            String latestWordId = allVersions.stream()
+                    .map(v -> (JsonObject) v)
+                    .filter(f -> f.getBoolean("latest_version"))
+                    .findFirst().orElseThrow().getString("id");
+            Response wordEditBlocked = target().path("/onlyoffice/config/" + latestWordId)
+                    .queryParam("mode", "edit")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get();
+            Assert.assertEquals(Status.BAD_REQUEST.getStatusCode(), wordEditBlocked.getStatus());
+            Response wordViewAllowed = target().path("/onlyoffice/config/" + latestWordId)
+                    .queryParam("mode", "view")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get();
+            Assert.assertEquals(Status.OK.getStatusCode(), wordViewAllowed.getStatus());
+
+            // Regression: blank optional URLs (internal_url / callback_url) AND empty editable_types must remain empty!
             JsonObject saveBlankOpt = target().path("/app/onlyoffice").request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                     .post(Entity.form(new Form()
@@ -520,14 +587,17 @@ public class TestOnlyOfficeResource extends BaseJerseyTest {
                             .param("public_url", ooInternalUrl)
                             .param("internal_url", "")
                             .param("callback_url", "")
+                            .param("editable_types", "")
                             .param("trust_self_signed", "true")), JsonObject.class);
             Assert.assertEquals("ok", saveBlankOpt.getString("status"));
+            Assert.assertEquals(0, saveBlankOpt.getJsonArray("editable_types").size());
             JsonObject cfgAfterBlank = target().path("/app/onlyoffice").request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                     .get(JsonObject.class);
             Assert.assertEquals(ooInternalUrl, cfgAfterBlank.getString("public_url"));
             Assert.assertEquals("", cfgAfterBlank.getString("internal_url"));
             Assert.assertEquals("", cfgAfterBlank.getString("callback_url"));
+            Assert.assertEquals(0, cfgAfterBlank.getJsonArray("editable_types").size());
         } finally {
             mockOo.stop(0);
             OnlyOfficeSessionTracker.clearAll();

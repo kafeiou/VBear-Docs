@@ -753,7 +753,9 @@
       "onlyoffice_localhost_callback_title": "外部 OnlyOffice に対してコールバック URL が localhost になっています",
       "onlyoffice_localhost_callback_warning": "別ホストの OnlyOffice サーバーは localhost / 127.0.0.1 に接続できないため「ダウンロード失敗」になります。VBear コールバック URL には OnlyOffice から到達可能な LAN IP またはホスト名を設定してください。",
       "save_and_enable_onlyoffice": "保存して有効化",
-      "save_disabled_onlyoffice": "無効のまま保存"
+      "save_disabled_onlyoffice": "無効のまま保存",
+      "onlyoffice_editable_types": "オンライン編集を許可するファイル形式",
+      "onlyoffice_editable_types_help": "OnlyOffice でオンライン編集できる形式を選択します（既定はすべて有効）。未選択の Office 形式は閲覧専用となり、PDF を外すと OnlyOffice ボタンは表示されず内蔵 PDF ビューアを使用します。"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "アカウント",

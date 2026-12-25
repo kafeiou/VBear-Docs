@@ -88,6 +88,7 @@ public class OnlyOfficeJwtUtilTest {
         Assert.assertTrue(OnlyOfficeJwtUtil.isEditableExtension("pptx"));
         Assert.assertTrue(OnlyOfficeJwtUtil.isEditableExtension("odt"));
         Assert.assertTrue(OnlyOfficeJwtUtil.isEditableExtension("csv"));
+        Assert.assertTrue(OnlyOfficeJwtUtil.isEditableExtension("pdf"));
         Assert.assertFalse(OnlyOfficeJwtUtil.isEditableExtension("doc"));
         Assert.assertFalse(OnlyOfficeJwtUtil.isEditableExtension("xls"));
         Assert.assertFalse(OnlyOfficeJwtUtil.isEditableExtension("ppt"));
@@ -98,6 +99,16 @@ public class OnlyOfficeJwtUtilTest {
         Assert.assertEquals("word", OnlyOfficeJwtUtil.getDocumentType("docx"));
         Assert.assertEquals("cell", OnlyOfficeJwtUtil.getDocumentType("xlsx"));
         Assert.assertEquals("slide", OnlyOfficeJwtUtil.getDocumentType("ppt"));
+        Assert.assertEquals("pdf", OnlyOfficeJwtUtil.getDocumentType("pdf"));
+
+        // Editable types parsing
+        Assert.assertEquals(4, ConfigUtil.parseOnlyOfficeEditableTypes(null).size());
+        Assert.assertTrue(ConfigUtil.parseOnlyOfficeEditableTypes("NONE").isEmpty());
+        Assert.assertTrue(ConfigUtil.parseOnlyOfficeEditableTypes("").isEmpty());
+        Assert.assertEquals(java.util.Set.of("word", "pdf"),
+                ConfigUtil.parseOnlyOfficeEditableTypes("pdf, WORD, invalid"));
+        Assert.assertEquals("NONE", ConfigUtil.formatOnlyOfficeEditableTypesForStorage(List.of()));
+        Assert.assertEquals("word,pdf", ConfigUtil.formatOnlyOfficeEditableTypesForStorage(List.of("pdf", "word")));
     }
 
     @Test
