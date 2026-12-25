@@ -20,8 +20,10 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509ExtendedTrustManager;
 import java.io.IOException;
 import java.io.StringReader;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -93,6 +95,23 @@ public final class OnlyOfficeService {
         if (uri.getUserInfo() != null && !uri.getUserInfo().isEmpty()) {
             throw new IllegalArgumentException(fieldName + " must not contain embedded credentials");
         }
+
+        // SSRF hardening: reject local/private/special-use network destinations.
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
+            for (InetAddress address : addresses) {
+                if (address.isAnyLocalAddress()
+                        || address.isLoopbackAddress()
+                        || address.isLinkLocalAddress()
+                        || address.isSiteLocalAddress()
+                        || address.isMulticastAddress()) {
+                    throw new IllegalArgumentException(fieldName + " host points to a disallowed network address");
+                }
+            }
+        } catch (UnknownHostException e) {
+            throw new IllegalArgumentException(fieldName + " host cannot be resolved");
+        }
+
         return trimmed;
     }
 
