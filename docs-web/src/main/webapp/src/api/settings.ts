@@ -919,7 +919,7 @@ export interface ResticStatusData {
   running?: boolean
   restoring?: boolean
   maintenance_mode?: boolean
-  last_operation?: 'NONE' | 'BACKUP' | 'RESTORE' | string
+  last_operation?: 'NONE' | 'BACKUP' | 'RESTORE' | 'FORGET' | 'PRUNE' | string
   last_status?: 'IDLE' | 'RUNNING' | 'SUCCESS' | 'FAILED' | string
   last_phase?: string
   last_started_at?: number
@@ -932,6 +932,12 @@ export interface ResticStatusData {
   last_requested_by?: string
   last_note?: string
   last_pre_restore_storage_path?: string
+  repo_size_bytes?: number
+  prune_recommended?: boolean
+  last_deleted_count?: number
+  last_reclaimed_bytes?: number
+  last_repo_size_before_bytes?: number
+  last_repo_size_after_bytes?: number
   total_snapshots?: number
   total_snapshots_all?: number
   search_query?: string
@@ -940,10 +946,18 @@ export interface ResticStatusData {
   snapshots?: ResticSnapshotItem[]
 }
 
-export async function getResticStatus(page = 1, pageSize = 10, q = ''): Promise<ResticStatusData> {
-  const params: Record<string, string | number> = { page, page_size: pageSize }
+export async function getResticStatus(
+  page = 1,
+  pageSize = 10,
+  q = '',
+  refreshSize = false,
+): Promise<ResticStatusData> {
+  const params: Record<string, string | number | boolean> = { page, page_size: pageSize }
   if (q.trim()) {
     params.q = q.trim()
+  }
+  if (refreshSize) {
+    params.refresh_size = true
   }
   const { data } = await api.get<ResticStatusData>('/backup/restic/status', { params })
   return data ?? {}
@@ -972,6 +986,21 @@ export async function runResticBackup(note = ''): Promise<void> {
 
 export async function restoreResticSnapshot(snapshotId: string): Promise<void> {
   await api.post('/backup/restic/restore', toFormBody({ snapshot_id: snapshotId }))
+}
+
+export async function deleteResticSnapshots(
+  snapshotIds: string[],
+): Promise<{ status: string; count: number; snapshot_ids: string[] }> {
+  const { data } = await api.post<{ status: string; count: number; snapshot_ids: string[] }>(
+    '/backup/restic/snapshots/delete',
+    toFormBody({ snapshot_ids: snapshotIds }),
+  )
+  return data
+}
+
+export async function pruneResticRepository(): Promise<{ status: string }> {
+  const { data } = await api.post<{ status: string }>('/backup/restic/prune', toFormBody({}))
+  return data
 }
 
 export interface ResticMigrationInspectResult {

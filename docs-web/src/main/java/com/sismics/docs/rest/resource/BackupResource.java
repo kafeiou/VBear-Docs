@@ -16,6 +16,7 @@ import com.sismics.docs.core.service.ResticBackupService.PasswordRequiredExcepti
 import com.sismics.docs.core.service.ResticBackupService.RepoNotFoundException;
 import com.sismics.docs.core.service.ResticBackupService.ResticStatus;
 import com.sismics.docs.core.service.ResticBackupService.SnapshotItem;
+import com.sismics.docs.core.service.ResticBackupService.SnapshotNotFoundException;
 import com.sismics.docs.core.service.ResticBinaryManager;
 import com.sismics.docs.core.service.ResticBinaryManager.UpgradeCheckResult;
 import com.sismics.docs.core.service.ResticBinaryManager.UpgradeResult;
@@ -40,7 +41,9 @@ import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Backup and restore REST resource (lightweight ZIP + Restic full backup/restore).
@@ -321,14 +324,15 @@ public class BackupResource extends BaseResource {
     public Response getResticStatus(
             @QueryParam("page") @DefaultValue("1") int page,
             @QueryParam("page_size") @DefaultValue("10") int pageSize,
-            @QueryParam("q") String query) {
+            @QueryParam("q") String query,
+            @QueryParam("refresh_size") @DefaultValue("false") boolean refreshSize) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
         checkDirectAdmin();
 
         ResticBackupService resticService = new ResticBackupService();
-        ResticStatus st = resticService.getStatus(page, pageSize, query);
+        ResticStatus st = resticService.getStatus(page, pageSize, query, refreshSize);
 
         JsonArrayBuilder snapshotsArr = buildSnapshotsJsonArray(st.snapshots);
 
@@ -363,12 +367,16 @@ public class BackupResource extends BaseResource {
                 .add("last_requested_by", st.lastRequestedBy != null ? st.lastRequestedBy : "")
                 .add("last_note", st.lastNote != null ? st.lastNote : "")
                 .add("last_pre_restore_storage_path", st.lastPreRestoreStoragePath != null ? st.lastPreRestoreStoragePath : "")
+                .add("prune_recommended", st.pruneRecommended)
                 .add("total_snapshots", st.totalSnapshots)
                 .add("total_snapshots_all", st.totalSnapshotsAll)
                 .add("search_query", st.searchQuery != null ? st.searchQuery : "")
                 .add("page", st.page)
                 .add("page_size", st.pageSize)
                 .add("snapshots", snapshotsArr);
+        if (st.repoSizeBytes != null) {
+            response.add("repo_size_bytes", st.repoSizeBytes);
+        }
         if (st.lastStartedAt != null) {
             response.add("last_started_at", st.lastStartedAt);
         }
@@ -380,6 +388,18 @@ public class BackupResource extends BaseResource {
         }
         if (st.lastTotalBytes != null) {
             response.add("last_total_bytes", st.lastTotalBytes);
+        }
+        if (st.lastDeletedCount != null) {
+            response.add("last_deleted_count", st.lastDeletedCount);
+        }
+        if (st.lastReclaimedBytes != null) {
+            response.add("last_reclaimed_bytes", st.lastReclaimedBytes);
+        }
+        if (st.lastRepoSizeBeforeBytes != null) {
+            response.add("last_repo_size_before_bytes", st.lastRepoSizeBeforeBytes);
+        }
+        if (st.lastRepoSizeAfterBytes != null) {
+            response.add("last_repo_size_after_bytes", st.lastRepoSizeAfterBytes);
         }
 
         return Response.ok(response.build()).build();
@@ -654,6 +674,165 @@ public class BackupResource extends BaseResource {
             auditLogDao.create(auditLog);
         } catch (Exception e) {
             log.warn("Could not write audit log for Restic restore", e);
+        }
+
+        return Response.accepted(Json.createObjectBuilder()
+                .add("status", "started")
+                .build()).build();
+    }
+
+    /**
+     * Triggers an asynchronous {@code restic forget} job to delete one or more snapshots (direct ADMIN + maintenance.mode=true).
+     * Does not run {@code --prune}; use {@code POST /backup/restic/prune} separately to reclaim disk space.
+     */
+    @POST
+    @Path("/restic/snapshots/delete")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response deleteResticSnapshots(
+            @FormParam("snapshot_ids") List<String> snapshotIds,
+            @FormParam("snapshot_id") String singleSnapshotId) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkMaintenanceModeForRestore();
+
+        List<String> combined = new ArrayList<>();
+        if (snapshotIds != null) {
+            combined.addAll(snapshotIds);
+        }
+        if (!Strings.isNullOrEmpty(singleSnapshotId)) {
+            combined.add(singleSnapshotId);
+        }
+
+        ResticBackupService resticService = new ResticBackupService();
+        List<String> scheduledShortIds;
+        try {
+            scheduledShortIds = resticService.startDeleteSnapshots(combined, principal.getName());
+            if (scheduledShortIds == null) {
+                return Response.status(Response.Status.CONFLICT)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "ResticJobAlreadyRunning")
+                                .add("message", "A Restic backup, restore, delete, or prune job is already running")
+                                .build())
+                        .build();
+            }
+        } catch (SnapshotNotFoundException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "SnapshotNotFound")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (PasswordRequiredException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticPasswordRequired")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ValidationError")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalStateException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticNotReady")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        }
+
+        try {
+            AuditLogDao auditLogDao = new AuditLogDao();
+            AuditLog auditLog = new AuditLog();
+            auditLog.setUserId(principal.getId());
+            auditLog.setEntityId("SYSTEM");
+            auditLog.setEntityClass("System");
+            auditLog.setType(AuditLogType.DELETE);
+            StringBuilder msg = new StringBuilder("Restic snapshots deletion triggered (")
+                    .append(scheduledShortIds.size())
+                    .append("): ");
+            int limit = Math.min(20, scheduledShortIds.size());
+            for (int i = 0; i < limit; i++) {
+                if (i > 0) {
+                    msg.append(", ");
+                }
+                msg.append(scheduledShortIds.get(i));
+            }
+            if (scheduledShortIds.size() > limit) {
+                msg.append(" (+").append(scheduledShortIds.size() - limit).append(" more)");
+            }
+            auditLog.setMessage(msg.toString());
+            auditLogDao.create(auditLog);
+        } catch (Exception e) {
+            log.warn("Could not write audit log for Restic snapshot deletion", e);
+        }
+
+        JsonArrayBuilder idsArr = Json.createArrayBuilder();
+        for (String sid : scheduledShortIds) {
+            idsArr.add(sid);
+        }
+        return Response.accepted(Json.createObjectBuilder()
+                .add("status", "started")
+                .add("count", scheduledShortIds.size())
+                .add("snapshot_ids", idsArr)
+                .build()).build();
+    }
+
+    /**
+     * Triggers an asynchronous {@code restic prune} job to reclaim disk space (direct ADMIN + maintenance.mode=true).
+     */
+    @POST
+    @Path("/restic/prune")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response pruneResticRepository() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkMaintenanceModeForRestore();
+
+        ResticBackupService resticService = new ResticBackupService();
+        try {
+            boolean started = resticService.startPrune(principal.getName(), principal.getId());
+            if (!started) {
+                return Response.status(Response.Status.CONFLICT)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "ResticJobAlreadyRunning")
+                                .add("message", "A Restic backup, restore, delete, or prune job is already running")
+                                .build())
+                        .build();
+            }
+        } catch (PasswordRequiredException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticPasswordRequired")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        } catch (IllegalStateException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "ResticNotReady")
+                            .add("message", e.getMessage())
+                            .build())
+                    .build();
+        }
+
+        try {
+            AuditLogDao auditLogDao = new AuditLogDao();
+            AuditLog auditLog = new AuditLog();
+            auditLog.setUserId(principal.getId());
+            auditLog.setEntityId("SYSTEM");
+            auditLog.setEntityClass("System");
+            auditLog.setType(AuditLogType.UPDATE);
+            auditLog.setMessage("Restic repository prune triggered");
+            auditLogDao.create(auditLog);
+        } catch (Exception e) {
+            log.warn("Could not write audit log for Restic prune", e);
         }
 
         return Response.accepted(Json.createObjectBuilder()

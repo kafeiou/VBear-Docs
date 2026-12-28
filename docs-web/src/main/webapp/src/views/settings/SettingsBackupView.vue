@@ -16,8 +16,10 @@ import Password from 'primevue/password'
 import {
   changeResticPassword,
   checkResticUpgrade,
+  deleteResticSnapshots,
   getBackupInfo,
   getResticStatus,
+  pruneResticRepository,
   restoreResticSnapshot,
   runResticBackup,
   saveResticConfig,
@@ -94,6 +96,18 @@ const restoreTarget = ref<ResticSnapshotItem | null>(null)
 const restoreConfirmInput = ref('')
 const restoreStarting = ref(false)
 const restoreDialogError = ref('')
+
+// Snapshot delete (single / current-page batch) & independent Prune dialogs (maintenance.mode=true only)
+const selectedSnapshots = ref<ResticSnapshotItem[]>([])
+const deleteDialogVisible = ref(false)
+const deleteTargets = ref<ResticSnapshotItem[]>([])
+const deleteConfirmInput = ref('')
+const deleteStarting = ref(false)
+const deleteDialogError = ref('')
+
+const pruneDialogVisible = ref(false)
+const pruneStarting = ref(false)
+const pruneDialogError = ref('')
 
 // Restic binary version check & maintenance-mode upgrade dialog
 const upgradeDialogVisible = ref(false)
@@ -178,6 +192,22 @@ const canSubmitResticRestore = computed(() => {
   return restoreConfirmInput.value.trim().toLowerCase() === restoreTarget.value.short_id.trim().toLowerCase()
 })
 
+const isSingleDeleteMode = computed(() => deleteTargets.value.length === 1)
+
+const isDeletingAllSnapshots = computed(() => {
+  const totalAll = restic.value.total_snapshots_all ?? restic.value.total_snapshots ?? 0
+  return deleteTargets.value.length > 0 && totalAll > 0 && deleteTargets.value.length >= totalAll
+})
+
+const canSubmitResticDelete = computed(() => {
+  if (deleteTargets.value.length === 0 || deleteStarting.value) return false
+  if (deleteTargets.value.length === 1) {
+    const targetShortId = (deleteTargets.value[0]?.short_id || '').trim().toLowerCase()
+    return targetShortId.length > 0 && deleteConfirmInput.value.trim().toLowerCase() === targetShortId
+  }
+  return deleteConfirmInput.value.trim() === 'DELETE'
+})
+
 async function loadInfo() {
   try {
     info.value = await getBackupInfo()
@@ -239,12 +269,23 @@ function extraSnapshotTags(tags?: string[]): string[] {
   return tags.filter((tag) => tag && tag !== 'vbear-full')
 }
 
-async function loadResticStatus(showSpinner = true) {
+async function loadResticStatus(showSpinner = true, refreshSize = false) {
   if (!authStore.isDirectAdmin) return
   if (showSpinner) resticLoading.value = true
   try {
-    const data = await getResticStatus(resticPage.value, resticPageSize.value, resticActiveQuery.value)
+    const data = await getResticStatus(
+      resticPage.value,
+      resticPageSize.value,
+      resticActiveQuery.value,
+      refreshSize,
+    )
     restic.value = data
+    if (!data.running) {
+      const visibleIds = new Set((data.snapshots || []).map((s) => s.id))
+      if (selectedSnapshots.value.length > 0) {
+        selectedSnapshots.value = selectedSnapshots.value.filter((s) => visibleIds.has(s.id))
+      }
+    }
     if (data.running || data.restoring) {
       if (data.restoring || data.last_operation === 'RESTORE') {
         observedRestoreInProgress.value = true
@@ -274,12 +315,14 @@ async function loadResticStatus(showSpinner = true) {
 }
 
 function handleResticSearch() {
+  selectedSnapshots.value = []
   resticActiveQuery.value = resticSearchInput.value.trim()
   resticPage.value = 1
   void loadResticStatus(true)
 }
 
 function handleClearResticSearch() {
+  selectedSnapshots.value = []
   resticSearchInput.value = ''
   if (resticActiveQuery.value) {
     resticActiveQuery.value = ''
@@ -289,6 +332,7 @@ function handleClearResticSearch() {
 }
 
 function onResticPageChange(ev: PageState) {
+  selectedSnapshots.value = []
   resticPage.value = ev.page + 1
   resticPageSize.value = ev.rows
   void loadResticStatus(true)
@@ -330,6 +374,23 @@ function resticPhaseLabel(phase?: string, snapshotId?: string): string {
       : t('settings.backup.restic.phase_restore_done')
   }
   if (phase === 'RESTORE_FAILED') return t('settings.backup.restic.phase_restore_failed')
+  if (phase === 'FORGET') {
+    return t('settings.backup.restic.phase_forget', { count: restic.value.last_deleted_count ?? 1 })
+  }
+  if (phase === 'FORGET_DONE') {
+    return t('settings.backup.restic.phase_forget_done', { count: restic.value.last_deleted_count ?? 1 })
+  }
+  if (phase === 'FORGET_FAILED') return t('settings.backup.restic.phase_forget_failed')
+  if (phase === 'PRUNE') return t('settings.backup.restic.phase_prune')
+  if (phase === 'PRUNE_DONE') {
+    if (restic.value.last_reclaimed_bytes != null) {
+      return t('settings.backup.restic.phase_prune_done_reclaimed', {
+        reclaimed: formatFileSize(restic.value.last_reclaimed_bytes),
+      })
+    }
+    return t('settings.backup.restic.phase_prune_done')
+  }
+  if (phase === 'PRUNE_FAILED') return t('settings.backup.restic.phase_prune_failed')
   return ''
 }
 
@@ -520,6 +581,86 @@ async function handleConfirmResticRestore() {
     restoreDialogError.value = extractApiError(err).message || t('settings.backup.restic.restore_failed')
   } finally {
     restoreStarting.value = false
+  }
+}
+
+function openDeleteSingleDialog(snapshot: ResticSnapshotItem) {
+  if (!canRestore.value || restic.value.running) return
+  deleteTargets.value = [snapshot]
+  deleteConfirmInput.value = ''
+  deleteDialogError.value = ''
+  deleteDialogVisible.value = true
+}
+
+function openDeleteBatchDialog() {
+  if (!canRestore.value || restic.value.running || selectedSnapshots.value.length === 0) return
+  deleteTargets.value = [...selectedSnapshots.value]
+  deleteConfirmInput.value = ''
+  deleteDialogError.value = ''
+  deleteDialogVisible.value = true
+}
+
+async function handleConfirmResticDelete() {
+  if (!canSubmitResticDelete.value) return
+  deleteStarting.value = true
+  deleteDialogError.value = ''
+  resticError.value = ''
+  const ids = deleteTargets.value.map((s) => s.id || s.short_id)
+  try {
+    const res = await deleteResticSnapshots(ids)
+    deleteDialogVisible.value = false
+    selectedSnapshots.value = []
+    restic.value = {
+      ...restic.value,
+      running: true,
+      last_operation: 'FORGET',
+      last_status: 'RUNNING',
+      last_phase: 'FORGET',
+      last_deleted_count: res.count ?? ids.length,
+      last_snapshot_id: res.count === 1 ? (res.snapshot_ids?.[0] || '') : '',
+    }
+    ensureResticPolling()
+    void loadResticStatus(false)
+  } catch (err) {
+    const apiErr = extractApiError(err)
+    deleteDialogError.value = apiErr.message || t('settings.backup.restic.delete_failed')
+  } finally {
+    deleteStarting.value = false
+  }
+}
+
+function openPruneDialog() {
+  if (!canRestore.value || !restic.value.initialized || restic.value.running) return
+  pruneDialogError.value = ''
+  pruneDialogVisible.value = true
+}
+
+async function handleConfirmResticPrune() {
+  if (pruneStarting.value || !canRestore.value || restic.value.running) return
+  pruneStarting.value = true
+  pruneDialogError.value = ''
+  resticError.value = ''
+  try {
+    await pruneResticRepository()
+    pruneDialogVisible.value = false
+    selectedSnapshots.value = []
+    restic.value = {
+      ...restic.value,
+      running: true,
+      last_operation: 'PRUNE',
+      last_status: 'RUNNING',
+      last_phase: 'PRUNE',
+      last_reclaimed_bytes: undefined,
+      last_repo_size_before_bytes: undefined,
+      last_repo_size_after_bytes: undefined,
+    }
+    ensureResticPolling()
+    void loadResticStatus(false)
+  } catch (err) {
+    const apiErr = extractApiError(err)
+    pruneDialogError.value = apiErr.message || t('settings.backup.restic.prune_failed')
+  } finally {
+    pruneStarting.value = false
   }
 }
 
@@ -835,7 +976,7 @@ onUnmounted(() => {
             size="small"
             :loading="resticLoading"
             :disabled="restic.running"
-            @click="loadResticStatus(true)"
+            @click="loadResticStatus(true, true)"
           />
         </div>
       </div>
@@ -902,6 +1043,18 @@ onUnmounted(() => {
               <th>{{ t('settings.backup.restic.last_run') }}</th>
               <td>{{ restic.last_finished_at ? formatDateTime(restic.last_finished_at) : (restic.last_started_at ? formatDateTime(restic.last_started_at) : '-') }}</td>
             </tr>
+            <tr v-if="restic.initialized && restic.repo_size_bytes != null">
+              <th>{{ t('settings.backup.restic.repo_disk_usage') }}</th>
+              <td class="tag-pair" data-testid="restic-repo-size">
+                <span>{{ formatFileSize(restic.repo_size_bytes) }}</span>
+                <Tag
+                  v-if="restic.prune_recommended"
+                  :value="t('settings.backup.restic.prune_recommended_tag')"
+                  severity="warn"
+                  data-testid="restic-prune-recommended-tag"
+                />
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -965,7 +1118,26 @@ onUnmounted(() => {
           <strong>{{ t('settings.backup.restic.pre_restore_preserved_label') }}：</strong>
           <code class="path-code">{{ restic.last_pre_restore_storage_path }}</code>
         </div>
+        <div
+          v-if="restic.last_operation === 'PRUNE' && restic.last_status === 'SUCCESS' && restic.last_repo_size_before_bytes != null && restic.last_repo_size_after_bytes != null"
+          class="msg-p"
+          data-testid="restic-prune-size-summary"
+        >
+          {{ t('settings.backup.restic.prune_size_change', {
+            before: formatFileSize(restic.last_repo_size_before_bytes),
+            after: formatFileSize(restic.last_repo_size_after_bytes),
+          }) }}
+        </div>
         <div v-if="restic.last_error" class="msg-p path-code">{{ restic.last_error }}</div>
+      </Message>
+
+      <Message
+        v-if="canRestore && restic.initialized && restic.prune_recommended && !restic.running"
+        severity="warn"
+        :closable="false"
+        data-testid="restic-prune-recommended-banner"
+      >
+        {{ t('settings.backup.restic.prune_recommended_banner') }}
       </Message>
 
       <Message v-if="resticError" severity="error" :closable="false">
@@ -980,6 +1152,17 @@ onUnmounted(() => {
           :disabled="!restic.enabled || restic.running || resticTriggering"
           data-testid="restic-run-btn"
           @click="openRunResticDialog"
+        />
+        <Button
+          v-if="canRestore && restic.enabled && restic.initialized"
+          :label="t('settings.backup.restic.prune_btn')"
+          icon="pi pi-database"
+          :severity="restic.prune_recommended ? 'warn' : 'secondary'"
+          :outlined="!restic.prune_recommended"
+          :loading="(restic.running && restic.last_operation === 'PRUNE') || pruneStarting"
+          :disabled="restic.running || pruneStarting"
+          data-testid="restic-prune-btn"
+          @click="openPruneDialog"
         />
       </div>
 
@@ -996,6 +1179,16 @@ onUnmounted(() => {
             </template>
           </h3>
           <div class="snapshot-search-bar">
+            <Button
+              v-if="canRestore && selectedSnapshots.length > 0"
+              :label="t('settings.backup.restic.batch_delete_btn', { count: selectedSnapshots.length })"
+              icon="pi pi-trash"
+              severity="danger"
+              size="small"
+              :disabled="restic.running || deleteStarting"
+              data-testid="restic-batch-delete-btn"
+              @click="openDeleteBatchDialog"
+            />
             <InputText
               v-model="resticSearchInput"
               size="small"
@@ -1030,7 +1223,9 @@ onUnmounted(() => {
           </div>
         </div>
         <DataTable
+          v-model:selection="selectedSnapshots"
           :value="restic.snapshots || []"
+          data-key="id"
           size="small"
           striped-rows
           data-testid="restic-snapshots-table"
@@ -1038,6 +1233,7 @@ onUnmounted(() => {
           <template #empty>
             {{ resticActiveQuery ? t('settings.backup.restic.no_matching_snapshots') : t('settings.backup.restic.no_snapshots') }}
           </template>
+          <Column v-if="canRestore" selection-mode="multiple" header-style="width: 3rem" />
           <Column field="short_id" :header="t('settings.backup.restic.col_snapshot_id')" style="width: 120px">
             <template #body="{ data }">
               <div class="snapshot-id-cell">
@@ -1069,18 +1265,30 @@ onUnmounted(() => {
               <code class="path-code" :title="(data.paths || []).join(', ')">{{ formatSnapshotPaths(data.paths) }}</code>
             </template>
           </Column>
-          <Column v-if="canRestore" :header="t('settings.backup.restic.col_actions')" style="width: 105px">
+          <Column v-if="canRestore" :header="t('settings.backup.restic.col_actions')" style="width: 190px">
             <template #body="{ data }">
-              <Button
-                :label="t('settings.backup.restic.restore_btn')"
-                icon="pi pi-history"
-                severity="danger"
-                outlined
-                size="small"
-                :disabled="restic.running"
-                data-testid="restic-snapshot-restore-btn"
-                @click="openRestoreSnapshotDialog(data)"
-              />
+              <div class="snapshot-actions-cell">
+                <Button
+                  :label="t('settings.backup.restic.restore_btn')"
+                  icon="pi pi-history"
+                  severity="warn"
+                  outlined
+                  size="small"
+                  :disabled="restic.running"
+                  data-testid="restic-snapshot-restore-btn"
+                  @click="openRestoreSnapshotDialog(data)"
+                />
+                <Button
+                  :label="t('settings.backup.restic.delete_btn')"
+                  icon="pi pi-trash"
+                  severity="danger"
+                  outlined
+                  size="small"
+                  :disabled="restic.running || deleteStarting"
+                  data-testid="restic-snapshot-delete-btn"
+                  @click="openDeleteSingleDialog(data)"
+                />
+              </div>
             </template>
           </Column>
         </DataTable>
@@ -1477,6 +1685,129 @@ onUnmounted(() => {
         </div>
       </div>
     </Dialog>
+
+    <!-- Dialog 6: Confirm Restic Snapshot Deletion (Single or Batch, Maintenance Mode Only) -->
+    <Dialog
+      v-model:visible="deleteDialogVisible"
+      modal
+      :header="isSingleDeleteMode ? t('settings.backup.restic.delete_single_dialog_title') : t('settings.backup.restic.delete_batch_dialog_title', { count: deleteTargets.length })"
+      :style="{ width: '580px', maxWidth: '95vw' }"
+    >
+      <div v-if="deleteTargets.length > 0" class="dialog-form" data-testid="restic-delete-dialog">
+        <Message
+          v-if="isDeletingAllSnapshots"
+          severity="error"
+          :closable="false"
+          data-testid="restic-delete-all-warning"
+        >
+          <strong>{{ t('settings.backup.restic.delete_all_warning_title') }}</strong>
+          <p class="msg-p">{{ t('settings.backup.restic.delete_all_warning_detail') }}</p>
+        </Message>
+
+        <Message severity="warn" :closable="false">
+          {{ t('settings.backup.restic.delete_forget_hint') }}
+        </Message>
+
+        <table v-if="isSingleDeleteMode" class="info-table">
+          <tbody>
+            <tr>
+              <th>{{ t('settings.backup.restic.col_snapshot_id') }}</th>
+              <td><code class="path-code">{{ deleteTargets[0].short_id }}</code></td>
+            </tr>
+            <tr>
+              <th>{{ t('settings.backup.restic.col_time') }}</th>
+              <td>{{ deleteTargets[0].time ? formatDateTime(new Date(deleteTargets[0].time).getTime()) : '-' }}</td>
+            </tr>
+            <tr>
+              <th>{{ t('settings.backup.restic.col_note') }}</th>
+              <td>{{ deleteTargets[0].note || '-' }}</td>
+            </tr>
+            <tr>
+              <th>{{ t('settings.backup.restic.col_paths') }}</th>
+              <td><code class="path-code">{{ formatSnapshotPaths(deleteTargets[0].paths) }}</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div v-else class="delete-batch-list" data-testid="restic-delete-batch-list">
+          <table class="info-table">
+            <tbody>
+              <tr v-for="snap in deleteTargets" :key="snap.id">
+                <td style="width: 110px;"><code class="path-code">{{ snap.short_id }}</code></td>
+                <td style="width: 165px;">{{ snap.time ? formatDateTime(new Date(snap.time).getTime()) : '-' }}</td>
+                <td>{{ snap.note || '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="field-group">
+          <label for="restic-delete-confirm">
+            {{
+              isSingleDeleteMode
+                ? t('settings.backup.restic.delete_type_id_prompt', { id: deleteTargets[0].short_id })
+                : t('settings.backup.restic.delete_type_keyword_prompt', { count: deleteTargets.length })
+            }}
+          </label>
+          <InputText
+            id="restic-delete-confirm"
+            v-model="deleteConfirmInput"
+            fluid
+            :placeholder="isSingleDeleteMode ? deleteTargets[0].short_id : 'DELETE'"
+            data-testid="restic-delete-confirm-input"
+            @keyup.enter="handleConfirmResticDelete"
+          />
+        </div>
+
+        <Message v-if="deleteDialogError" severity="error" :closable="false">{{ deleteDialogError }}</Message>
+
+        <div class="dialog-actions">
+          <Button :label="t('cancel')" severity="secondary" outlined :disabled="deleteStarting" @click="deleteDialogVisible = false" />
+          <Button
+            :label="isSingleDeleteMode ? t('settings.backup.restic.delete_confirm_single_btn') : t('settings.backup.restic.delete_confirm_batch_btn', { count: deleteTargets.length })"
+            icon="pi pi-trash"
+            severity="danger"
+            :loading="deleteStarting"
+            :disabled="!canSubmitResticDelete"
+            data-testid="restic-delete-confirm-btn"
+            @click="handleConfirmResticDelete"
+          />
+        </div>
+      </div>
+    </Dialog>
+
+    <!-- Dialog 7: Confirm Restic Repository Prune (Maintenance Mode Only) -->
+    <Dialog
+      v-model:visible="pruneDialogVisible"
+      modal
+      :header="t('settings.backup.restic.prune_dialog_title')"
+      :style="{ width: '520px', maxWidth: '94vw' }"
+    >
+      <div class="dialog-form" data-testid="restic-prune-dialog">
+        <Message severity="info" :closable="false">
+          <strong>{{ t('settings.backup.restic.prune_info_title') }}</strong>
+          <p class="msg-p">{{ t('settings.backup.restic.prune_info_detail') }}</p>
+        </Message>
+
+        <Message severity="warn" :closable="false">
+          {{ t('settings.backup.restic.prune_performance_hint') }}
+        </Message>
+
+        <Message v-if="pruneDialogError" severity="error" :closable="false">{{ pruneDialogError }}</Message>
+
+        <div class="dialog-actions">
+          <Button :label="t('cancel')" severity="secondary" outlined :disabled="pruneStarting" @click="pruneDialogVisible = false" />
+          <Button
+            :label="t('settings.backup.restic.prune_confirm_btn')"
+            icon="pi pi-database"
+            severity="warn"
+            :loading="pruneStarting"
+            data-testid="restic-prune-confirm-btn"
+            @click="handleConfirmResticPrune"
+          />
+        </div>
+      </div>
+    </Dialog>
   </div>
 </template>
 
@@ -1641,6 +1972,20 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.snapshot-actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.delete-batch-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--fbv-border-color);
+  border-radius: 6px;
 }
 
 .snapshot-note-text {

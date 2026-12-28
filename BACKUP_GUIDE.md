@@ -180,7 +180,19 @@ In **Settings ➔ Backup & Restore**, a Direct Admin can click **"Check / Upgrad
   4. Persists cleanly across Docker container upgrades (`./docs/data/bin/restic`), while version-aware discovery guarantees you never get pinned to an older `<data>/bin/restic` if a newer Docker image or Portable build ships a newer release.
   5. Offline / air-gapped servers gracefully report connectivity failure without affecting local backup or restore operations.
 
-### 3.6 Understanding Restic CLI Snapshot Fields (`Host` & `Tags`)
+### 3.6 Maintenance-Mode Snapshot Deletion (`forget`) & Independent Space Pruning (`prune`)
+To prevent accidental or unauthorized erasure of backup history during daily operation, deleting Restic snapshots and pruning repository space share the **same strict maintenance gate** as snapshot restoration:
+- **Required Gate**: Direct `ADMIN` (no impersonation, no API keys) **AND** `<data>/server.properties` set to **`maintenance.mode=true`** (hot-reloaded without restarting). When `maintenance.mode=false`, all selection checkboxes, delete buttons, and the Prune button are hidden in the UI and blocked (`403 MaintenanceModeRequired`) on the backend. Deletion/pruning is never exposed in the blank-server Initial Setup Wizard.
+- **Single & Current-Page Batch Delete (`restic forget`)**:
+  - Supports deleting an individual snapshot (requires typing its exact **short snapshot ID**) or selecting multiple snapshots on the **current page** (up to 100 per batch; switching pages or searching automatically clears selection; requires typing **`DELETE`**).
+  - Allows deleting all snapshots down to 0 (displays a prominent red warning when removing the last remaining backup(s)).
+  - Runs asynchronously in the background **without disconnecting online users or locking the site read-only** (mutually exclusive only with other Restic backup/restore/upgrade/prune jobs).
+- **Independent Space Reclamation (`restic prune`)**:
+  - Deleting snapshots (`forget`) removes snapshot metadata quickly without immediately freeing disk blocks. Click the standalone **"Prune Space"** button whenever ready to run `restic prune` asynchronously in the background (also does not disconnect online users).
+  - Local filesystem repositories display cached **Repository Disk Usage** (refreshed on manual refresh or after backup/delete/prune jobs) and report exact reclaimed bytes upon completion.
+  - *Tip*: On very large repositories (100 GB+), `restic prune` performs heavy disk I/O and may take several minutes — running during off-peak hours is recommended. Remember to set `maintenance.mode=false` afterward.
+
+### 3.7 Understanding Restic CLI Snapshot Fields (`Host` & `Tags`)
 When inspecting the repository directly from the command line (`restic -r /backup snapshots`), you will see the following `Tags` and `Host` values:
 
 - **`vbear-full` tag**: Identifies snapshots created by VBear's full backup workflow (containing both `storage/` and `vbear-db-backup.zip`), making them easy to distinguish if the repository is shared with other backups.
