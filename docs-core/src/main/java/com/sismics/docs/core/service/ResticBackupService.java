@@ -1,6 +1,8 @@
 package com.sismics.docs.core.service;
 
+import com.sismics.docs.core.constant.AuditLogType;
 import com.sismics.docs.core.constant.ConfigType;
+import com.sismics.docs.core.model.jpa.AuditLog;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.util.jpa.EMF;
@@ -10,6 +12,8 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonValue;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityTransaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,11 +44,17 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -78,6 +88,7 @@ public class ResticBackupService {
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
     private static final long MIN_EXTRA_DISK_MARGIN_BYTES = 100L * 1024L * 1024L; // 100 MB safety buffer
+    public static final int MAX_DELETE_SNAPSHOT_BATCH = 100;
     private static final Pattern SNAPSHOT_ID_PATTERN = Pattern.compile("^[0-9a-fA-F]{6,64}$");
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -89,7 +100,7 @@ public class ResticBackupService {
         return t;
     });
 
-    private static volatile String lastOperation = "NONE"; // NONE | BACKUP | RESTORE
+    private static volatile String lastOperation = "NONE"; // NONE | BACKUP | RESTORE | FORGET | PRUNE
     private static volatile String lastStatus = "IDLE";    // IDLE | RUNNING | SUCCESS | FAILED
     private static volatile String lastPhase = "IDLE";
     private static volatile Long lastStartedAt = null;
@@ -102,6 +113,13 @@ public class ResticBackupService {
     private static volatile String lastRequestedBy = "";
     private static volatile String lastNote = "";
     private static volatile String lastPreRestoreStoragePath = "";
+    private static volatile Integer lastDeletedCount = null;
+    private static volatile Long lastReclaimedBytes = null;
+    private static volatile Long lastRepoSizeBeforeBytes = null;
+    private static volatile Long lastRepoSizeAfterBytes = null;
+    private static volatile boolean pruneRecommended = false;
+    private static volatile String cachedRepoSizePath = null;
+    private static volatile Long cachedRepoSizeBytes = null;
 
     /**
      * Encodes an optional user backup note into a pure-ASCII Restic tag ({@code note-b64:<Base64URL-UTF8>})
@@ -162,6 +180,75 @@ public class ResticBackupService {
         public RepoNotFoundException(String message) {
             super(message);
         }
+    }
+
+    public static class SnapshotNotFoundException extends IllegalArgumentException {
+        public SnapshotNotFoundException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Parses, deduplicates, and strictly validates a collection of Restic snapshot IDs (hex 6..64 chars).
+     * Supports comma/whitespace-separated tokens within entries as well as multiple distinct entries.
+     */
+    public static List<String> parseAndValidateSnapshotIds(Collection<String> rawInputs) {
+        Set<String> unique = new LinkedHashSet<>();
+        if (rawInputs != null) {
+            for (String entry : rawInputs) {
+                if (entry == null) {
+                    continue;
+                }
+                for (String token : entry.split("[,\\s]+")) {
+                    String trimmed = token.trim();
+                    if (!trimmed.isEmpty()) {
+                        unique.add(trimmed);
+                    }
+                }
+            }
+        }
+        if (unique.isEmpty()) {
+            throw new IllegalArgumentException("At least one snapshot ID is required");
+        }
+        if (unique.size() > MAX_DELETE_SNAPSHOT_BATCH) {
+            throw new IllegalArgumentException(
+                    "At most " + MAX_DELETE_SNAPSHOT_BATCH + " snapshots can be deleted in a single batch");
+        }
+        for (String id : unique) {
+            if (!SNAPSHOT_ID_PATTERN.matcher(id).matches()) {
+                throw new IllegalArgumentException("Invalid snapshot ID format: " + id);
+            }
+        }
+        return new ArrayList<>(unique);
+    }
+
+    public static void invalidateRepoSizeCache() {
+        cachedRepoSizePath = null;
+        cachedRepoSizeBytes = null;
+    }
+
+    private static Long refreshLocalRepoSizeCache(String repo) {
+        if (!isLocalFilesystemRepository(repo)) {
+            return null;
+        }
+        Path path = Path.of(repo);
+        if (!Files.exists(path)) {
+            return null;
+        }
+        long size = calculateDirectorySize(path);
+        cachedRepoSizePath = repo;
+        cachedRepoSizeBytes = size;
+        return size;
+    }
+
+    private static Long getCachedOrComputeLocalRepoSize(String repo, boolean forceRefresh) {
+        if (!isLocalFilesystemRepository(repo)) {
+            return null;
+        }
+        if (!forceRefresh && repo.equals(cachedRepoSizePath) && cachedRepoSizeBytes != null) {
+            return cachedRepoSizeBytes;
+        }
+        return refreshLocalRepoSizeCache(repo);
     }
 
     public static boolean isBusy() {
@@ -235,6 +322,12 @@ public class ResticBackupService {
         public String lastRequestedBy = "";
         public String lastNote = "";
         public String lastPreRestoreStoragePath = "";
+        public Long repoSizeBytes;
+        public boolean pruneRecommended;
+        public Integer lastDeletedCount;
+        public Long lastReclaimedBytes;
+        public Long lastRepoSizeBeforeBytes;
+        public Long lastRepoSizeAfterBytes;
         public int totalSnapshots;
         public int totalSnapshotsAll;
         public String searchQuery = "";
@@ -643,8 +736,13 @@ public class ResticBackupService {
             }
         }
 
+        String previousRepo = getEffectiveRepository();
         upsertConfigViaJdbc(ConfigType.RESTIC_REPOSITORY, trimmedRepo);
         upsertConfigViaJdbc(ConfigType.RESTIC_PASSWORD, encryptSecret(password));
+        if (!effectiveRepo.equals(previousRepo)) {
+            invalidateRepoSizeCache();
+            pruneRecommended = false;
+        }
     }
 
     /**
@@ -766,6 +864,14 @@ public class ResticBackupService {
      * Never pre-initializes the repository.
      */
     public ResticStatus getStatus(int page, int pageSize, String query) {
+        return getStatus(page, pageSize, query, false);
+    }
+
+    /**
+     * Returns Restic configuration status, last manual run state, cached local repository disk size,
+     * and optionally searched + paginated snapshots. Never pre-initializes the repository.
+     */
+    public ResticStatus getStatus(int page, int pageSize, String query, boolean refreshSize) {
         int safePage = Math.max(1, page);
         int safePageSize = Math.max(1, Math.min(100, pageSize));
         String safeQuery = query != null ? query.trim() : "";
@@ -796,6 +902,11 @@ public class ResticBackupService {
         status.lastRequestedBy = lastRequestedBy;
         status.lastNote = redact(lastNote, password);
         status.lastPreRestoreStoragePath = lastPreRestoreStoragePath;
+        status.pruneRecommended = pruneRecommended;
+        status.lastDeletedCount = lastDeletedCount;
+        status.lastReclaimedBytes = lastReclaimedBytes;
+        status.lastRepoSizeBeforeBytes = lastRepoSizeBeforeBytes;
+        status.lastRepoSizeAfterBytes = lastRepoSizeAfterBytes;
         status.searchQuery = safeQuery;
         status.page = safePage;
         status.pageSize = safePageSize;
@@ -819,9 +930,15 @@ public class ResticBackupService {
         status.upgrading = ResticBinaryManager.isUpgrading();
         status.enabled = status.resticInstalled && status.passwordConfigured;
 
-        if (status.enabled && !status.running) {
+        if (status.running) {
+            // Avoid disk walk during active background polling; return cached local size if aligned
+            if (isLocalFilesystemRepository(effectiveRepo) && effectiveRepo.equals(cachedRepoSizePath)) {
+                status.repoSizeBytes = cachedRepoSizeBytes;
+            }
+        } else if (status.enabled) {
             status.initialized = isRepoInitialized(binary, effectiveRepo, password);
             if (status.initialized) {
+                status.repoSizeBytes = getCachedOrComputeLocalRepoSize(effectiveRepo, refreshSize);
                 List<SnapshotItem> allSnapshots = listSnapshots(binary, effectiveRepo, password);
                 status.totalSnapshotsAll = allSnapshots.size();
                 List<SnapshotItem> filtered;
@@ -989,6 +1106,10 @@ public class ResticBackupService {
         lastDataAddedBytes = null;
         lastTotalBytes = null;
         lastPreRestoreStoragePath = "";
+        lastDeletedCount = null;
+        lastReclaimedBytes = null;
+        lastRepoSizeBeforeBytes = null;
+        lastRepoSizeAfterBytes = null;
         lastRequestedBy = requestedBy != null ? requestedBy : "";
         lastNote = safeNote;
 
@@ -1059,6 +1180,7 @@ public class ResticBackupService {
             }
 
             parseBackupSummary(backupRes.output);
+            refreshLocalRepoSizeCache(repo);
             lastStatus = "SUCCESS";
             lastPhase = "DONE";
             lastFinishedAt = System.currentTimeMillis();
@@ -1127,11 +1249,270 @@ public class ResticBackupService {
         lastDataAddedBytes = null;
         lastTotalBytes = null;
         lastPreRestoreStoragePath = "";
+        lastDeletedCount = null;
+        lastReclaimedBytes = null;
+        lastRepoSizeBeforeBytes = null;
+        lastRepoSizeAfterBytes = null;
         lastRequestedBy = requestedBy != null ? requestedBy : "";
         lastNote = "";
 
         EXECUTOR.submit(() -> executeRestoreJob(binary, effectiveRepo, configuredRepoRaw, password, safeSnapshotId));
         return true;
+    }
+
+    /**
+     * Triggers an asynchronous {@code restic forget} job to delete one or more snapshots (without {@code --prune}).
+     * Synchronously validates all requested IDs and verifies every ID exists in the repository before scheduling.
+     * Does NOT kick online users or enter global DB/storage maintenance mode; holds only the Restic {@code RUNNING} mutex.
+     *
+     * @return Resolved short snapshot IDs scheduled for deletion, or {@code null} if another Restic job is running.
+     */
+    public List<String> startDeleteSnapshots(Collection<String> rawSnapshotIds, String requestedBy) {
+        List<String> requestedIds = parseAndValidateSnapshotIds(rawSnapshotIds);
+        if (ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic binary upgrade is currently in progress");
+        }
+        String binary = resolveResticBinary();
+        if (binary == null) {
+            throw new IllegalStateException("Restic executable is not installed or not in PATH");
+        }
+        String password = getConfiguredPasswordPlaintext();
+        if (password.isEmpty()) {
+            throw new PasswordRequiredException("Restic repository password is not configured");
+        }
+        String effectiveRepo = getEffectiveRepository();
+        if (!isRepoInitialized(binary, effectiveRepo, password)) {
+            throw new IllegalStateException("Restic repository is not initialized or cannot be unlocked");
+        }
+        if (SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp()) {
+            return null;
+        }
+        if (!RUNNING.compareAndSet(false, true)) {
+            return null;
+        }
+
+        Map<String, String> resolvedCanonicalToShort = new LinkedHashMap<>();
+        try {
+            List<SnapshotItem> existing = listSnapshots(binary, effectiveRepo, password);
+            for (String req : requestedIds) {
+                String lowerReq = req.toLowerCase(Locale.ROOT);
+                List<SnapshotItem> matches = new ArrayList<>();
+                for (SnapshotItem item : existing) {
+                    String fullId = item.id != null ? item.id.toLowerCase(Locale.ROOT) : "";
+                    String shortId = item.shortId != null ? item.shortId.toLowerCase(Locale.ROOT) : "";
+                    if (fullId.equals(lowerReq) || shortId.equals(lowerReq)) {
+                        matches.clear();
+                        matches.add(item);
+                        break;
+                    }
+                    if (!fullId.isEmpty() && fullId.startsWith(lowerReq)) {
+                        matches.add(item);
+                    }
+                }
+                if (matches.isEmpty()) {
+                    throw new SnapshotNotFoundException("Snapshot not found in repository: " + req);
+                }
+                if (matches.size() > 1) {
+                    throw new IllegalArgumentException("Ambiguous snapshot ID prefix: " + req);
+                }
+                SnapshotItem matched = matches.get(0);
+                String canonical = (matched.id != null && !matched.id.isEmpty()) ? matched.id : req;
+                String shortId = (matched.shortId != null && !matched.shortId.isEmpty())
+                        ? matched.shortId
+                        : (canonical.length() > 8 ? canonical.substring(0, 8) : canonical);
+                resolvedCanonicalToShort.put(canonical, shortId);
+            }
+        } catch (RuntimeException e) {
+            RUNNING.set(false);
+            throw e;
+        }
+
+        List<String> canonicalIds = new ArrayList<>(resolvedCanonicalToShort.keySet());
+        List<String> shortIds = new ArrayList<>(resolvedCanonicalToShort.values());
+
+        lastOperation = "FORGET";
+        lastStatus = "RUNNING";
+        lastPhase = "FORGET";
+        lastStartedAt = System.currentTimeMillis();
+        lastFinishedAt = null;
+        lastMessage = "Deleting " + canonicalIds.size() + " snapshot(s)...";
+        lastError = "";
+        lastSnapshotId = shortIds.size() == 1 ? shortIds.get(0) : "";
+        lastDataAddedBytes = null;
+        lastTotalBytes = null;
+        lastPreRestoreStoragePath = "";
+        lastDeletedCount = canonicalIds.size();
+        lastReclaimedBytes = null;
+        lastRepoSizeBeforeBytes = null;
+        lastRepoSizeAfterBytes = null;
+        lastRequestedBy = requestedBy != null ? requestedBy : "";
+        lastNote = "";
+
+        EXECUTOR.submit(() -> executeForgetJob(binary, effectiveRepo, password, canonicalIds, shortIds));
+        return shortIds;
+    }
+
+    private void executeForgetJob(String binary, String repo, String password,
+                                  List<String> canonicalIds, List<String> shortIds) {
+        try {
+            List<String> cmd = new ArrayList<>(2 + canonicalIds.size());
+            cmd.add(binary);
+            cmd.add("forget");
+            cmd.addAll(canonicalIds);
+            CmdResult res = runCommand(cmd, 600, repo, password);
+            if (res.exitCode != 0) {
+                throw new IOException("restic forget failed (exit " + res.exitCode + "): " + redact(res.output, password));
+            }
+            refreshLocalRepoSizeCache(repo);
+            pruneRecommended = true;
+            lastStatus = "SUCCESS";
+            lastPhase = "FORGET_DONE";
+            lastFinishedAt = System.currentTimeMillis();
+            lastMessage = "Deleted " + canonicalIds.size() + " snapshot(s). Run Prune to reclaim disk space.";
+            log.info("Restic forget completed (count={}, snapshots={})", canonicalIds.size(), shortIds);
+        } catch (Exception e) {
+            lastStatus = "FAILED";
+            lastPhase = "FORGET_FAILED";
+            lastFinishedAt = System.currentTimeMillis();
+            lastError = redact(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), password);
+            lastMessage = "Snapshot deletion failed.";
+            log.error("Restic forget failed (snapshots={})", shortIds, e);
+        } finally {
+            RUNNING.set(false);
+        }
+    }
+
+    /**
+     * Triggers an asynchronous {@code restic prune} job to reclaim disk space from forgotten snapshots.
+     * Does NOT kick online users or enter global DB/storage maintenance mode; holds only the Restic {@code RUNNING} mutex.
+     * Never invokes {@code restic unlock} automatically to protect shared repositories.
+     */
+    public boolean startPrune(String requestedBy, String actorUserId) {
+        if (ResticBinaryManager.isUpgrading()) {
+            throw new IllegalStateException("A Restic binary upgrade is currently in progress");
+        }
+        String binary = resolveResticBinary();
+        if (binary == null) {
+            throw new IllegalStateException("Restic executable is not installed or not in PATH");
+        }
+        String password = getConfiguredPasswordPlaintext();
+        if (password.isEmpty()) {
+            throw new PasswordRequiredException("Restic repository password is not configured");
+        }
+        String effectiveRepo = getEffectiveRepository();
+        if (!isRepoInitialized(binary, effectiveRepo, password)) {
+            throw new IllegalStateException("Restic repository is not initialized or cannot be unlocked");
+        }
+        if (SystemRestoreState.isRestoring() || SystemRestoreState.isBackingUp()) {
+            return false;
+        }
+        if (!RUNNING.compareAndSet(false, true)) {
+            return false;
+        }
+
+        lastOperation = "PRUNE";
+        lastStatus = "RUNNING";
+        lastPhase = "PRUNE";
+        lastStartedAt = System.currentTimeMillis();
+        lastFinishedAt = null;
+        lastMessage = "Pruning unused repository data to reclaim disk space...";
+        lastError = "";
+        lastSnapshotId = "";
+        lastDataAddedBytes = null;
+        lastTotalBytes = null;
+        lastPreRestoreStoragePath = "";
+        lastDeletedCount = null;
+        lastReclaimedBytes = null;
+        lastRepoSizeBeforeBytes = null;
+        lastRepoSizeAfterBytes = null;
+        lastRequestedBy = requestedBy != null ? requestedBy : "";
+        lastNote = "";
+
+        EXECUTOR.submit(() -> executePruneJob(binary, effectiveRepo, password, actorUserId));
+        return true;
+    }
+
+    private void executePruneJob(String binary, String repo, String password, String actorUserId) {
+        try {
+            Long beforeBytes = isLocalFilesystemRepository(repo) && Files.exists(Path.of(repo))
+                    ? calculateDirectorySize(Path.of(repo))
+                    : null;
+            lastRepoSizeBeforeBytes = beforeBytes;
+
+            CmdResult res = runCommand(List.of(binary, "prune"), 3600, repo, password);
+            if (res.exitCode != 0) {
+                throw new IOException("restic prune failed (exit " + res.exitCode + "): " + redact(res.output, password));
+            }
+
+            Long afterBytes = refreshLocalRepoSizeCache(repo);
+            lastRepoSizeAfterBytes = afterBytes;
+            Long reclaimed = (beforeBytes != null && afterBytes != null)
+                    ? Math.max(0L, beforeBytes - afterBytes)
+                    : null;
+            lastReclaimedBytes = reclaimed;
+            pruneRecommended = false;
+            lastStatus = "SUCCESS";
+            lastPhase = "PRUNE_DONE";
+            lastFinishedAt = System.currentTimeMillis();
+            if (reclaimed != null) {
+                lastMessage = "Prune completed. Reclaimed " + reclaimed + " bytes.";
+            } else {
+                lastMessage = "Prune completed.";
+            }
+            log.info("Restic prune completed (beforeBytes={}, afterBytes={}, reclaimedBytes={})",
+                    beforeBytes, afterBytes, reclaimed);
+
+            if (actorUserId != null && !actorUserId.isEmpty()) {
+                String auditMsg = reclaimed != null
+                        ? "Restic repository prune completed (reclaimed " + reclaimed + " bytes, "
+                                + beforeBytes + " -> " + afterBytes + " bytes)"
+                        : "Restic repository prune completed";
+                recordBackgroundAuditLog(actorUserId, AuditLogType.UPDATE, auditMsg);
+            }
+        } catch (Exception e) {
+            lastStatus = "FAILED";
+            lastPhase = "PRUNE_FAILED";
+            lastFinishedAt = System.currentTimeMillis();
+            lastError = redact(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), password);
+            lastMessage = "Repository prune failed.";
+            log.error("Restic prune failed", e);
+        } finally {
+            RUNNING.set(false);
+        }
+    }
+
+    private static void recordBackgroundAuditLog(String actorUserId, AuditLogType type, String message) {
+        if (actorUserId == null || actorUserId.isEmpty() || EMF.get() == null) {
+            return;
+        }
+        EntityManager em = null;
+        try {
+            em = EMF.get().createEntityManager();
+            EntityTransaction tx = em.getTransaction();
+            tx.begin();
+            AuditLog auditLog = new AuditLog();
+            auditLog.setId(UUID.randomUUID().toString());
+            auditLog.setUserId(actorUserId);
+            auditLog.setEntityId("SYSTEM");
+            auditLog.setEntityClass("System");
+            auditLog.setType(type);
+            auditLog.setMessage(message != null && message.length() > 950 ? message.substring(0, 950) : message);
+            auditLog.setCreateDate(new Date());
+            em.persist(auditLog);
+            tx.commit();
+        } catch (Exception e) {
+            log.warn("Could not write background audit log: {}", e.getMessage());
+            if (em != null && em.getTransaction().isActive()) {
+                try {
+                    em.getTransaction().rollback();
+                } catch (Exception ignored) {
+                }
+            }
+        } finally {
+            if (em != null && em.isOpen()) {
+                em.close();
+            }
+        }
     }
 
     /**
@@ -1257,6 +1638,10 @@ public class ResticBackupService {
         lastDataAddedBytes = null;
         lastTotalBytes = null;
         lastPreRestoreStoragePath = "";
+        lastDeletedCount = null;
+        lastReclaimedBytes = null;
+        lastRepoSizeBeforeBytes = null;
+        lastRepoSizeAfterBytes = null;
         lastRequestedBy = requestedBy != null ? requestedBy : "";
         lastNote = "";
 
@@ -1370,6 +1755,8 @@ public class ResticBackupService {
             SystemRestoreState.clearAllAuthenticationTokens();
 
             succeeded = true;
+            invalidateRepoSizeCache();
+            pruneRecommended = false;
             lastStatus = "SUCCESS";
             lastPhase = "RESTORE_DONE";
             lastFinishedAt = System.currentTimeMillis();

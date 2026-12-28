@@ -459,4 +459,213 @@ public class TestBackupResource extends BaseJerseyTest {
         Assert.assertEquals(403, lockedMigRestore.getStatus());
         Assert.assertEquals("InitialSetupAlreadyCompleted", lockedMigRestore.readEntity(JsonObject.class).getString("type"));
     }
+
+    @Test
+    public void testResticSnapshotDeleteAndPruneGuardrailsAndFlow() throws Exception {
+        String adminToken = adminToken();
+        clientUtil.createUser("prune_nonadmin");
+        String userToken = clientUtil.login("prune_nonadmin");
+
+        // Create an API key for admin to confirm API key auth is rejected on maintenance delete/prune endpoints
+        JsonObject apiKeyRes = target().path("/apikey").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form().param("name", "restic_del_key")), JsonObject.class);
+        String rawApiKey = apiKeyRes.getString("key");
+
+        // 1. Non-admin forbidden (403)
+        Response nonAdminDel = target().path("/backup/restic/snapshots/delete").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .post(Entity.form(new Form().param("snapshot_ids", "abcdef12")));
+        Assert.assertEquals(403, nonAdminDel.getStatus());
+
+        Response nonAdminPrune = target().path("/backup/restic/prune").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .post(null);
+        Assert.assertEquals(403, nonAdminPrune.getStatus());
+
+        // 2. Direct admin blocked while maintenance.mode=false (403 MaintenanceModeRequired)
+        Response blockedDel = target().path("/backup/restic/snapshots/delete").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form().param("snapshot_ids", "abcdef12")));
+        Assert.assertEquals(403, blockedDel.getStatus());
+        Assert.assertEquals("MaintenanceModeRequired", blockedDel.readEntity(JsonObject.class).getString("type"));
+
+        Response blockedPrune = target().path("/backup/restic/prune").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(null);
+        Assert.assertEquals(403, blockedPrune.getStatus());
+        Assert.assertEquals("MaintenanceModeRequired", blockedPrune.readEntity(JsonObject.class).getString("type"));
+
+        // 3. Enable maintenance.mode=true in server.properties and verify validation & API-key rejection
+        Path serverProps = ConfigUtil.getServerPropertiesPath();
+        try {
+            Files.writeString(serverProps, "maintenance.mode=true\n", StandardCharsets.UTF_8);
+            ConfigUtil.resetCache();
+
+            // API key must still be forbidden (403) even in maintenance mode
+            Response apiKeyDel = target().path("/backup/restic/snapshots/delete").request()
+                    .header("Authorization", "Bearer " + rawApiKey)
+                    .post(Entity.form(new Form().param("snapshot_ids", "abcdef12")));
+            Assert.assertEquals(403, apiKeyDel.getStatus());
+
+            Response apiKeyPrune = target().path("/backup/restic/prune").request()
+                    .header("Authorization", "Bearer " + rawApiKey)
+                    .post(null);
+            Assert.assertEquals(403, apiKeyPrune.getStatus());
+
+            // Empty snapshot list -> 400 ValidationError
+            Response emptyDel = target().path("/backup/restic/snapshots/delete").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form()));
+            Assert.assertEquals(400, emptyDel.getStatus());
+            Assert.assertEquals("ValidationError", emptyDel.readEntity(JsonObject.class).getString("type"));
+
+            // Command-injection / malformed ID -> 400 ValidationError
+            Response badIdDel = target().path("/backup/restic/snapshots/delete").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("snapshot_ids", "--prune")));
+            Assert.assertEquals(400, badIdDel.getStatus());
+            Assert.assertEquals("ValidationError", badIdDel.readEntity(JsonObject.class).getString("type"));
+
+            // >100 snapshot IDs -> 400 ValidationError
+            StringBuilder overLimit = new StringBuilder();
+            for (int i = 0; i < 101; i++) {
+                if (i > 0) overLimit.append(',');
+                overLimit.append(String.format("%08x", i + 1));
+            }
+            Response overLimitDel = target().path("/backup/restic/snapshots/delete").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("snapshot_ids", overLimit.toString())));
+            Assert.assertEquals(400, overLimitDel.getStatus());
+            Assert.assertEquals("ValidationError", overLimitDel.readEntity(JsonObject.class).getString("type"));
+
+            // Verify status exposes prune_recommended field
+            JsonObject status = target().path("/backup/restic/status")
+                    .queryParam("refresh_size", true)
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class);
+            Assert.assertTrue(status.containsKey("prune_recommended"));
+
+            // 4. End-to-end live Restic forget (single + batch to 0) & prune test when restic binary is installed
+            if (status.getBoolean("restic_installed")) {
+                Path tempRepo = Files.createTempDirectory("vbear-restic-forget-prune-test-");
+                String repoPwd = "TestResticPass2026!";
+                Response cfgResp = target().path("/backup/restic/config").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                        .post(Entity.form(new Form()
+                                .param("repository", tempRepo.toAbsolutePath().toString())
+                                .param("password", repoPwd)
+                                .param("confirm_password", repoPwd)));
+                Assert.assertEquals(200, cfgResp.getStatus());
+
+                // Create 3 snapshots sequentially
+                for (int i = 1; i <= 3; i++) {
+                    Response runResp = target().path("/backup/restic/run").request()
+                            .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                            .post(Entity.form(new Form().param("note", "Snap #" + i)));
+                    Assert.assertEquals(202, runResp.getStatus());
+                    JsonObject afterRun = waitForResticIdle(adminToken);
+                    Assert.assertEquals("SUCCESS", afterRun.getString("last_status"));
+                }
+
+                JsonObject beforeDel = target().path("/backup/restic/status")
+                        .queryParam("page", 1)
+                        .queryParam("page_size", 10)
+                        .request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                        .get(JsonObject.class);
+                Assert.assertEquals(3, beforeDel.getInt("total_snapshots_all"));
+                Assert.assertTrue("Local repo_size_bytes must be reported", beforeDel.containsKey("repo_size_bytes"));
+                Assert.assertTrue(beforeDel.getJsonNumber("repo_size_bytes").longValue() > 0L);
+                Assert.assertFalse(beforeDel.getBoolean("prune_recommended"));
+
+                String snap1 = beforeDel.getJsonArray("snapshots").getJsonObject(0).getString("short_id");
+                String snap2 = beforeDel.getJsonArray("snapshots").getJsonObject(1).getString("short_id");
+                String snap3 = beforeDel.getJsonArray("snapshots").getJsonObject(2).getString("short_id");
+
+                // Non-existent snapshot ID -> 400 SnapshotNotFound
+                Response missingDel = target().path("/backup/restic/snapshots/delete").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                        .post(Entity.form(new Form().param("snapshot_ids", "deadbeef")));
+                Assert.assertEquals(400, missingDel.getStatus());
+                Assert.assertEquals("SnapshotNotFound", missingDel.readEntity(JsonObject.class).getString("type"));
+
+                // Re-login regular user after backups (backups intentionally clear non-admin sessions)
+                userToken = clientUtil.login("prune_nonadmin");
+
+                // Single delete (snap1) -> 202 Accepted; online non-admin user remains unblocked
+                Response singleDel = target().path("/backup/restic/snapshots/delete").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                        .post(Entity.form(new Form().param("snapshot_id", snap1)));
+                Assert.assertEquals(202, singleDel.getStatus());
+                JsonObject singleDelJson = singleDel.readEntity(JsonObject.class);
+                Assert.assertEquals(1, singleDelJson.getInt("count"));
+
+                // Non-admin user must remain able to read documents (no kickout during forget)
+                Response regUserCheck = target().path("/document/list").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                        .get();
+                Assert.assertEquals(200, regUserCheck.getStatus());
+
+                JsonObject afterSingleDel = waitForResticIdle(adminToken);
+                Assert.assertEquals("FORGET", afterSingleDel.getString("last_operation"));
+                Assert.assertEquals("SUCCESS", afterSingleDel.getString("last_status"));
+                Assert.assertEquals("FORGET_DONE", afterSingleDel.getString("last_phase"));
+                Assert.assertTrue(afterSingleDel.getBoolean("prune_recommended"));
+                Assert.assertEquals(2, afterSingleDel.getInt("total_snapshots_all"));
+
+                // Batch delete remaining 2 snapshots down to 0
+                Response batchDel = target().path("/backup/restic/snapshots/delete").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                        .post(Entity.form(new Form().param("snapshot_ids", snap2 + "," + snap3)));
+                Assert.assertEquals(202, batchDel.getStatus());
+                Assert.assertEquals(2, batchDel.readEntity(JsonObject.class).getInt("count"));
+
+                JsonObject afterBatchDel = waitForResticIdle(adminToken);
+                Assert.assertEquals("FORGET", afterBatchDel.getString("last_operation"));
+                Assert.assertEquals("SUCCESS", afterBatchDel.getString("last_status"));
+                Assert.assertEquals(0, afterBatchDel.getInt("total_snapshots_all"));
+                Assert.assertTrue(afterBatchDel.getBoolean("prune_recommended"));
+
+                // Run independent Prune -> 202 Accepted, clears prune_recommended and reports reclaimed bytes
+                Response pruneResp = target().path("/backup/restic/prune").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                        .post(null);
+                Assert.assertEquals(202, pruneResp.getStatus());
+
+                Response regUserDuringPrune = target().path("/document/list").request()
+                        .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                        .get();
+                Assert.assertEquals(200, regUserDuringPrune.getStatus());
+
+                JsonObject afterPrune = waitForResticIdle(adminToken);
+                Assert.assertEquals("PRUNE", afterPrune.getString("last_operation"));
+                Assert.assertEquals("SUCCESS", afterPrune.getString("last_status"));
+                Assert.assertEquals("PRUNE_DONE", afterPrune.getString("last_phase"));
+                Assert.assertFalse("prune_recommended must reset to false after successful prune",
+                        afterPrune.getBoolean("prune_recommended"));
+                Assert.assertTrue(afterPrune.containsKey("last_reclaimed_bytes"));
+                Assert.assertTrue(afterPrune.getJsonNumber("last_reclaimed_bytes").longValue() >= 0L);
+            }
+        } finally {
+            Files.writeString(serverProps, "maintenance.mode=false\n", StandardCharsets.UTF_8);
+            ConfigUtil.resetCache();
+        }
+    }
+
+    private JsonObject waitForResticIdle(String adminToken) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 60_000L;
+        while (System.currentTimeMillis() < deadline) {
+            JsonObject st = target().path("/backup/restic/status").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class);
+            if (!st.getBoolean("running")) {
+                return st;
+            }
+            Thread.sleep(250L);
+        }
+        Assert.fail("Timed out waiting for Restic background job to finish");
+        return null;
+    }
 }
