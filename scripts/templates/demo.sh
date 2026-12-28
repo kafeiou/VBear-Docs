@@ -34,9 +34,10 @@ RESET_SECONDS="${RESET_SECONDS:-$((RESET_HOURS * 3600))}"
 STOP_PORT="18080"
 STOP_KEY="vbear"
 
-# 3. Storage & Backup Directory
+# 3. Storage, Backup Directory & JVM Options
 DOCS_HOME="${DOCS_HOME:-$DIR/data}"
 BACKUP_DIR="$DIR/data.bak"
+JAVA_OPTIONS="${JAVA_OPTIONS:--Dfile.encoding=UTF-8 -Xmx4g}"
 
 if [ ! -f "$DIR/jetty-home/start.jar" ]; then
     echo "[ERROR] jetty-home/start.jar not found in $DIR"
@@ -94,6 +95,7 @@ echo "  Web URL:        http://localhost:$PORT/"
 echo "  Data Path:      $DOCS_HOME"
 echo "  Baseline Path:  $BACKUP_DIR"
 echo "  Reset Interval: ${RESET_HOURS} hour(s) (${RESET_SECONDS}s)"
+echo "  Java Options:   $JAVA_OPTIONS"
 echo "  Stop Command:   Press Ctrl+C"
 echo "========================================================"
 echo ""
@@ -106,7 +108,7 @@ while true; do
             echo "          Starting server normally using 'data' (will check again at the next interval)..."
             mkdir -p "$DOCS_HOME"
             echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting VBear Demo Server on port $PORT..."
-            "$JAVA_CMD" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http &
+            "$JAVA_CMD" $JAVA_OPTIONS -Djava.awt.headless=true -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http &
             JETTY_PID=$!
         else
             echo "          Keeping current server running without resetting 'data' (will check again at the next interval)..."
@@ -136,7 +138,7 @@ while true; do
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Demo data restored successfully."
 
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting VBear Demo Server on port $PORT..."
-    "$JAVA_CMD" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http &
+    "$JAVA_CMD" $JAVA_OPTIONS -Djava.awt.headless=true -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http &
     JETTY_PID=$!
 
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] Server running (PID $JETTY_PID). Next automatic reset in ${RESET_SECONDS}s..."

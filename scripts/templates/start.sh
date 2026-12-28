@@ -53,15 +53,17 @@ if command -v lsof >/dev/null 2>&1; then
     fi
 fi
 
-# 3. Storage Directory
+# 3. Storage Directory & JVM Options
 DOCS_HOME="${DOCS_HOME:-$DIR/data}"
 mkdir -p "$DOCS_HOME"
+JAVA_OPTIONS="${JAVA_OPTIONS:--Dfile.encoding=UTF-8 -Xmx4g}"
 
 echo "========================================================"
 echo "  VBear (4.0.0-SNAPSHOT) Portable Server"
 echo "========================================================"
 echo "  Web URL:       http://localhost:$PORT/"
 echo "  Data Path:     $DOCS_HOME"
+echo "  Java Options:  $JAVA_OPTIONS"
 echo "  Stop Command:  Run ./stop.sh or press Ctrl+C"
 echo "========================================================"
 echo "Starting server, please wait..."
@@ -83,4 +85,5 @@ fi
     fi
 ) &
 
-exec "$JAVA_CMD" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http
+# shellcheck disable=SC2086
+exec "$JAVA_CMD" $JAVA_OPTIONS -Djava.awt.headless=true -Ddocs.home="$DOCS_HOME" -Djetty.http.port="$PORT" -DSTOP.PORT="$STOP_PORT" -DSTOP.KEY="$STOP_KEY" -jar jetty-home/start.jar --module=ee10-deploy,http

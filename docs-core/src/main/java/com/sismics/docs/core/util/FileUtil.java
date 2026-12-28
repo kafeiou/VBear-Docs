@@ -14,6 +14,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.imageio.ImageIO;
 
@@ -56,9 +58,9 @@ public class FileUtil {
     private static final Logger log = LoggerFactory.getLogger(FileUtil.class);
 
     /**
-     * File ID of files currently being processed.
+     * Reference counts of file IDs currently queued or being processed.
      */
-    private static final Set<String> processingFileSet = Collections.synchronizedSet(new HashSet<>());
+    private static final ConcurrentHashMap<String, AtomicInteger> processingFileCounts = new ConcurrentHashMap<>();
     
     /**
      * Optical character recognition on an image.
@@ -300,13 +302,16 @@ public class FileUtil {
         user.setStorageCurrent(user.getStorageCurrent() + fileSize);
         userDao.updateQuota(user);
 
-        // Raise a new file created event and document updated event if we have a document
+        // Raise a new file created event and document updated event if we have a document.
+        // Orphan uploads (documentId == null) only generate thumbnails until attached to a document,
+        // preventing duplicate full-text / OCR extraction when immediately followed by /file/{id}/attach.
         startProcessingFile(fileId);
         FileCreatedAsyncEvent fileCreatedAsyncEvent = new FileCreatedAsyncEvent();
         fileCreatedAsyncEvent.setUserId(userId);
         fileCreatedAsyncEvent.setLanguage(language);
         fileCreatedAsyncEvent.setFileId(file.getId());
         fileCreatedAsyncEvent.setUnencryptedFile(unencryptedFile);
+        fileCreatedAsyncEvent.setExtractContent(documentId != null);
         ThreadLocalContext.get().addAsyncEvent(fileCreatedAsyncEvent);
 
         if (documentId != null) {
@@ -432,7 +437,16 @@ public class FileUtil {
      * @param fileId File ID
      */
     public static void startProcessingFile(String fileId) {
-        processingFileSet.add(fileId);
+        if (fileId == null) {
+            return;
+        }
+        processingFileCounts.compute(fileId, (k, v) -> {
+            if (v == null) {
+                return new AtomicInteger(1);
+            }
+            v.incrementAndGet();
+            return v;
+        });
         log.info("Processing started for file: " + fileId);
     }
 
@@ -442,7 +456,10 @@ public class FileUtil {
      * @param fileId File ID
      */
     public static void endProcessingFile(String fileId) {
-        processingFileSet.remove(fileId);
+        if (fileId == null) {
+            return;
+        }
+        processingFileCounts.computeIfPresent(fileId, (k, v) -> v.decrementAndGet() <= 0 ? null : v);
         log.info("Processing ended for file: " + fileId);
     }
 
@@ -453,7 +470,11 @@ public class FileUtil {
      * @return True if the file is processing
      */
     public static boolean isProcessingFile(String fileId) {
-        return processingFileSet.contains(fileId);
+        if (fileId == null) {
+            return false;
+        }
+        AtomicInteger count = processingFileCounts.get(fileId);
+        return count != null && count.get() > 0;
     }
 
     /**

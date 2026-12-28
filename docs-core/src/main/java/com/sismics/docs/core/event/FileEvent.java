@@ -25,6 +25,17 @@ public abstract class FileEvent extends UserEvent {
      */
     private Path unencryptedFile;
 
+    /**
+     * Whether to perform full text extraction / OCR and search indexing.
+     * Orphan (unattached) file uploads default to thumbnail-only until attached to a document.
+     */
+    private boolean extractContent = true;
+
+    /**
+     * Whether to reuse existing thumbnail / web preview files on disk instead of regenerating them.
+     */
+    private boolean skipExistingThumbnails = false;
+
     public String getFileId() {
         return fileId;
     }
@@ -50,11 +61,31 @@ public abstract class FileEvent extends UserEvent {
         return this;
     }
 
+    public boolean isExtractContent() {
+        return extractContent;
+    }
+
+    public FileEvent setExtractContent(boolean extractContent) {
+        this.extractContent = extractContent;
+        return this;
+    }
+
+    public boolean isSkipExistingThumbnails() {
+        return skipExistingThumbnails;
+    }
+
+    public FileEvent setSkipExistingThumbnails(boolean skipExistingThumbnails) {
+        this.skipExistingThumbnails = skipExistingThumbnails;
+        return this;
+    }
+
     @Override
     public String toString() {
         return MoreObjects.toStringHelper(this)
             .add("fileId", fileId)
             .add("language", language)
+            .add("extractContent", extractContent)
+            .add("skipExistingThumbnails", skipExistingThumbnails)
             .toString();
     }
 }

@@ -42,6 +42,25 @@ public class FileProcessingAsyncListener {
     private static final Logger log = LoggerFactory.getLogger(FileProcessingAsyncListener.class);
 
     /**
+     * Striped per-file locks to prevent two async events for the same fileId from concurrently
+     * generating thumbnails or running OCR / text extraction.
+     */
+    private static final Object[] FILE_LOCKS = new Object[128];
+
+    static {
+        for (int i = 0; i < FILE_LOCKS.length; i++) {
+            FILE_LOCKS[i] = new Object();
+        }
+    }
+
+    private static Object lockForFile(String fileId) {
+        if (fileId == null) {
+            return FILE_LOCKS[0];
+        }
+        return FILE_LOCKS[Math.floorMod(fileId.hashCode(), FILE_LOCKS.length)];
+    }
+
+    /**
      * File created.
      *
      * @param event File created event
@@ -72,12 +91,22 @@ public class FileProcessingAsyncListener {
     /**
      * Process a file :
      * Generate thumbnails
-     * Extract and save text content
+     * Extract and save text content (when {@code event.isExtractContent()} is true)
      *
      * @param event File event
      * @param isFileCreated True if the file was just created
      */
     private void processFile(FileEvent event, boolean isFileCreated) {
+        try {
+            synchronized (lockForFile(event.getFileId())) {
+                processFileLocked(event, isFileCreated);
+            }
+        } finally {
+            FileUtil.endProcessingFile(event.getFileId());
+        }
+    }
+
+    private void processFileLocked(FileEvent event, boolean isFileCreated) {
         AtomicReference<File> file = new AtomicReference<>();
         AtomicReference<User> user = new AtomicReference<>();
 
@@ -100,10 +129,26 @@ public class FileProcessingAsyncListener {
         // Process the file outside of a transaction
         if (user.get() == null || file.get() == null) {
             // The user or file has been deleted
-            FileUtil.endProcessingFile(event.getFileId());
             return;
         }
-        String content = extractContent(event, user.get(), file.get());
+
+        // Find a format handler
+        FormatHandler formatHandler = FormatHandlerUtil.find(file.get().getMimeType());
+        if (formatHandler == null) {
+            log.info("Format unhandled: " + file.get().getMimeType());
+            return;
+        }
+
+        // Generate thumbnails unless already present and reuse is requested (e.g. attach after orphan upload)
+        generateThumbnails(formatHandler, event, user.get(), file.get());
+
+        // Orphan upload events skip heavy text extraction / OCR and search indexing until attached to a document
+        if (!event.isExtractContent()) {
+            log.info("Skipping content extraction for thumbnail-only event: " + file.get().getId());
+            return;
+        }
+
+        String content = extractContent(formatHandler, event, file.get());
 
         // Open a new transaction to save the file content
         TransactionUtil.handle(() -> {
@@ -125,52 +170,92 @@ public class FileProcessingAsyncListener {
                 AppContext.getInstance().getIndexingHandler().updateFile(freshFile);
             }
         });
+    }
 
-        FileUtil.endProcessingFile(event.getFileId());
+    /**
+     * Generate web and thumbnail variations for a file outside of a database transaction.
+     */
+    private void generateThumbnails(FormatHandler formatHandler, FileEvent event, User user, File file) {
+        if (event.isSkipExistingThumbnails() && hasExistingThumbnails(file)) {
+            log.debug("Reusing existing thumbnails for file: " + file.getId());
+            return;
+        }
+
+        BufferedImage image = null;
+        BufferedImage web = null;
+        BufferedImage thumbnail = null;
+        try {
+            image = formatHandler.generateThumbnail(event.getUnencryptedFile());
+            if (image != null) {
+                // Generate thumbnails from image
+                web = Scalr.resize(image, Scalr.Method.ULTRA_QUALITY, Scalr.Mode.AUTOMATIC, 1280);
+                thumbnail = Scalr.resize(image, Scalr.Method.ULTRA_QUALITY, Scalr.Mode.AUTOMATIC, 256);
+                image.flush();
+                image = null;
+
+                // Re-resolve the current file location in case an unencrypted orphan file was attached/moved concurrently
+                File currentFile = resolveFreshActiveFile(event.getFileId());
+                if (currentFile == null) {
+                    return;
+                }
+                Path storageDir = DirectoryUtil.getStorageDirectory(currentFile);
+
+                // Write "web" encrypted image
+                Path outputFile = storageDir.resolve(currentFile.getName() + "_web");
+                try (OutputStream outputStream = EncryptionUtil.encryptOutputStream(Files.newOutputStream(outputFile), user.getPrivateKey())) {
+                    ImageUtil.writeJpeg(web, outputStream);
+                }
+
+                // Write "thumb" encrypted image
+                outputFile = storageDir.resolve(currentFile.getName() + "_thumb");
+                try (OutputStream outputStream = EncryptionUtil.encryptOutputStream(Files.newOutputStream(outputFile), user.getPrivateKey())) {
+                    ImageUtil.writeJpeg(thumbnail, outputStream);
+                }
+            }
+        } catch (Throwable e) {
+            log.error("Unable to generate thumbnails for: " + file, e);
+        } finally {
+            if (image != null) {
+                image.flush();
+            }
+            if (web != null) {
+                web.flush();
+            }
+            if (thumbnail != null) {
+                thumbnail.flush();
+            }
+        }
+    }
+
+    private boolean hasExistingThumbnails(File file) {
+        if (file == null || file.getName() == null) {
+            return false;
+        }
+        try {
+            Path storageDir = DirectoryUtil.getStorageDirectory(file);
+            return Files.exists(storageDir.resolve(file.getName() + "_web"))
+                    && Files.exists(storageDir.resolve(file.getName() + "_thumb"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private File resolveFreshActiveFile(String fileId) {
+        AtomicReference<File> freshRef = new AtomicReference<>();
+        TransactionUtil.handle(() -> freshRef.set(new FileDao().getActiveById(fileId)));
+        return freshRef.get();
     }
 
     /**
      * Extract text content from a file.
      * This is executed outside of a transaction.
      *
+     * @param formatHandler Format handler
      * @param event File event
-     * @param user User whom created the file
      * @param file Fresh file
      * @return Text content
      */
-    private String extractContent(FileEvent event, User user, File file) {
-        // Find a format handler
-        FormatHandler formatHandler = FormatHandlerUtil.find(file.getMimeType());
-        if (formatHandler == null) {
-            log.info("Format unhandled: " + file.getMimeType());
-            return null;
-        }
-
-        // Generate file variations
-        try {
-            BufferedImage image = formatHandler.generateThumbnail(event.getUnencryptedFile());
-            if (image != null) {
-                // Generate thumbnails from image
-                BufferedImage web = Scalr.resize(image, Scalr.Method.ULTRA_QUALITY, Scalr.Mode.AUTOMATIC, 1280);
-                BufferedImage thumbnail = Scalr.resize(image, Scalr.Method.ULTRA_QUALITY, Scalr.Mode.AUTOMATIC, 256);
-                image.flush();
-
-                // Write "web" encrypted image
-                Path outputFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName() + "_web");
-                try (OutputStream outputStream = EncryptionUtil.encryptOutputStream( Files.newOutputStream(outputFile), user.getPrivateKey())) {
-                    ImageUtil.writeJpeg(web, outputStream);
-                }
-
-                // Write "thumb" encrypted image
-                outputFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName() + "_thumb");
-                try (OutputStream outputStream = EncryptionUtil.encryptOutputStream( Files.newOutputStream(outputFile), user.getPrivateKey())) {
-                    ImageUtil.writeJpeg(thumbnail, outputStream);
-                }
-            }
-        } catch (Throwable e) {
-            log.error("Unable to generate thumbnails for: " + file, e);
-        }
-
+    private String extractContent(FormatHandler formatHandler, FileEvent event, File file) {
         // Extract text content from the file
         long startTime = System.currentTimeMillis();
         String content = null;

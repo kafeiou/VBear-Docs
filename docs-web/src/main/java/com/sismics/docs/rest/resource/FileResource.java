@@ -309,6 +309,7 @@ public class FileResource extends BaseResource {
             fileUpdatedAsyncEvent.setLanguage(documentDto.getLanguage());
             fileUpdatedAsyncEvent.setFileId(file.getId());
             fileUpdatedAsyncEvent.setUnencryptedFile(unencryptedFile);
+            fileUpdatedAsyncEvent.setSkipExistingThumbnails(true);
             ThreadLocalContext.get().addAsyncEvent(fileUpdatedAsyncEvent);
             
             DocumentUpdatedAsyncEvent documentUpdatedAsyncEvent = new DocumentUpdatedAsyncEvent();
@@ -358,6 +359,7 @@ public class FileResource extends BaseResource {
 
         // Get the file
         File file = findFile(id, null);
+        String oldDocumentId = file.getDocumentId();
         boolean privileged = isPrivilegedUser();
         boolean hasWritePerm = true;
         if (file.getDocumentId() != null) {
@@ -441,6 +443,37 @@ public class FileResource extends BaseResource {
         // Update the file
         file.setName(name);
         fileDao.update(file);
+
+        // If an orphan file was attached to a document via POST /file/{id} and has no extracted text yet,
+        // schedule a single content extraction / indexing pass (reusing existing thumbnails)
+        if (Strings.isNullOrEmpty(oldDocumentId) && !Strings.isNullOrEmpty(file.getDocumentId())
+                && Strings.isNullOrEmpty(file.getContent())) {
+            try {
+                Document targetDoc = new DocumentDao().getById(file.getDocumentId());
+                User owner = new UserDao().getById(file.getUserId());
+                if (targetDoc != null && owner != null) {
+                    java.nio.file.Path storedFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName());
+                    if (Files.exists(storedFile)) {
+                        java.nio.file.Path unencryptedFile = EncryptionUtil.decryptFile(storedFile, owner.getPrivateKey());
+                        FileUtil.startProcessingFile(file.getId());
+                        FileUpdatedAsyncEvent fileUpdatedAsyncEvent = new FileUpdatedAsyncEvent();
+                        fileUpdatedAsyncEvent.setUserId(principal.getId());
+                        fileUpdatedAsyncEvent.setLanguage(targetDoc.getLanguage());
+                        fileUpdatedAsyncEvent.setFileId(file.getId());
+                        fileUpdatedAsyncEvent.setUnencryptedFile(unencryptedFile);
+                        fileUpdatedAsyncEvent.setSkipExistingThumbnails(true);
+                        ThreadLocalContext.get().addAsyncEvent(fileUpdatedAsyncEvent);
+
+                        DocumentUpdatedAsyncEvent documentUpdatedAsyncEvent = new DocumentUpdatedAsyncEvent();
+                        documentUpdatedAsyncEvent.setUserId(principal.getId());
+                        documentUpdatedAsyncEvent.setDocumentId(file.getDocumentId());
+                        ThreadLocalContext.get().addAsyncEvent(documentUpdatedAsyncEvent);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to schedule content extraction after attaching file {} via update", file.getId(), e);
+            }
+        }
 
         // Always return OK
         JsonObjectBuilder response = Json.createObjectBuilder()

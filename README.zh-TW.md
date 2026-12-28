@@ -131,6 +131,8 @@ docker build -t vbear-docs:4.0.0-SNAPSHOT .
 ### 常見環境變數一覽
 
 - **通用設定**
+  - `JAVA_OPTIONS`：傳遞給 Jetty JVM 的啟動參數（預設 `"-Dfile.encoding=UTF-8 -Xmx4g"`；請依宿主機／容器可用記憶體調整，例如批次 PDF／OCR 匯入建議 `-Xmx2g`～`-Xmx4g`）。
+  - `DOCS_FILE_PROCESSING_CONCURRENCY`：背景檔案縮圖／文字萃取／OCR 同時處理執行緒上限（範圍 `1` 至 `8`，預設 `2`）。
   - `DOCS_BASE_URL`：系統產生外部公開分享連結時所依據的 Base URL。
   - `DOCS_GLOBAL_QUOTA`：套用於所有使用者的預設儲存配額（位元組 byte）。
   - `DOCS_BCRYPT_WORK`：密碼雜湊 bcrypt 計算權重（`4` 至 `31`，預設 `10`）。
@@ -167,6 +169,8 @@ services:
       # 將內部連接埠對應至宿主機
       - "8080:8080"
     environment:
+      # JVM 參數（請依主機／容器可用記憶體調整，例如 -Xmx2g～-Xmx4g）
+      JAVA_OPTIONS: "-Dfile.encoding=UTF-8 -Xmx4g"
       # 外部基礎 URL
       DOCS_BASE_URL: "https://docs.example.com"
       # 管理員初始電子信箱
@@ -222,6 +226,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      JAVA_OPTIONS: "-Dfile.encoding=UTF-8 -Xmx4g"
       DOCS_BASE_URL: "https://docs.example.com"
       DOCS_ADMIN_EMAIL_INIT: "admin@example.com"
       DOCS_ADMIN_PASSWORD_INIT: "$$2a$$05$$PcMNUbJvsk7QHFSfEIDaIOjk1VI9/E7IPjTKx.jkjPxkx2EOKSoPS"

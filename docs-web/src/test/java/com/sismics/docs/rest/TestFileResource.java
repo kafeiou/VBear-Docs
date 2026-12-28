@@ -980,4 +980,67 @@ public class TestFileResource extends BaseJerseyTest {
             });
         }
     }
+
+    /**
+     * Verify that uploading an orphan file (no document ID) generates thumbnails while skipping
+     * heavy content extraction / OCR, and that attaching it to a document extracts content once
+     * while preserving thumbnails.
+     */
+    @Test
+    public void testOrphanUploadSkipsExtractionUntilAttach() throws Exception {
+        clientUtil.createUser("orphan_no_double_ocr");
+        String token = clientUtil.login("orphan_no_double_ocr");
+
+        // 1. Upload wikipedia.pdf as an orphan file (no document ID)
+        String orphanFileId = clientUtil.addFileToDocument("file/wikipedia.pdf", token, null);
+        Assert.assertNotNull(orphanFileId);
+
+        // Thumbnail must still be generated for orphan preview
+        Response thumbResp = target().path("/file/" + orphanFileId + "/data")
+                .queryParam("size", "thumb")
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(thumbResp.getStatus()));
+        Assert.assertTrue(ByteStreams.toByteArray((InputStream) thumbResp.getEntity()).length > 0);
+
+        // Content extraction must be skipped while file is unattached
+        Response orphanContentResp = target().path("/file/" + orphanFileId + "/data")
+                .queryParam("size", "content")
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(orphanContentResp.getStatus()));
+        String orphanContent = new String(ByteStreams.toByteArray((InputStream) orphanContentResp.getEntity()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        Assert.assertTrue("Orphan upload must skip content extraction until attached, got: " + orphanContent,
+                orphanContent.trim().isEmpty());
+
+        // 2. Create document and attach orphan file -> triggers single content extraction
+        String docId = clientUtil.createDocument(token);
+        JsonObject attachJson = target().path("/file/" + orphanFileId + "/attach").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form().param("id", docId)), JsonObject.class);
+        Assert.assertEquals("ok", attachJson.getString("status"));
+
+        // Extracted PDF content must now be populated
+        Response attachedContentResp = target().path("/file/" + orphanFileId + "/data")
+                .queryParam("size", "content")
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(attachedContentResp.getStatus()));
+        String attachedContent = new String(ByteStreams.toByteArray((InputStream) attachedContentResp.getEntity()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        Assert.assertFalse("Attached PDF must have extracted text content", attachedContent.trim().isEmpty());
+
+        // Thumbnail remains intact after attach
+        Response thumbAfterResp = target().path("/file/" + orphanFileId + "/data")
+                .queryParam("size", "thumb")
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(thumbAfterResp.getStatus()));
+        Assert.assertTrue(ByteStreams.toByteArray((InputStream) thumbAfterResp.getEntity()).length > 0);
+    }
 }

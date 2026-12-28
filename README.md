@@ -132,6 +132,8 @@ If no PostgreSQL configuration is provided, an embedded H2 2.3 database is used 
 ### Environment Variables
 
 - **General**
+  - `JAVA_OPTIONS`: JVM flags passed to Jetty (default `"-Dfile.encoding=UTF-8 -Xmx4g"`; adjust `-Xmx` according to available host/container RAM, e.g., `-Xmx2g` to `-Xmx4g` for batch PDF/OCR processing).
+  - `DOCS_FILE_PROCESSING_CONCURRENCY`: Maximum concurrent background file thumbnail / text / OCR workers (`1` to `8`, default `2`).
   - `DOCS_BASE_URL`: Base URL used by the application when generating external links.
   - `DOCS_GLOBAL_QUOTA`: Default storage quota (in bytes) applied to users.
   - `DOCS_BCRYPT_WORK`: Work factor for bcrypt password hashing (`4` to `31`, default `10`).
@@ -168,6 +170,8 @@ services:
       # Map internal port to host
       - "8080:8080"
     environment:
+      # JVM options (adjust -Xmx based on host/container RAM)
+      JAVA_OPTIONS: "-Dfile.encoding=UTF-8 -Xmx4g"
       # Base url to be used
       DOCS_BASE_URL: "https://docs.example.com"
       # Set the admin email
@@ -227,6 +231,8 @@ services:
       # Map internal port to host
       - "8080:8080"
     environment:
+      # JVM options (adjust -Xmx based on host/container RAM)
+      JAVA_OPTIONS: "-Dfile.encoding=UTF-8 -Xmx4g"
       # Base url to be used
       DOCS_BASE_URL: "https://docs.example.com"
       # Set the admin email

@@ -8,6 +8,8 @@ services:
       # Map internal port to host
       - "8080:8080"
     environment:
+      # JVM options (adjust -Xmx based on host/container RAM, e.g., -Xmx2g to -Xmx4g for batch PDF/OCR imports)
+      JAVA_OPTIONS: "-Dfile.encoding=UTF-8 -Xmx4g"
       # Base URL to be used
       DOCS_BASE_URL: "https://docs.example.com"
       # Set the admin email
