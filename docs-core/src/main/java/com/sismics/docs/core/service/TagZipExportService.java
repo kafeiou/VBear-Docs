@@ -2,6 +2,8 @@ package com.sismics.docs.core.service;
 
 import com.google.common.base.Strings;
 import com.google.common.io.ByteStreams;
+import com.sismics.docs.core.constant.PermType;
+import com.sismics.docs.core.dao.AclDao;
 import com.sismics.docs.core.dao.DocumentDao;
 import com.sismics.docs.core.dao.FileDao;
 import com.sismics.docs.core.dao.TagDao;
@@ -236,11 +238,14 @@ public class TagZipExportService {
                 }
 
                 Set<String> usedDocFoldersInTag = new HashSet<>();
+                AclDao aclDao = includeVersions && !isAdmin ? new AclDao() : null;
                 for (TagDao.TreeDocumentItem item : directDocs) {
                     Document doc = docCache.computeIfAbsent(item.getId(), documentDao::getById);
                     if (doc == null || doc.getDeleteDate() != null) {
                         continue;
                     }
+                    boolean docIncludeVersions = includeVersions
+                            && (isAdmin || (aclDao != null && aclDao.checkPermission(doc.getId(), PermType.WRITE, targetIdList)));
                     boolean downloadAllowed = globalDownload
                             || isAdmin
                             || (principalId != null && principalId.equals(doc.getUserId()))
@@ -254,9 +259,22 @@ public class TagZipExportService {
                     plan.totalDocuments++;
 
                     List<File> docFiles = filesByDoc.getOrDefault(doc.getId(), Collections.emptyList());
-                    List<File> orderedDocFiles = includeVersions ? orderAndFilterVersionGroups(docFiles) : docFiles;
+                    List<File> orderedDocFiles;
+                    if (docIncludeVersions) {
+                        orderedDocFiles = orderAndFilterVersionGroups(docFiles);
+                    } else if (includeVersions) {
+                        // All versions were fetched in batch; strictly keep only latest versions for READ-only documents
+                        orderedDocFiles = new ArrayList<>();
+                        for (File f : docFiles) {
+                            if (f.isLatestVersion()) {
+                                orderedDocFiles.add(f);
+                            }
+                        }
+                    } else {
+                        orderedDocFiles = docFiles;
+                    }
                     Map<String, Integer> groupSizes = new HashMap<>();
-                    if (includeVersions) {
+                    if (docIncludeVersions) {
                         for (File f : orderedDocFiles) {
                             String gk = Strings.isNullOrEmpty(f.getVersionId()) ? f.getId() : f.getVersionId();
                             groupSizes.merge(gk, 1, Integer::sum);
@@ -267,7 +285,7 @@ public class TagZipExportService {
                         plan.totalFiles++;
                         String rawName = Strings.isNullOrEmpty(file.getName()) ? file.getId() : file.getName();
                         String safeFileName = sanitizeFileName(rawName, file.getId());
-                        if (includeVersions) {
+                        if (docIncludeVersions) {
                             String gk = Strings.isNullOrEmpty(file.getVersionId()) ? file.getId() : file.getVersionId();
                             if (groupSizes.getOrDefault(gk, 1) > 1) {
                                 safeFileName = appendVersionSuffix(safeFileName, file);

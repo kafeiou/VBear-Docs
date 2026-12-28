@@ -697,12 +697,20 @@ public class FileResource extends BaseResource {
     @GET
     @Path("{id: [a-z0-9\\-]+}/versions")
     public Response versions(@PathParam("id") String id) {
-        if (!authenticate()) {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
             throw new ForbiddenClientException();
         }
 
-        // Get versions
+        // Get file and require WRITE permission on its document (or ownership if orphan)
         File file = findFile(id, null);
+        if (file.getDocumentId() != null) {
+            if (!new AclDao().checkPermission(file.getDocumentId(), PermType.WRITE, getTargetIdList(null))) {
+                throw new ForbiddenClientException();
+            }
+        } else if (principal.getId() == null || !principal.getId().equals(file.getUserId())) {
+            throw new ForbiddenClientException();
+        }
+
         FileDao fileDao = new FileDao();
         List<File> fileList = Lists.newArrayList(file);
         if (file.getVersionId() != null) {
@@ -1757,6 +1765,17 @@ public class FileResource extends BaseResource {
             AclDao aclDao = new AclDao();
             if (!aclDao.checkPermission(file.getDocumentId(), PermType.READ, getTargetIdList(shareId))) {
                 throw new ForbiddenClientException();
+            }
+            // Historical (non-latest) versions require direct/inherited WRITE permission and are never exposed on shares
+            if (!file.isLatestVersion()) {
+                if (!Strings.isNullOrEmpty(shareId)
+                        || principal == null
+                        || principal.isAnonymous()
+                        || principal.isGuest()
+                        || "guest".equalsIgnoreCase(principal.getName())
+                        || !aclDao.checkPermission(file.getDocumentId(), PermType.WRITE, getTargetIdList(null))) {
+                    throw new ForbiddenClientException();
+                }
             }
         }
     }
