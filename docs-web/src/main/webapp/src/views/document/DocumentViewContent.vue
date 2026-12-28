@@ -347,6 +347,7 @@ function openPreview(file: FileItem) {
 }
 
 function openVersions(file: FileItem) {
+  if (!props.document.writable) return
   versionsFile.value = file
   versionsOpen.value = true
 }
@@ -677,6 +678,7 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
             <Button icon="pi pi-download" severity="secondary" text rounded size="small" />
           </a>
           <Button
+            v-if="document.writable"
             icon="pi pi-history"
             severity="secondary"
             text
@@ -811,7 +813,7 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
               <a v-if="allowDownload(file)" :href="fileDataUrl(file.id, { download: true })" target="_blank" rel="noopener">
                 <Button icon="pi pi-download" severity="secondary" text rounded size="small" />
               </a>
-              <Button icon="pi pi-history" severity="secondary" text rounded size="small" :title="t('document.view.content.open_versions')" @click="openVersions(file)" />
+              <Button v-if="document.writable" icon="pi pi-history" severity="secondary" text rounded size="small" :title="t('document.view.content.open_versions')" @click="openVersions(file)" />
               <Button v-if="document.writable" icon="pi pi-cloud-upload" severity="secondary" text rounded size="small" :title="t('document.view.content.upload_new_version')" @click="triggerUploadNewVersion(file)" />
               <Button v-if="document.writable" icon="pi pi-sync" severity="secondary" text rounded size="small" :title="t('document.view.content.reprocess_file')" @click="triggerReprocess(file)" />
               <Button v-if="document.writable" icon="pi pi-pencil" severity="secondary" text rounded size="small" @click="openRename(file)" />
@@ -834,6 +836,7 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
 
     <!-- Versions Dialog -->
     <FileVersionsDialog
+      v-if="document.writable"
       v-model:visible="versionsOpen"
       :file="versionsFile"
       :document="document"

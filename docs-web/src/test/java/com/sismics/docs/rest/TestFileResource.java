@@ -1043,4 +1043,111 @@ public class TestFileResource extends BaseJerseyTest {
         Assert.assertEquals(Status.OK, Status.fromStatusCode(thumbAfterResp.getStatus()));
         Assert.assertTrue(ByteStreams.toByteArray((InputStream) thumbAfterResp.getEntity()).length > 0);
     }
+
+    /**
+     * Verify that users with only READ permission (via tag ACL) cannot list or access historical file versions,
+     * while users granted WRITE permission can.
+     */
+    @Test
+    public void testVersionHistoryRequiresWritePermission() throws Exception {
+        clientUtil.createUser("ver_owner");
+        clientUtil.createUser("ver_reader");
+        String ownerToken = clientUtil.login("ver_owner");
+        String readerToken = clientUtil.login("ver_reader");
+
+        // Owner creates a tag and grants READ-only permission to ver_reader
+        JsonObject tagJson = target().path("/tag").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                .put(Entity.form(new Form()
+                        .param("name", "VerReadOnlyTag")
+                        .param("color", "#3a87ad")), JsonObject.class);
+        String tagId = tagJson.getString("id");
+
+        target().path("/acl").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                .put(Entity.form(new Form()
+                        .param("source", tagId)
+                        .param("perm", "READ")
+                        .param("target", "ver_reader")
+                        .param("type", "USER")), JsonObject.class);
+
+        // Owner creates a document tagged with VerReadOnlyTag and uploads v1 + v2
+        JsonObject docJson = target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                .put(Entity.form(new Form()
+                        .param("title", "Versioned Spec")
+                        .param("language", "eng")
+                        .param("tags", tagId)), JsonObject.class);
+        String docId = docJson.getString("id");
+
+        String v1Id;
+        try (FormDataMultiPart mp1 = new FormDataMultiPart()) {
+            mp1.field("id", docId);
+            mp1.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream("v1-secret-draft".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    "ver_acl_test.txt"));
+            Response r1 = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                    .put(Entity.entity(mp1, MediaType.MULTIPART_FORM_DATA_TYPE));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(r1.getStatus()));
+            v1Id = r1.readEntity(JsonObject.class).getString("id");
+        }
+
+        String v2Id;
+        try (FormDataMultiPart mp2 = new FormDataMultiPart()) {
+            mp2.field("id", docId);
+            mp2.field("previousFileId", v1Id);
+            mp2.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream("v2-published".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    "ver_acl_test.txt"));
+            Response r2 = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                    .put(Entity.entity(mp2, MediaType.MULTIPART_FORM_DATA_TYPE));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(r2.getStatus()));
+            v2Id = r2.readEntity(JsonObject.class).getString("id");
+        }
+
+        // 1. Tag READ-only user CAN read latest version (v2)
+        Response readerV2Resp = target().path("/file/" + v2Id + "/data").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(readerV2Resp.getStatus()));
+
+        // 2. Tag READ-only user CANNOT list versions (403)
+        Response readerVersionsResp = target().path("/file/" + v2Id + "/versions").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                .get();
+        Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(readerVersionsResp.getStatus()));
+
+        // 3. Tag READ-only user CANNOT directly download or preview historical v1 (403)
+        Response readerV1DataResp = target().path("/file/" + v1Id + "/data").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                .get();
+        Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(readerV1DataResp.getStatus()));
+
+        Response readerV1PdfResp = target().path("/file/" + v1Id + "/pdf").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                .get();
+        Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(readerV1PdfResp.getStatus()));
+
+        // 4. Granting WRITE on the tag allows both /versions and historical v1 access
+        target().path("/acl").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                .put(Entity.form(new Form()
+                        .param("source", tagId)
+                        .param("perm", "WRITE")
+                        .param("target", "ver_reader")
+                        .param("type", "USER")), JsonObject.class);
+
+        Response writerVersionsResp = target().path("/file/" + v2Id + "/versions").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(writerVersionsResp.getStatus()));
+        Assert.assertEquals(2, writerVersionsResp.readEntity(JsonObject.class).getJsonArray("files").size());
+
+        Response writerV1DataResp = target().path("/file/" + v1Id + "/data").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(writerV1DataResp.getStatus()));
+    }
 }

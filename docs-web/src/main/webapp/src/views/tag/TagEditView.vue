@@ -88,22 +88,27 @@ const isFormValid = computed(() => {
   return true
 })
 
-const zipMenuItems = computed(() => [
-  {
-    label: t('tag.browse.download_zip_latest'),
-    icon: 'pi pi-file-export',
-    command: () => {
-      if (tag.value) window.open(buildTagZipUrl(tag.value.id, false), '_blank', 'noopener')
+const zipMenuItems = computed(() => {
+  const items = [
+    {
+      label: t('tag.browse.download_zip_latest'),
+      icon: 'pi pi-file-export',
+      command: () => {
+        if (tag.value) window.open(buildTagZipUrl(tag.value.id, false), '_blank', 'noopener')
+      },
     },
-  },
-  {
-    label: t('tag.browse.download_zip_with_history'),
-    icon: 'pi pi-history',
-    command: () => {
-      if (tag.value) window.open(buildTagZipUrl(tag.value.id, true), '_blank', 'noopener')
-    },
-  },
-])
+  ]
+  if (tag.value?.writable) {
+    items.push({
+      label: t('tag.browse.download_zip_with_history'),
+      icon: 'pi pi-history',
+      command: () => {
+        if (tag.value) window.open(buildTagZipUrl(tag.value.id, true), '_blank', 'noopener')
+      },
+    })
+  }
+  return items
+})
 
 const directAclInfoHtml = computed(() => {
   if (!tag.value) return ''
@@ -324,6 +329,7 @@ onMounted(() => {
               @click="downloadLatestZip"
             />
             <Button
+              v-if="tag.writable"
               type="button"
               size="small"
               severity="secondary"
@@ -332,7 +338,7 @@ onMounted(() => {
               icon="pi pi-chevron-down"
               @click="(e) => zipMenuRef?.toggle(e)"
             />
-            <Menu ref="zipMenuRef" :model="zipMenuItems" popup />
+            <Menu v-if="tag.writable" ref="zipMenuRef" :model="zipMenuItems" popup />
           </div>
 
           <Button
