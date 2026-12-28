@@ -59,6 +59,7 @@ public class FileImporter implements AutoCloseable {
     private static final int MAX_TAG_NAME_LENGTH = 36;
     private static final int MAX_DOC_TITLE_LENGTH = 100;
     private static final String DEFAULT_TAG_COLOR = "#3a87ad";
+    private static final long[] RETRY_BACKOFF_MS = {2000L, 5000L, 10000L};
 
     private static final DateTimeFormatter LOG_TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter LOG_FILE_TS_FMT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
@@ -81,9 +82,6 @@ public class FileImporter implements AutoCloseable {
             if (cfg.showHelp) {
                 printUsage(i18n);
                 return;
-            }
-            if (cfg.lang == null || cfg.lang.isBlank()) {
-                cfg.lang = mapLocaleToDocLang(i18n.localeCode);
             }
             try (FileImporter importer = new FileImporter(cfg, i18n)) {
                 importer.run();
@@ -120,6 +118,7 @@ public class FileImporter implements AutoCloseable {
     // Runtime state
     private final Map<String, TagInfo> tagById = new LinkedHashMap<>();
     private final Map<String, String> firstDocByFileName = new LinkedHashMap<>();
+    private final Set<String> preExistingOrphanFileIds = new LinkedHashSet<>();
     private final RollbackJournal journal = new RollbackJournal();
 
     // Stats
@@ -208,6 +207,9 @@ public class FileImporter implements AutoCloseable {
         logInfo(i18n.tr("banner.extensions", cfg.allowAllExtensions
                 ? i18n.tr("banner.extensions.all")
                 : String.join(", ", cfg.allowedExtensions)));
+        if (cfg.delayMs > 0) {
+            logInfo(i18n.tr("banner.delay_ms", cfg.delayMs));
+        }
         logInfo("=================================================================");
 
         if (!Files.exists(rootDir) || !Files.isDirectory(rootDir)) {
@@ -249,6 +251,10 @@ public class FileImporter implements AutoCloseable {
         String password = resolvePassword();
         login(cfg.username, password, cfg.totp);
         verifyPermission();
+        resolveDocumentLanguage();
+        if (!cfg.dryRun) {
+            snapshotExistingOrphanFiles();
+        }
 
         // 3. Load existing tags & resolve optional --parent-tag
         logInfo("");
@@ -685,33 +691,14 @@ public class FileImporter implements AutoCloseable {
         String knownDocId = firstDocByFileName.get(fileName);
         if (knownDocId != null) {
             attachTagToExistingDocument(knownDocId, tagId, fileName, tagDisplayPath);
+            applyInterFileDelay();
             return;
         }
 
-        HttpResponse<String> uploadResp = uploadFileMultipart(file, fileName);
-        if (uploadResp.statusCode() == 403) {
-            Map<String, Object> errBody = asMap(SimpleJson.parse(uploadResp.body()));
-            if ("FileNameDuplicate".equals(asString(errBody.get("type")))) {
-                String earliestDocId = findEarliestDuplicateDocId(errBody);
-                if (earliestDocId != null) {
-                    firstDocByFileName.put(fileName, earliestDocId);
-                    attachTagToExistingDocument(earliestDocId, tagId, fileName, tagDisplayPath);
-                    return;
-                }
-                logWarn(i18n.tr("import.dup_no_doc", fileName));
-                dupSkippedReadOnly++;
-                return;
-            }
-            throw new IllegalStateException(i18n.tr("import.upload_forbidden", file, uploadResp.body()));
-        }
-        if (uploadResp.statusCode() != 200) {
-            throw new IllegalStateException(i18n.tr("import.upload_failed", file, uploadResp.statusCode(), uploadResp.body()));
-        }
-
-        Map<String, Object> uploadBody = asMap(SimpleJson.parse(uploadResp.body()));
-        String fileId = asString(uploadBody.get("id"));
+        String fileId = uploadFileOrHandleDuplicate(file, fileName, tagId, tagDisplayPath);
         if (fileId == null) {
-            throw new IllegalStateException(i18n.tr("import.upload_no_id", file, uploadResp.body()));
+            applyInterFileDelay();
+            return;
         }
         journal.orphanFileIds.add(fileId);
 
@@ -740,6 +727,162 @@ public class FileImporter implements AutoCloseable {
         firstDocByFileName.put(fileName, docId);
         docsCreated++;
         logInfo(i18n.tr("import.doc_created", docTitle, docId, fileName, tagDisplayPath));
+        applyInterFileDelay();
+    }
+
+    private String uploadFileOrHandleDuplicate(Path file, String fileName, String tagId, String tagDisplayPath) throws Exception {
+        long expectedSize = Files.size(file);
+        HttpResponse<String> uploadResp = null;
+        IOException lastIo = null;
+
+        for (int attempt = 0; attempt <= RETRY_BACKOFF_MS.length; attempt++) {
+            if (attempt > 0) {
+                long waitMs = RETRY_BACKOFF_MS[attempt - 1];
+                String reason = lastIo != null
+                        ? lastIo.getClass().getSimpleName() + ": " + lastIo.getMessage()
+                        : "HTTP " + uploadResp.statusCode();
+                logWarn(i18n.tr("import.retry", "PUT /file [" + fileName + "]", reason, attempt, RETRY_BACKOFF_MS.length, waitMs / 1000L));
+                sleepQuietly(waitMs);
+
+                // For ambiguous proxy/network failures (502/503/504 or IOException), check if the upload
+                // already landed as an orphan file on the server so retrying remains idempotent
+                if (lastIo != null || (uploadResp != null && uploadResp.statusCode() != 500)) {
+                    String recoveredId = findRecentlyUploadedOrphanFileId(fileName, expectedSize);
+                    if (recoveredId != null) {
+                        logWarn(i18n.tr("import.retry_orphan_recovered", fileName, recoveredId));
+                        preExistingOrphanFileIds.add(recoveredId);
+                        return recoveredId;
+                    }
+                }
+            }
+
+            lastIo = null;
+            try {
+                uploadResp = uploadFileMultipart(file, fileName);
+                if (!isRetryableStatus(uploadResp.statusCode())) {
+                    break;
+                }
+            } catch (IOException ex) {
+                lastIo = ex;
+                uploadResp = null;
+            }
+        }
+
+        if (lastIo != null) {
+            throw lastIo;
+        }
+        if (uploadResp.statusCode() == 403) {
+            Map<String, Object> errBody = asMap(SimpleJson.parse(uploadResp.body()));
+            if ("FileNameDuplicate".equals(asString(errBody.get("type")))) {
+                String earliestDocId = findEarliestDuplicateDocId(errBody);
+                if (earliestDocId != null) {
+                    firstDocByFileName.put(fileName, earliestDocId);
+                    attachTagToExistingDocument(earliestDocId, tagId, fileName, tagDisplayPath);
+                    return null;
+                }
+                logWarn(i18n.tr("import.dup_no_doc", fileName));
+                dupSkippedReadOnly++;
+                return null;
+            }
+            throw new IllegalStateException(i18n.tr("import.upload_forbidden", file, uploadResp.body()));
+        }
+        if (uploadResp.statusCode() != 200) {
+            throw new IllegalStateException(i18n.tr("import.upload_failed", file, uploadResp.statusCode(), uploadResp.body()));
+        }
+
+        Map<String, Object> uploadBody = asMap(SimpleJson.parse(uploadResp.body()));
+        String fileId = asString(uploadBody.get("id"));
+        if (fileId == null) {
+            throw new IllegalStateException(i18n.tr("import.upload_no_id", file, uploadResp.body()));
+        }
+        preExistingOrphanFileIds.add(fileId);
+        return fileId;
+    }
+
+    private void resolveDocumentLanguage() {
+        if (cfg.lang != null && !cfg.lang.isBlank()) {
+            logInfo(i18n.tr("auth.doc_lang_cli", cfg.lang));
+            return;
+        }
+        try {
+            HttpResponse<String> appResp = sendGet("/app");
+            if (appResp.statusCode() == 200) {
+                Map<String, Object> appBody = asMap(SimpleJson.parse(appResp.body()));
+                String serverLang = asString(appBody.get("default_language"));
+                if (serverLang != null && !serverLang.isBlank()) {
+                    cfg.lang = serverLang.trim();
+                    logInfo(i18n.tr("auth.doc_lang_server", cfg.lang));
+                    return;
+                }
+            }
+        } catch (Exception ignored) {
+            // Fall back to eng below
+        }
+        cfg.lang = "eng";
+        logInfo(i18n.tr("auth.doc_lang_fallback", cfg.lang));
+    }
+
+    private void snapshotExistingOrphanFiles() {
+        try {
+            HttpResponse<String> resp = sendGet("/file/list");
+            if (resp.statusCode() != 200) {
+                return;
+            }
+            Map<String, Object> body = asMap(SimpleJson.parse(resp.body()));
+            for (Object item : asList(body.get("files"))) {
+                String id = asString(asMap(item).get("id"));
+                if (id != null && !id.isBlank()) {
+                    preExistingOrphanFileIds.add(id);
+                }
+            }
+        } catch (Exception ignored) {
+            // Best-effort snapshot for idempotent upload recovery
+        }
+    }
+
+    private String findRecentlyUploadedOrphanFileId(String fileName, long expectedSize) {
+        try {
+            HttpResponse<String> resp = sendGet("/file/list");
+            if (resp.statusCode() != 200) {
+                return null;
+            }
+            Map<String, Object> body = asMap(SimpleJson.parse(resp.body()));
+            for (Object item : asList(body.get("files"))) {
+                Map<String, Object> f = asMap(item);
+                String id = asString(f.get("id"));
+                String name = asString(f.get("name"));
+                long size = asLong(f.get("size"), -1L);
+                if (id != null && !id.isBlank()
+                        && !preExistingOrphanFileIds.contains(id)
+                        && fileName.equals(name)
+                        && (size < 0L || size == expectedSize)) {
+                    return id;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private void applyInterFileDelay() {
+        if (cfg.delayMs > 0L) {
+            sleepQuietly(cfg.delayMs);
+        }
+    }
+
+    private static boolean isRetryableStatus(int statusCode) {
+        return statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504;
+    }
+
+    private static void sleepQuietly(long millis) {
+        if (millis <= 0L) {
+            return;
+        }
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private String findEarliestDuplicateDocId(Map<String, Object> errBody) {
@@ -918,13 +1061,47 @@ public class FileImporter implements AutoCloseable {
     // HTTP Helpers
     // -------------------------------------------------------------------------
 
+    @FunctionalInterface
+    private interface HttpCall {
+        HttpResponse<String> execute() throws Exception;
+    }
+
+    private HttpResponse<String> executeWithRetry(String opLabel, HttpCall call) throws Exception {
+        HttpResponse<String> resp = null;
+        IOException lastIo = null;
+        for (int attempt = 0; attempt <= RETRY_BACKOFF_MS.length; attempt++) {
+            if (attempt > 0) {
+                long waitMs = RETRY_BACKOFF_MS[attempt - 1];
+                String reason = lastIo != null
+                        ? lastIo.getClass().getSimpleName() + ": " + lastIo.getMessage()
+                        : "HTTP " + resp.statusCode();
+                logWarn(i18n.tr("import.retry", opLabel, reason, attempt, RETRY_BACKOFF_MS.length, waitMs / 1000L));
+                sleepQuietly(waitMs);
+            }
+            lastIo = null;
+            try {
+                resp = call.execute();
+                if (!isRetryableStatus(resp.statusCode())) {
+                    return resp;
+                }
+            } catch (IOException ex) {
+                lastIo = ex;
+                resp = null;
+            }
+        }
+        if (lastIo != null) {
+            throw lastIo;
+        }
+        return resp;
+    }
+
     private HttpResponse<String> sendGet(String path) throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(apiBase + path))
                 .timeout(Duration.ofSeconds(60))
                 .GET()
                 .build();
-        return http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return executeWithRetry("GET " + path, () -> http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)));
     }
 
     private HttpResponse<String> sendDelete(String path) throws Exception {
@@ -933,7 +1110,7 @@ public class FileImporter implements AutoCloseable {
                 .timeout(Duration.ofSeconds(60))
                 .DELETE()
                 .build();
-        return http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return executeWithRetry("DELETE " + path, () -> http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)));
     }
 
     private HttpResponse<String> sendForm(String method, String path, List<String[]> params) throws Exception {
@@ -944,13 +1121,14 @@ public class FileImporter implements AutoCloseable {
             sb.append('=');
             sb.append(URLEncoder.encode(params.get(i)[1] != null ? params.get(i)[1] : "", StandardCharsets.UTF_8));
         }
+        String encodedBody = sb.toString();
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(apiBase + path))
                 .timeout(Duration.ofSeconds(60))
                 .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-                .method(method, HttpRequest.BodyPublishers.ofString(sb.toString(), StandardCharsets.UTF_8))
+                .method(method, HttpRequest.BodyPublishers.ofString(encodedBody, StandardCharsets.UTF_8))
                 .build();
-        return http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return executeWithRetry(method + " " + path, () -> http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)));
     }
 
     private HttpResponse<String> uploadFileMultipart(Path file, String fileName) throws Exception {
@@ -999,6 +1177,7 @@ public class FileImporter implements AutoCloseable {
                 case "--ext" -> parseExtOption(cfg, requireValue(args, ++i, "--ext", i18n), i18n);
                 case "--sanitize-tags" -> cfg.sanitizeTags = true;
                 case "--log" -> cfg.logPath = Paths.get(requireValue(args, ++i, "--log", i18n));
+                case "--delay-ms" -> parseDelayMsOption(cfg, requireValue(args, ++i, "--delay-ms", i18n), i18n);
                 case "--dry-run" -> cfg.dryRun = true;
                 case "--include-hidden" -> cfg.includeHidden = true;
                 default -> throw new UsageException(i18n.tr("err.unknown_arg", arg));
@@ -1043,6 +1222,18 @@ public class FileImporter implements AutoCloseable {
         cfg.allowedExtensions = custom;
     }
 
+    private static void parseDelayMsOption(Config cfg, String raw, I18n i18n) {
+        try {
+            long val = Long.parseLong(raw.trim());
+            if (val < 0L) {
+                throw new UsageException(i18n.tr("err.invalid_delay", raw));
+            }
+            cfg.delayMs = val;
+        } catch (NumberFormatException e) {
+            throw new UsageException(i18n.tr("err.invalid_delay", raw));
+        }
+    }
+
     private static String requireValue(String[] args, int idx, String flag, I18n i18n) {
         if (idx >= args.length) {
             throw new UsageException(i18n.tr("err.missing_val", flag));
@@ -1071,6 +1262,7 @@ public class FileImporter implements AutoCloseable {
         System.out.println(i18n.tr("usage.opt_ext_default"));
         System.out.println(i18n.tr("usage.opt_sanitize"));
         System.out.println(i18n.tr("usage.opt_log"));
+        System.out.println(i18n.tr("usage.opt_delay_ms"));
         System.out.println(i18n.tr("usage.opt_dry_run"));
         System.out.println(i18n.tr("usage.opt_hidden"));
         System.out.println(i18n.tr("usage.opt_help"));
@@ -1231,6 +1423,7 @@ public class FileImporter implements AutoCloseable {
             m.put("banner.sanitize.off", "Disabled (strict pre-flight check)");
             m.put("banner.extensions", "Allowed Exts   : {0}");
             m.put("banner.extensions.all", "All (*)");
+            m.put("banner.delay_ms", "Import Delay   : {0} ms between files");
             m.put("banner.ui_lang", "UI/Log Locale  : {0}");
             m.put("step.1", "=== Step 1/4: Pre-flight Directory Validation ===");
             m.put("step.2", "=== Step 2/4: Login & Permission Verification ===");
@@ -1245,6 +1438,7 @@ public class FileImporter implements AutoCloseable {
             m.put("err.missing_user", "Required argument --user <username> is missing");
             m.put("err.missing_val", "Argument {0} is missing a value");
             m.put("err.empty_ext", "Argument --ext cannot be empty");
+            m.put("err.invalid_delay", "Argument --delay-ms must be a non-negative integer: {0}");
             m.put("err.no_console", "Cannot open interactive password prompt; please pass --password or run in a terminal.");
             m.put("err.empty_password", "No password entered; aborted.");
             m.put("preflight.failed", "[Pre-flight Failed] Found {0} issue(s); import aborted (zero changes made to server):");
@@ -1279,6 +1473,9 @@ public class FileImporter implements AutoCloseable {
             m.put("auth.user_fetch_failed", "Failed to fetch user info (HTTP {0}): {1}");
             m.put("auth.permission_denied", "Permission denied: account \"{0}\" does not belong to tag_editor or administrators group.");
             m.put("auth.permission_ok", "Permission verified (groups: {0})");
+            m.put("auth.doc_lang_cli", "Document language: {0} (specified via --lang)");
+            m.put("auth.doc_lang_server", "Document language: {0} (auto-detected from server default_language)");
+            m.put("auth.doc_lang_fallback", "Document language: {0} (fallback default)");
             m.put("tag.load_failed", "Failed to load tag list (HTTP {0}): {1}");
             m.put("tag.loaded", "Loaded existing tags: {0}");
             m.put("tag.parent_selected", "Selected parent tag: {0} ({1})");
@@ -1289,6 +1486,8 @@ public class FileImporter implements AutoCloseable {
             m.put("tag.create_failed", "Failed to create tag [{0}] (HTTP {1}): {2}");
             m.put("tag.create_no_id", "Tag creation returned no ID [{0}]: {1}");
             m.put("import.aborted", "[Import Aborted] Error: {0}");
+            m.put("import.retry", "  [RETRY] {0} failed ({1}); retrying {2}/{3} in {4}s...");
+            m.put("import.retry_orphan_recovered", "  [RETRY_RECOVER] Found already-uploaded temp file \"{0}\" ({1}); skipping duplicate upload.");
             m.put("import.rolling_back", "[Rollback] Reverting all items created or modified in this run...");
             m.put("import.dup_no_doc", "  [WARN_READONLY] Duplicate file \"{0}\" has no accessible document (orphan or no read permission); skipped.");
             m.put("import.upload_forbidden", "File upload rejected [{0}] (HTTP 403): {1}");
@@ -1342,12 +1541,13 @@ public class FileImporter implements AutoCloseable {
             m.put("usage.opt_password", "  --password, -p <pass>   Login password (prompts securely in terminal if omitted)");
             m.put("usage.opt_totp", "  --totp <code>           2FA one-time code (if TOTP is enabled)");
             m.put("usage.opt_parent_tag", "  --parent-tag <name/ID>  Attach imported root tag under an existing parent tag");
-            m.put("usage.opt_lang", "  --lang <code>           Document language code (default: auto-detected from locale, e.g. eng, chi_tra)");
+            m.put("usage.opt_lang", "  --lang <code>           Document language code (default: auto-detected from server default_language, fallback eng)");
             m.put("usage.opt_ui_lang", "  --ui-lang <locale>      (Deprecated; CLI & Log output is always English)");
             m.put("usage.opt_ext", "  --ext <list|all>        Override allowed extensions (comma-separated, or \"all\" for no limit)");
             m.put("usage.opt_ext_default", "                          Default: zip,rar,7z,pdf,doc,docx,xls,xlsx,png,jpg,jpeg,gif,webp,heic,svg,bmp,tif,tiff");
             m.put("usage.opt_sanitize", "  --sanitize-tags         Replace spaces, colons, and special chars in folder names with _ (max 36 chars)");
             m.put("usage.opt_log", "  --log <path>            Custom UTF-8 log file path (default: import-yyyyMMdd-HHmmss.log)");
+            m.put("usage.opt_delay_ms", "  --delay-ms <ms>         Optional pause in milliseconds between imported files (default: 0)");
             m.put("usage.opt_dry_run", "  --dry-run               Run pre-flight validation & preview only without writing to server");
             m.put("usage.opt_hidden", "  --include-hidden        Include hidden/system temp files (ignored by default)");
             m.put("usage.opt_help", "  -h, --help              Show this help message");
@@ -1373,6 +1573,7 @@ public class FileImporter implements AutoCloseable {
         Set<String> allowedExtensions = new LinkedHashSet<>(DEFAULT_ALLOWED_EXTENSIONS);
         boolean sanitizeTags;
         Path logPath;
+        long delayMs = 0L;
         boolean dryRun;
         boolean includeHidden;
     }

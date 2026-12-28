@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
 ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64/
-ENV JAVA_OPTIONS="-Dfile.encoding=UTF-8 -Xmx1g"
+ENV JAVA_OPTIONS="-Dfile.encoding=UTF-8 -Xmx4g"
 ARG JETTY_VERSION=latest
 ENV JETTY_HOME=/opt/jetty
 

@@ -45,9 +45,28 @@ public class AppContext {
     private static AppContext instance;
 
     /**
+     * Environment variable to configure concurrent heavy file processing / OCR workers.
+     */
+    public static final String FILE_PROCESSING_CONCURRENCY_ENV = "DOCS_FILE_PROCESSING_CONCURRENCY";
+
+    /**
+     * System property fallback to configure concurrent heavy file processing / OCR workers.
+     */
+    public static final String FILE_PROCESSING_CONCURRENCY_PROP = "docs.file.processing.concurrency";
+
+    private static final int DEFAULT_FILE_PROCESSING_CONCURRENCY = 2;
+    private static final int MIN_FILE_PROCESSING_CONCURRENCY = 1;
+    private static final int MAX_FILE_PROCESSING_CONCURRENCY = 8;
+
+    /**
      * Generic asynchronous event bus.
      */
     private EventBus asyncEventBus;
+
+    /**
+     * Dedicated bounded asynchronous event bus for heavy file thumbnail / text / OCR processing.
+     */
+    private EventBus fileProcessingEventBus;
 
     /**
      * Asynchronous bus for email sending.
@@ -194,7 +213,6 @@ public class AppContext {
         asyncExecutorList = new ArrayList<>();
 
         asyncEventBus = newAsyncEventBus();
-        asyncEventBus.register(new FileProcessingAsyncListener());
         asyncEventBus.register(new FileDeletedAsyncListener());
         asyncEventBus.register(new DocumentCreatedAsyncListener());
         asyncEventBus.register(new DocumentUpdatedAsyncListener());
@@ -203,6 +221,9 @@ public class AppContext {
         asyncEventBus.register(new AclCreatedAsyncListener());
         asyncEventBus.register(new AclDeletedAsyncListener());
         asyncEventBus.register(new WebhookAsyncListener());
+
+        fileProcessingEventBus = newFileProcessingEventBus();
+        fileProcessingEventBus.register(new FileProcessingAsyncListener());
 
         mailEventBus = newAsyncEventBus();
         mailEventBus.register(new PasswordLostAsyncListener());
@@ -241,6 +262,55 @@ public class AppContext {
     }
 
     /**
+     * Creates a bounded asynchronous event bus dedicated to heavy file thumbnail and OCR extraction
+     * so large batches do not exhaust JVM heap or starve lightweight document/deletion events.
+     *
+     * @return File processing event bus
+     */
+    private EventBus newFileProcessingEventBus() {
+        if (EnvironmentUtil.isUnitTest()) {
+            return new EventBus();
+        } else {
+            int concurrency = resolveFileProcessingConcurrency();
+            log.info("Initializing file processing event bus with concurrency={}", concurrency);
+            ThreadPoolExecutor executor = new ThreadPoolExecutor(concurrency, concurrency,
+                    1L, TimeUnit.MINUTES,
+                    new LinkedBlockingQueue<>());
+            asyncExecutorList.add(executor);
+            return new AsyncEventBus(executor);
+        }
+    }
+
+    /**
+     * Resolves file processing worker concurrency from {@code DOCS_FILE_PROCESSING_CONCURRENCY}
+     * (or system property {@code docs.file.processing.concurrency}), clamped to [1, 8].
+     *
+     * @return Concurrency limit
+     */
+    public static int resolveFileProcessingConcurrency() {
+        String raw = System.getenv(FILE_PROCESSING_CONCURRENCY_ENV);
+        if (Strings.isNullOrEmpty(raw)) {
+            raw = System.getProperty(FILE_PROCESSING_CONCURRENCY_PROP);
+        }
+        return parseFileProcessingConcurrency(raw);
+    }
+
+    /**
+     * Parses and clamps a file processing concurrency string value to [1, 8], defaulting to 2.
+     */
+    public static int parseFileProcessingConcurrency(String raw) {
+        if (Strings.isNullOrEmpty(raw)) {
+            return DEFAULT_FILE_PROCESSING_CONCURRENCY;
+        }
+        try {
+            int parsed = Integer.parseInt(raw.trim());
+            return Math.max(MIN_FILE_PROCESSING_CONCURRENCY, Math.min(MAX_FILE_PROCESSING_CONCURRENCY, parsed));
+        } catch (NumberFormatException e) {
+            return DEFAULT_FILE_PROCESSING_CONCURRENCY;
+        }
+    }
+
+    /**
      * Return the current number of queued tasks waiting to be processed.
      *
      * @return Number of queued tasks
@@ -255,6 +325,10 @@ public class AppContext {
 
     public EventBus getAsyncEventBus() {
         return asyncEventBus;
+    }
+
+    public EventBus getFileProcessingEventBus() {
+        return fileProcessingEventBus;
     }
 
     public EventBus getMailEventBus() {

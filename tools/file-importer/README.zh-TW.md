@@ -17,7 +17,7 @@
 - **特殊字元自動轉換（`--sanitize-tags`）**：加上 `--sanitize-tags` 會自動將資料夾名稱中的空白、冒號（`:`、`：`）等特殊字元轉為 `_` 並截斷至 36 字元，同時於 Log 記錄原始目錄名與轉換後的標籤名；未加時則採嚴格預檢中止。
 - **文件命名與重複檔名處理**：文件標題不含副檔名（例：`SOP.pdf` → 文件 `SOP`、檔案 `SOP.pdf`）；重複檔名以最早建立的文件為主並補掛目前目錄的標籤（無寫入權限時印出警告略過）。
 - **全程 UTF-8 Log 紀錄**：每次執行（含 `--dry-run`）皆自動寫出 `import-yyyyMMdd-HHmmss.log`（或由 `--log` 指定），清楚紀錄每個目錄對應的標籤名、每個檔案匯入或跳過原因（`[IMPORT]`、`[DUP_TAG]`、`[SKIP_EXT]`、`[SKIP_HIDDEN]`、`[WARN_READONLY]`）與總計摘要。
-- **自動還原（Rollback）**：實際上傳中途若發生任何 API／網路錯誤，立即終止並自動還原本次新建的文件、修改過標籤的既有文件與新建的標籤。
+- **瞬時錯誤自動重試與失敗還原（Rollback）**：遇到瞬時 HTTP `500/502/503/504` 或網路逾時／瞬斷會自動退避重試最多 3 次（間隔 `2s → 5s → 10s`，上傳遇不確定狀態重試前會先比對孤兒暫存檔避免重複上傳）；若仍連續失敗或遇不可重試的 `4xx` 錯誤，才立即終止並自動還原本次新建的文件、修改過標籤的既有文件與新建的標籤。
 
 ## 系統需求
 
@@ -25,16 +25,16 @@
 
 ## 使用方式
 
-### 方式 A：Docker 容器／Jetty 可攜版（使用隨附的 `tools/file-importer.jar`，推薦）
+### 方式 A：Docker 容器／Jetty 可攜版（使用隨附的 `tools/file-importer/file-importer.jar`，推薦）
 
-Docker 映像檔（`/app/tools/file-importer.jar`）與 Jetty 可攜版（`tools/file-importer.jar`）皆已內建編譯完成且包含全部 16 國語系的單一可執行 JAR：
+Docker 映像檔（`/app/tools/file-importer/file-importer.jar`）與 Jetty 可攜版（`tools/file-importer/file-importer.jar`）皆已內建編譯完成且包含全部 16 國語系的單一可執行 JAR：
 
 ```bash
 # 1. 先試跑 --dry-run 預檢與檢視 Log 結論（可匯入 / 不可匯入）
-java -jar tools/file-importer.jar --dir "/data/import/資訊部" --sanitize-tags --dry-run
+java -jar tools/file-importer/file-importer.jar --dir "/data/import/資訊部" --sanitize-tags --dry-run
 
 # 2. 正式匯入（Docker 容器內直接連本機 http://localhost:8080）
-java -jar tools/file-importer.jar --url http://localhost:8080 --user editor --dir "/data/import/資訊部" --sanitize-tags
+java -jar tools/file-importer/file-importer.jar --url http://localhost:8080 --user editor --dir "/data/import/資訊部" --sanitize-tags
 ```
 
 ### 方式 B：直接執行單一原始碼（開發環境）
@@ -83,11 +83,22 @@ java tools/file-importer/FileImporter.java \
 | `--password, -p <密碼>` | 選填 | 登入密碼（未填時由終端機安全隱藏輸入） |
 | `--totp <驗證碼>` | 選填 | 2FA 一次性驗證碼 |
 | `--parent-tag <名稱或ID>` | 選填 | 將根目錄標籤掛載在系統既有父標籤之下 |
-| `--lang <語系>` | 選填 | 新建文件語系（預設依環境語系自動帶入，例 `zh_TW`→`chi_tra`、`ja`→`jpn`、`vi`→`vie`、其他→`eng`） |
+| `--lang <語系>` | 選填 | 新建文件語系（未指定時自動讀取伺服器 `/api/app` 的 `default_language`，取不到時退回 `eng`；亦可手動指定如 `chi_tra`、`chi_sim`、`jpn`、`vie`） |
 | `--ui-lang <語系>` | 選填 | 已停用（終端機與 Log 輸出固定為英文） |
 | `--ext <清單或all>` | 選填 | 覆寫允許的副檔名清單（逗號分隔，或 `all` 不限） |
 | `--sanitize-tags` | 選填 | 將資料夾名稱中的空白、冒號等特殊字元自動轉為 `_` |
 | `--log <路徑>` | 選填 | 指定 UTF-8 Log 檔輸出路徑（預設 `import-yyyyMMdd-HHmmss.log`） |
+| `--delay-ms <毫秒>` | 選填 | 每匯入一個檔案後的選用間隔毫秒數（預設 `0`，特大批次需要節流時可設定） |
 | `--dry-run` | 選填 | 僅預檢與預覽並輸出 Log，不對伺服器進行任何寫入 |
 | `--include-hidden` | 選填 | 一併匯入隱藏檔與系統暫存檔（預設自動忽略 `.` 開頭、`Thumbs.db`、`desktop.ini`、`~$*`） |
 | `-h, --help` | 選填 | 顯示使用說明 |
+
+## 大批次匯入記憶體與 OCR 建議
+
+- **伺服器 JVM 記憶體（`JAVA_OPTIONS`）**：一次匯入數百份 PDF／Office 檔案（特別是開啟 Ollama／OpenAI Vision OCR 時），建議在 Docker Compose 或啟動環境提供足夠 Heap 上限（請依主機／容器可用記憶體調整，例如 `-Xmx2g`～`-Xmx4g`）：
+  ```yaml
+  environment:
+    JAVA_OPTIONS: "-Dfile.encoding=UTF-8 -Xmx4g"
+  ```
+- **背景處理並發上限**：VBear-Docs 背景檔案縮圖／文字萃取／OCR 預設限制最多同時處理 `2` 檔，可透過伺服器環境變數 `DOCS_FILE_PROCESSING_CONCURRENCY`（`1`～`8`）微調；進行大型初次匯入時，亦可先於「設定 → OCR」暫時停用 OCR，待批次匯入完成後再開啟。
+- **選用節流參數**：若目標主機資源較吃緊，可加上 `--delay-ms 200` 適度放緩連續送檔節奏。

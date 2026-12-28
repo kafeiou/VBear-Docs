@@ -94,11 +94,16 @@ public class ThreadLocalContext {
      * Fire all pending async events.
      */
     public void fireAllAsyncEvents() {
+        AppContext appContext = AppContext.getInstance();
         Iterator<Object> iterator = asyncEventList.iterator();
         while (iterator.hasNext()) {
             Object asyncEvent = iterator.next();
             iterator.remove();
-            AppContext.getInstance().getAsyncEventBus().post(asyncEvent);
+            appContext.getAsyncEventBus().post(asyncEvent);
+            if (asyncEvent instanceof com.sismics.docs.core.event.FileCreatedAsyncEvent
+                    || asyncEvent instanceof com.sismics.docs.core.event.FileUpdatedAsyncEvent) {
+                appContext.getFileProcessingEventBus().post(asyncEvent);
+            }
         }
     }
 }

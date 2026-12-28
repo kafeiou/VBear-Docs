@@ -49,6 +49,7 @@ import org.apache.lucene.search.highlight.SimpleHTMLFormatter;
 import org.apache.lucene.search.spell.LuceneDictionary;
 import org.apache.lucene.search.suggest.Lookup;
 import org.apache.lucene.search.suggest.analyzing.FuzzySuggester;
+import org.apache.lucene.store.AlreadyClosedException;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.NIOFSDirectory;
@@ -97,7 +98,17 @@ public class LuceneIndexingHandler implements IndexingHandler {
     /**
      * Index writer.
      */
-    private IndexWriter indexWriter;
+    private volatile IndexWriter indexWriter;
+
+    /**
+     * Guard lock for IndexWriter lifecycle & recovery reopen.
+     */
+    private final Object indexWriterLock = new Object();
+
+    /**
+     * Set to true during application shutdown to avoid reopening a closed IndexWriter.
+     */
+    private volatile boolean shuttingDown = false;
 
     @Override
     public boolean accept() {
@@ -143,6 +154,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
     }
 
     private void initLucene() throws Exception {
+        shuttingDown = false;
         ConfigDao configDao = new ConfigDao();
         Config luceneStorageConfig = configDao.getById(ConfigType.LUCENE_DIRECTORY_STORAGE);
         String luceneStorage = luceneStorageConfig == null ? null : luceneStorageConfig.getValue();
@@ -158,10 +170,9 @@ public class LuceneIndexingHandler implements IndexingHandler {
         }
 
         // Create an index writer
-        IndexWriterConfig config = new IndexWriterConfig(new StandardAnalyzer());
-        config.setCommitOnClose(true);
-        config.setMergeScheduler(new ConcurrentMergeScheduler());
-        indexWriter = new IndexWriter(directory, config);
+        synchronized (indexWriterLock) {
+            indexWriter = createIndexWriter(directory);
+        }
 
         // Check index version and rebuild it if necessary
         if (DirectoryReader.indexExists(directory)) {
@@ -177,25 +188,64 @@ public class LuceneIndexingHandler implements IndexingHandler {
 
     @Override
     public void shutDown() {
-        if (directoryReader != null) {
-            try {
-                directoryReader.close();
-            } catch (IOException e) {
-                log.error("Error closing the index reader", e);
+        shuttingDown = true;
+        synchronized (indexWriterLock) {
+            if (directoryReader != null) {
+                try {
+                    directoryReader.close();
+                } catch (IOException e) {
+                    log.error("Error closing the index reader", e);
+                }
+            }
+            if (indexWriter != null) {
+                try {
+                    indexWriter.close();
+                } catch (IOException e) {
+                    log.error("Error closing the index writer, index may be corrupt", e);
+                }
+            }
+            if (directory != null) {
+                try {
+                    directory.close();
+                } catch (IOException e) {
+                    log.error("Error closing Lucene index", e);
+                }
             }
         }
-        if (indexWriter != null) {
-            try {
+    }
+
+    private IndexWriter createIndexWriter(Directory targetDirectory) throws IOException {
+        IndexWriterConfig config = new IndexWriterConfig(new StandardAnalyzer());
+        config.setCommitOnClose(true);
+        config.setMergeScheduler(new ConcurrentMergeScheduler());
+        return new IndexWriter(targetDirectory, config);
+    }
+
+    private IndexWriter ensureOpenIndexWriter() throws IOException {
+        IndexWriter writer = this.indexWriter;
+        if (writer != null && writer.isOpen()) {
+            return writer;
+        }
+        synchronized (indexWriterLock) {
+            if (shuttingDown || directory == null) {
+                return this.indexWriter;
+            }
+            if (this.indexWriter != null && this.indexWriter.isOpen()) {
+                return this.indexWriter;
+            }
+            log.warn("Lucene IndexWriter was closed; automatically reopening IndexWriter (consider running a manual index rebuild if documents were written during an OOM)");
+            this.indexWriter = createIndexWriter(directory);
+            return this.indexWriter;
+        }
+    }
+
+    /**
+     * Package-private test hook to simulate a tragically closed IndexWriter.
+     */
+    void closeIndexWriterForTest() throws IOException {
+        synchronized (indexWriterLock) {
+            if (indexWriter != null && indexWriter.isOpen()) {
                 indexWriter.close();
-            } catch (IOException e) {
-                log.error("Error closing the index writer, index may be corrupt", e);
-            }
-        }
-        if (directory != null) {
-            try {
-                directory.close();
-            } catch (IOException e) {
-                log.error("Error closing Lucene index", e);
             }
         }
     }
@@ -683,16 +733,49 @@ public class LuceneIndexingHandler implements IndexingHandler {
      * @param runnable Runnable
      */
     private void handle(LuceneRunnable runnable) {
-        try {
-            runnable.run(indexWriter);
-        } catch (Exception e) {
-            log.error("Error in running index writing", e);
+        if (shuttingDown) {
+            return;
         }
+        boolean retried = false;
+        while (true) {
+            IndexWriter writer;
+            try {
+                writer = ensureOpenIndexWriter();
+                if (writer == null) {
+                    log.error("Lucene IndexWriter is unavailable");
+                    return;
+                }
+            } catch (Exception e) {
+                log.error("Failed to reopen Lucene IndexWriter; please restart the server or rebuild the index", e);
+                return;
+            }
 
-        try {
-            indexWriter.commit();
-        } catch (IOException e) {
-            log.error("Cannot commit index writer", e);
+            try {
+                runnable.run(writer);
+                writer.commit();
+                return;
+            } catch (AlreadyClosedException e) {
+                if (!retried && !shuttingDown) {
+                    retried = true;
+                    log.warn("Lucene IndexWriter closed unexpectedly; reopening and retrying write once", e);
+                    continue;
+                }
+                log.error("Lucene IndexWriter remained closed after recovery retry; please restart the server or rebuild the index", e);
+                return;
+            } catch (IOException e) {
+                log.error("Cannot commit index writer", e);
+                return;
+            } catch (Exception e) {
+                log.error("Error in running index writing", e);
+                try {
+                    if (writer.isOpen()) {
+                        writer.commit();
+                    }
+                } catch (Exception commitEx) {
+                    log.error("Cannot commit index writer", commitEx);
+                }
+                return;
+            }
         }
     }
 

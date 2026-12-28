@@ -59,10 +59,11 @@ set "STOP_PORT=18080"
 set "STOP_KEY=vbear"
 
 rem ----------------------------------------------------
-rem 3. Storage Directory (Default to portable ./data)
+rem 3. Storage Directory & JVM Options (Default to portable ./data & -Xmx4g)
 rem ----------------------------------------------------
 if not defined DOCS_HOME set "DOCS_HOME=%BASE_DIR%data"
 if not exist "%DOCS_HOME%" mkdir "%DOCS_HOME%"
+if not defined JAVA_OPTIONS set "JAVA_OPTIONS=-Dfile.encoding=UTF-8 -Xmx4g"
 
 echo ========================================================
 echo   VBear (4.0.0-SNAPSHOT) Portable Server
@@ -70,6 +71,7 @@ echo ========================================================
 echo   Web URL:       http://localhost:%PORT%/
 echo   Data Path:     %DOCS_HOME%
 echo   Java Runtime:  %JAVA_CMD%
+echo   Java Options:  %JAVA_OPTIONS%
 echo   Stop Command:  Run stop.bat or press Ctrl+C
 echo ========================================================
 echo Starting server, please wait...
@@ -92,4 +94,4 @@ rem Launch browser in background after 4 seconds
 start "" cmd /c "timeout /t 4 /nobreak >nul & start http://localhost:%PORT%/"
 
 rem Start Jetty Server
-"%JAVA_CMD%" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
+"%JAVA_CMD%" %JAVA_OPTIONS% -Djava.awt.headless=true -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http

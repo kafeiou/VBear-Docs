@@ -31,9 +31,19 @@ public class PdfFormatHandler implements FormatHandler {
     private static final Logger log = LoggerFactory.getLogger(PdfFormatHandler.class);
 
     /**
-     * Max memory in bytes (50 MB) before PDFBox spills to temporary disk files.
+     * Max memory in bytes (16 MB) before PDFBox spills to temporary disk files.
      */
-    private static final long MAX_MAIN_MEMORY_BYTES = 50L * 1024L * 1024L;
+    static final long MAX_MAIN_MEMORY_BYTES = 16L * 1024L * 1024L;
+
+    /**
+     * Render DPI for local Tesseract OCR.
+     */
+    static final float TESSERACT_OCR_DPI = 300f;
+
+    /**
+     * Render DPI for AI Vision OCR providers (Ollama / OpenAI-compatible), which downscale to 1536px max edge.
+     */
+    static final float AI_VISION_OCR_DPI = 200f;
 
     /**
      * Max pages to extract text from for search indexing.
@@ -85,9 +95,10 @@ public class PdfFormatHandler implements FormatHandler {
                         renderer = new PDFRenderer(pdfDocument);
                     }
                     ocrPagesUsed++;
-                    log.info("OCR page {}/{} (pdf page {}/{}) using engine '{}'",
-                            ocrPagesUsed, Math.min(totalPages, MAX_OCR_PAGES), pageNum, totalPages, ocrConfig.getEngine());
-                    BufferedImage pageImage = renderer.renderImageWithDPI(pageNum - 1, 300, ImageType.RGB);
+                    float ocrDpi = resolveOcrRenderDpi(ocrConfig);
+                    log.info("OCR page {}/{} (pdf page {}/{}) using engine '{}' at {} DPI",
+                            ocrPagesUsed, Math.min(totalPages, MAX_OCR_PAGES), pageNum, totalPages, ocrConfig.getEngine(), (int) ocrDpi);
+                    BufferedImage pageImage = renderer.renderImageWithDPI(pageNum - 1, ocrDpi, ImageType.RGB);
                     try {
                         String ocrText = FileUtil.ocrFile(language, pageImage);
                         if (ocrText != null && !ocrText.trim().isEmpty()) {
@@ -119,6 +130,18 @@ public class PdfFormatHandler implements FormatHandler {
         }
 
         return sb.toString().trim();
+    }
+
+    /**
+     * Resolves the PDF page rasterization DPI for OCR based on the active engine.
+     * Local Tesseract uses 300 DPI; AI vision engines (downscaled to 1536px before upload) use 200 DPI
+     * to cut per-page BufferedImage heap usage by >55% without losing vision quality.
+     */
+    static float resolveOcrRenderDpi(ConfigUtil.OcrConfig ocrConfig) {
+        if (ocrConfig == null || ocrConfig.getEngine() == null || "tesseract".equalsIgnoreCase(ocrConfig.getEngine().trim())) {
+            return TESSERACT_OCR_DPI;
+        }
+        return AI_VISION_OCR_DPI;
     }
 
     /**

@@ -47,10 +47,11 @@ set "STOP_PORT=18080"
 set "STOP_KEY=vbear"
 
 rem ----------------------------------------------------
-rem 3. Storage & Backup Directory
+rem 3. Storage, Backup Directory & JVM Options
 rem ----------------------------------------------------
 if not defined DOCS_HOME set "DOCS_HOME=%BASE_DIR%data"
 set "BACKUP_DIR=%BASE_DIR%data.bak"
+if not defined JAVA_OPTIONS set "JAVA_OPTIONS=-Dfile.encoding=UTF-8 -Xmx4g"
 
 if not exist "%BASE_DIR%jetty-home\start.jar" (
     echo [ERROR] jetty-home\start.jar not found in %BASE_DIR%
@@ -71,6 +72,7 @@ echo   Data Path:      %DOCS_HOME%
 echo   Baseline Path:  %BACKUP_DIR%
 echo   Reset Interval: %RESET_HOURS% hour^(s^) ^(%RESET_SECONDS%s^)
 echo   Java Runtime:   %JAVA_CMD%
+echo   Java Options:   %JAVA_OPTIONS%
 echo   Stop Command:   Run stop.bat and close this window
 echo ========================================================
 echo.
@@ -85,7 +87,7 @@ if not exist "%BACKUP_DIR%" (
         echo           Starting server normally using "data" ^(will check again at the next interval^)...
         if not exist "%DOCS_HOME%" mkdir "%DOCS_HOME%"
         echo [%date% %time%] Starting VBear Demo Server on port %PORT%...
-        start /b "" "%JAVA_CMD%" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
+        start /b "" "%JAVA_CMD%" %JAVA_OPTIONS% -Djava.awt.headless=true -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
         set "SERVER_RUNNING=1"
     ) else (
         echo           Keeping current server running without resetting "data" ^(will check again at the next interval^)...
@@ -136,7 +138,7 @@ if errorlevel 1 (
 echo [%date% %time%] Demo data restored successfully.
 
 echo [%date% %time%] Starting VBear Demo Server on port %PORT%...
-start /b "" "%JAVA_CMD%" -Djava.awt.headless=true -Dfile.encoding=UTF-8 -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
+start /b "" "%JAVA_CMD%" %JAVA_OPTIONS% -Djava.awt.headless=true -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http
 set "SERVER_RUNNING=1"
 
 echo [%date% %time%] Server running. Next automatic reset in %RESET_SECONDS% seconds...
