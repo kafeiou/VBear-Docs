@@ -1,7 +1,7 @@
 {
   "id": "openproject-scheduler",
   "name": "OpenProject Scheduler",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "default_locale": "en",
   "purge_on_disable": true,
   "description": "Group-gated OpenProject routine task scheduler with OAuth2 private project selection, automatic native 4-column open-only Board provisioning, and daily current-period auto-push.",

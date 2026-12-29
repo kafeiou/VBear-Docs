@@ -2,7 +2,7 @@
 
 # Moodle 4.x / 5.x Exam Exporter & SQL Importer CLI (`moodle-exporter.jar`)
 
-One-stop CLI tool to export quizzes, questions, and each examinee's **latest attempt scores & per-question responses** from **Moodle 4.0–4.5 / 5.x**, and import the generated SQL directly into FormosaBearV Online Exam.
+One-stop CLI tool to export quizzes, questions, and each examinee's **latest attempt scores & per-question responses** from **Moodle 4.0–4.5 / 5.x**, and import the generated SQL directly into VBear Online Exam.
 
 - **GIFT Question Banks**: `gift/*.gift`
 - **Review Spreadsheets (UTF-8 BOM)**: `quizzes_summary.csv`, `last_attempts.csv`
@@ -19,7 +19,7 @@ One-stop CLI tool to export quizzes, questions, and each examinee's **latest att
 | :--- | :--- |
 | **Moodle Version** | Moodle **4.0 – 4.5** & **5.x** (versioned question bank schema: `quiz_slots` → `question_references` → `question_bank_entries` → `question_versions` → `question`) |
 | **Source DB** | MySQL 5.7 / 8.x, MariaDB 10.x / 11.x, PostgreSQL 12+ |
-| **Target DB** | FormosaBearV Online Exam (H2, PostgreSQL, MariaDB / MySQL) |
+| **Target DB** | VBear Online Exam (H2, PostgreSQL, MariaDB / MySQL) |
 | **Runtime** | Java 25+ |
 
 ---
@@ -56,7 +56,7 @@ java -jar moodle-exporter.jar \
   --out ./moodle-export
 ```
 
-Optionally assign take-exam access to one or more FormosaBearV groups (comma-separated or repeated `--allowed-group`):
+Optionally assign take-exam access to one or more VBear groups (comma-separated or repeated `--allowed-group`):
 
 ```bash
 java -jar moodle-exporter.jar \
@@ -85,9 +85,9 @@ java -jar moodle-exporter.jar \
 
 ---
 
-## Step 2: Import into FormosaBearV
+## Step 2: Import into VBear
 
-> **Important**: Always back up your FormosaBearV database first and ensure the **Online Exam** plugin is enabled. For H2, stop FormosaBearV before importing to avoid file lock errors.
+> **Important**: Always back up your VBear database first and ensure the **Online Exam** plugin is enabled. For H2, stop VBear before importing to avoid file lock errors.
 
 Use the same `moodle-exporter.jar` with `--import-sql`:
 
@@ -102,7 +102,7 @@ java -jar moodle-exporter.jar \
   --password ""
 ```
 
-> Omit `--password` if H2 has an empty password. Pass `--h2-path` without `.mv.db` (e.g., `C:\FormosaBearV\data\db\docs` or `/data/db/docs`; passing the `data` directory also auto-detects `data/db/docs.mv.db`). You can also pass `--allowed-group common,ExamStudents` during `--import-sql` to override the allowed groups of all imported exams.
+> Omit `--password` if H2 has an empty password. Pass `--h2-path` without `.mv.db` (e.g., `C:\VBear\data\db\docs` or `/data/db/docs`; passing the `data` directory also auto-detects `data/db/docs.mv.db`). You can also pass `--allowed-group common,ExamStudents` during `--import-sql` to override the allowed groups of all imported exams.
 
 ### Case B: PostgreSQL Database
 
@@ -146,7 +146,7 @@ java -jar moodle-exporter.jar \
 | `--jdbc-url <url>` | *(optional)* | Full JDBC URL override (overrides `--db-type`/`--host`/`--port`/`--db`) |
 | `--prefix <prefix>` | Auto-detected (typically `mdl_`) | Moodle table prefix |
 | `--out <dir>` | `./moodle-export` | Output directory |
-| `--allowed-group <names>` | *(empty)* | FormosaBearV group name(s) granted exam access (comma-separated or repeated; overrides existing groups when passed with `--import-sql`) |
+| `--allowed-group <names>` | *(empty)* | VBear group name(s) granted exam access (comma-separated or repeated; overrides existing groups when passed with `--import-sql`) |
 | `--import-sql <file>` | *(empty)* | Import mode: execute SQL script against the target DB |
 | `--dry-run` | `false` | Connect and report counts without writing files |
 | `-h`, `--help` | — | Show usage help |
@@ -172,8 +172,8 @@ Quizzes are automatically marked **`disabled`** on import if:
 
 ## Auto-Claim for Not-Yet-Created Accounts
 
-If a Moodle examinee (lowercase `username`) does not yet have a FormosaBearV account at import time:
+If a Moodle examinee (lowercase `username`) does not yet have a VBear account at import time:
 
 1. The script stores the attempt under `moodle-user:<username>` (or 35-char `mu:<md5>` when username > 24 chars to fit `PLD_IDUSER_C VARCHAR(36)`), immediately visible and searchable by username, name, and email in Score Records.
 2. Once the user is created (or logs in via AD/LDAP for the first time, case-insensitively) and opens Online Exam, the backend **automatically claims and rebinds the attempt to their real `USE_ID_C`** with no manual SQL required.
-3. **Conflict Guardrail**: If the user already retook the same exam in FormosaBearV before claiming, the newer FormosaBearV attempt is preserved and the stale placeholder row is removed.
+3. **Conflict Guardrail**: If the user already retook the same exam in VBear before claiming, the newer VBear attempt is preserved and the stale placeholder row is removed.

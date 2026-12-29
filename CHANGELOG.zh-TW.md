@@ -1,6 +1,6 @@
 [ English ](CHANGELOG.md) | [ 繁體中文 ](CHANGELOG.zh-TW.md)
 
-# FormosaBearV 版本更新紀錄 (Changelog)
+# VBear 版本更新紀錄 (Changelog)
 
 本專案記錄自版本 `v2.01`（Teedy 現代化重構架構）以來的各版本更新歷程、安全性強化、架構改進與錯誤修復。
 

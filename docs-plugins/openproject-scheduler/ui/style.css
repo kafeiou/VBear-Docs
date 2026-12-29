@@ -325,7 +325,7 @@ input[type="text"], input[type="url"], input[type="password"], input[type="numbe
 }
 
 
-/* Dark mode theme synchronization with FormosaBearV host */
+/* Dark mode theme synchronization with VBear host */
 html.dark-mode {
   --bg: #0f172a;
   --card: #1e293b;

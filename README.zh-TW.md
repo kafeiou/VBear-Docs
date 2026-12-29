@@ -28,7 +28,7 @@ password : Demo@2026
 
 </details>
 
-![FormosaBearV 登入畫面](docs-web/src/main/resources/image/login.png)
+![VBear 登入畫面](docs-web/src/main/resources/image/login.png)
 
 ## 核心功能特色
 

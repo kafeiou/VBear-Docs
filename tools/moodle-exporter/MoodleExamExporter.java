@@ -9,7 +9,7 @@ import java.util.Date;
 import java.util.regex.*;
 
 /**
- * Standalone Moodle 4.x / 5.x -> FormosaBearV Online Exam Exporter CLI.
+ * Standalone Moodle 4.x / 5.x -> VBear Online Exam Exporter CLI.
  *
  * <p>Zero external JSON dependencies (pure Java 21); bundles MariaDB Connector/J (LGPL)
  * when packaged via Maven as {@code moodle-exporter.jar} so it works out of the box with
@@ -17,7 +17,7 @@ import java.util.regex.*;
  *
  * <p>Exports:
  * <ul>
- *   <li>{@code gift/*.gift} - Moodle GIFT question banks compatible with FormosaBearV GiftParser</li>
+ *   <li>{@code gift/*.gift} - Moodle GIFT question banks compatible with VBear GiftParser</li>
  *   <li>{@code quizzes_summary.csv} &amp; {@code last_attempts.csv} - UTF-8 BOM spreadsheets for review</li>
  *   <li>{@code import_postgres.sql} &amp; {@code import_h2.sql} - Idempotent SQL import scripts</li>
  *   <li>{@code sync_users_postgres.sql} &amp; {@code sync_users_h2.sql} - Optional manual user re-link scripts</li>
@@ -199,7 +199,7 @@ public class MoodleExamExporter {
         String detectedPrefix;
         int activeUsers = 0;
 
-        System.out.println("FormosaBearV Moodle Exam Exporter v" + VERSION);
+        System.out.println("VBear Moodle Exam Exporter v" + VERSION);
         System.out.println("Connecting to database...");
 
         try (Connection conn = DriverManager.getConnection(jdbcUrl, cfg.user, cfg.password)) {
@@ -533,7 +533,7 @@ public class MoodleExamExporter {
         writeSyncUsersH2(outDir.resolve("sync_users_h2.sql"));
 
         try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(outDir.resolve("export_report.txt"), StandardCharsets.UTF_8))) {
-            pw.println("Moodle -> FormosaBearV Online Exam Export Report");
+            pw.println("Moodle -> VBear Online Exam Export Report");
             pw.println("================================================");
             pw.println("Moodle release         : " + moodleRelease);
             pw.println("Table prefix           : " + detectedPrefix);
@@ -706,7 +706,7 @@ public class MoodleExamExporter {
             user = "sa";
         }
 
-        System.out.println("FormosaBearV Moodle Exam Exporter / Importer v" + VERSION);
+        System.out.println("VBear Moodle Exam Exporter / Importer v" + VERSION);
         System.out.println("Import SQL file : " + sqlPath.toAbsolutePath());
         System.out.println("Target JDBC URL : " + jdbcUrl);
 
@@ -907,13 +907,13 @@ public class MoodleExamExporter {
     }
 
     private static void printUsage() {
-        System.out.println("FormosaBearV Moodle 4.x / 5.x Exam Exporter & SQL Importer v" + VERSION);
+        System.out.println("VBear Moodle 4.x / 5.x Exam Exporter & SQL Importer v" + VERSION);
         System.out.println("Bundled JDBC drivers: MariaDB/MySQL, PostgreSQL, H2");
         System.out.println();
         System.out.println("Export from Moodle:");
         System.out.println("  java -jar moodle-exporter.jar --db-type <mariadb|mysql|postgres> --host <host> --port <port> --db <database> --user <user> --password <pass> [options]");
         System.out.println();
-        System.out.println("Import SQL into FormosaBearV (H2 / PostgreSQL / MariaDB):");
+        System.out.println("Import SQL into VBear (H2 / PostgreSQL / MariaDB):");
         System.out.println("  java -jar moodle-exporter.jar --import-sql <file.sql> --db-type h2 --h2-path <path/to/docs> --user sa");
         System.out.println("  java -jar moodle-exporter.jar --import-sql <file.sql> --db-type postgres --host <host> --port 5432 --db <db> --user <user> --password <pass>");
         System.out.println();
@@ -928,7 +928,7 @@ public class MoodleExamExporter {
         System.out.println("  --jdbc-url <url>         Optional full JDBC URL override");
         System.out.println("  --prefix <prefix>        Moodle table prefix (default: auto-detect, typically mdl_)");
         System.out.println("  --out <dir>              Export output directory (default: ./moodle-export)");
-        System.out.println("  --allowed-group <names>  Optional FormosaBearV group name(s), comma-separated or repeated (overrides on --import-sql)");
+        System.out.println("  --allowed-group <names>  Optional VBear group name(s), comma-separated or repeated (overrides on --import-sql)");
         System.out.println("  --import-sql <file>      Execute a SQL script against the target database instead of exporting");
         System.out.println("  --dry-run                Connect and report counts without writing output files");
         System.out.println("  -h, --help               Show this help message");
@@ -1173,7 +1173,7 @@ public class MoodleExamExporter {
 
         try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8))) {
             pw.println("-- =============================================================================");
-            pw.println("-- FormosaBearV Online Exam Import Script (" + (isPostgres ? "PostgreSQL" : "H2") + ")");
+            pw.println("-- VBear Online Exam Import Script (" + (isPostgres ? "PostgreSQL" : "H2") + ")");
             pw.println("-- Source: Moodle " + moodleRelease);
             pw.println("-- Quizzes: " + quizzes.size() + " | Last Attempts: " + attempts.size());
             pw.println("-- Idempotent: only replaces keys starting with 'moodle-quiz-'");
@@ -1204,7 +1204,7 @@ public class MoodleExamExporter {
             pw.println();
             pw.println("-- 3. Insert Last Attempts (attempts collection)");
             pw.println("--    Resolves T_USER.USE_ID_C by username; falls back to 'moodle-user:<username>' for accounts not created yet.");
-            pw.println("--    FormosaBearV Online Exam automatically claims 'moodle-user:<username>' records when the user logs in.");
+            pw.println("--    VBear Online Exam automatically claims 'moodle-user:<username>' records when the user logs in.");
 
             for (AttemptRow a : attempts) {
                 QuizRow q = quizMap.get(a.quizId);
@@ -1517,7 +1517,7 @@ public class MoodleExamExporter {
     private static void writeSyncUsersPostgres(Path path) throws IOException {
         try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8))) {
             pw.println("-- Optional manual sync script (PostgreSQL)");
-            pw.println("-- FormosaBearV Online Exam automatically claims 'moodle-user:<username>' records on login,");
+            pw.println("-- VBear Online Exam automatically claims 'moodle-user:<username>' records on login,");
             pw.println("-- or you can run this script to batch-link all newly created accounts at once.");
             pw.println("BEGIN;");
             pw.println("UPDATE T_PLUGIN_DATA p");
@@ -1544,7 +1544,7 @@ public class MoodleExamExporter {
     private static void writeSyncUsersH2(Path path) throws IOException {
         try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8))) {
             pw.println("-- Optional manual sync script (H2)");
-            pw.println("-- FormosaBearV Online Exam automatically claims 'moodle-user:<username>' records on login,");
+            pw.println("-- VBear Online Exam automatically claims 'moodle-user:<username>' records on login,");
             pw.println("-- or you can run this script to batch-link all newly created accounts at once.");
             pw.println("UPDATE T_PLUGIN_DATA p");
             pw.println("SET PLD_KEY_C = SUBSTRING(p.PLD_KEY_C, 1, POSITION(':' IN p.PLD_KEY_C)) || (SELECT u.USE_ID_C FROM T_USER u WHERE LOWER(u.USE_USERNAME_C) = LOWER(SUBSTRING(p.PLD_IDUSER_C, 13)) AND u.USE_DELETEDATE_D IS NULL LIMIT 1),");

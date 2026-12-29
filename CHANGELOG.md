@@ -1,8 +1,8 @@
 [ English ](CHANGELOG.md) | [ 繁體中文 ](CHANGELOG.zh-TW.md)
 
-# FormosaBearV Changelog
+# VBear Changelog
 
-This document details the notable changes, security enhancements, architecture improvements, and bug fixes for **FormosaBearV** since the modern architecture modernization baseline (`v2.01`).
+This document details the notable changes, security enhancements, architecture improvements, and bug fixes for **VBear** since the modern architecture modernization baseline (`v2.01`).
 
 ---
 

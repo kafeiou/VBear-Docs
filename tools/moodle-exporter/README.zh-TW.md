@@ -2,7 +2,7 @@
 
 # Moodle 4.x / 5.x 測驗匯出與 SQL 匯入工具 (`moodle-exporter.jar`)
 
-將 **Moodle 4.0 ～ 4.5 / 5.x** 資料庫中的測驗（Quizzes）、題目（Questions）與每位考生每份考卷的**最後一次作答成績與逐題明細**，一鍵匯出並直接匯入 FormosaBearV 線上考試外掛。
+將 **Moodle 4.0 ～ 4.5 / 5.x** 資料庫中的測驗（Quizzes）、題目（Questions）與每位考生每份考卷的**最後一次作答成績與逐題明細**，一鍵匯出並直接匯入 VBear 線上考試外掛。
 
 - **GIFT 題庫檔**：`gift/*.gift`
 - **核對報表（UTF-8 BOM）**：`quizzes_summary.csv`、`last_attempts.csv`
@@ -19,7 +19,7 @@
 | :--- | :--- |
 | **Moodle 版本** | Moodle **4.0 ～ 4.5** & **5.x**（版本化題庫架構：`quiz_slots` → `question_references` → `question_bank_entries` → `question_versions` → `question`） |
 | **來源資料庫** | MySQL 5.7 / 8.x、MariaDB 10.x / 11.x、PostgreSQL 12+ |
-| **目標資料庫** | FormosaBearV Online Exam（H2、PostgreSQL、MariaDB / MySQL） |
+| **目標資料庫** | VBear Online Exam（H2、PostgreSQL、MariaDB / MySQL） |
 | **執行環境** | Java 25+ |
 
 ---
@@ -56,7 +56,7 @@ java -jar moodle-exporter.jar \
   --out ./moodle-export
 ```
 
-若想在匯入時順便將考卷指派給特定 FormosaBearV 群組（支援多群組，逗號分隔或重複指定，例如 `common,ExamStudents`），可加上 `--allowed-group`：
+若想在匯入時順便將考卷指派給特定 VBear 群組（支援多群組，逗號分隔或重複指定，例如 `common,ExamStudents`），可加上 `--allowed-group`：
 
 ```bash
 java -jar moodle-exporter.jar \
@@ -85,9 +85,9 @@ java -jar moodle-exporter.jar \
 
 ---
 
-## 第二步：匯入 FormosaBearV 資料庫
+## 第二步：匯入 VBear 資料庫
 
-> **強烈建議**：執行匯入前請先備份 FormosaBearV 資料庫，並確認已啟用 **線上考試（Online Exam）** 外掛。若為 H2 內嵌資料庫，請先停止 FormosaBearV 服務以避免檔案鎖定。
+> **強烈建議**：執行匯入前請先備份 VBear 資料庫，並確認已啟用 **線上考試（Online Exam）** 外掛。若為 H2 內嵌資料庫，請先停止 VBear 服務以避免檔案鎖定。
 
 直接使用同一顆 `moodle-exporter.jar` 搭配 `--import-sql` 即可匯入（無需另找 `h2-*.jar` 或 `psql`）：
 
@@ -102,7 +102,7 @@ java -jar moodle-exporter.jar \
   --password ""
 ```
 
-> 若 H2 無密碼，Windows PowerShell 可直接省略 `--password`；`--h2-path` 填寫不含 `.mv.db` 的路徑（例如 `C:\FormosaBearV\data\db\docs` 或 `/data/db/docs`，若傳入 `data` 目錄也會自動偵測 `data/db/docs.mv.db`）。匯入時亦可加上 `--allowed-group common,ExamStudents` 直接覆蓋所有匯入考卷的應考群組權限。
+> 若 H2 無密碼，Windows PowerShell 可直接省略 `--password`；`--h2-path` 填寫不含 `.mv.db` 的路徑（例如 `C:\VBear\data\db\docs` 或 `/data/db/docs`，若傳入 `data` 目錄也會自動偵測 `data/db/docs.mv.db`）。匯入時亦可加上 `--allowed-group common,ExamStudents` 直接覆蓋所有匯入考卷的應考群組權限。
 
 ### 情況 B：PostgreSQL 資料庫
 
@@ -146,7 +146,7 @@ java -jar moodle-exporter.jar \
 | `--jdbc-url <url>` | *(選填)* | 自訂完整 JDBC URL（覆寫 `--db-type`/`--host`/`--port`/`--db`） |
 | `--prefix <prefix>` | 自動偵測（通常 `mdl_`） | Moodle 資料表前綴 |
 | `--out <dir>` | `./moodle-export` | 匯出目錄 |
-| `--allowed-group <names>` | *(留空)* | 指定自動授予應考權限之 FormosaBearV 群組（支援逗號分隔多群組或重複參數；於 `--import-sql` 指定時將覆蓋原設定） |
+| `--allowed-group <names>` | *(留空)* | 指定自動授予應考權限之 VBear 群組（支援逗號分隔多群組或重複參數；於 `--import-sql` 指定時將覆蓋原設定） |
 | `--import-sql <file>` | *(留空)* | 匯入模式：執行指定 SQL 腳本至目標資料庫 |
 | `--dry-run` | `false` | 僅連線盤點統計，不寫檔 |
 | `-h`, `--help` | — | 顯示說明 |
@@ -172,8 +172,8 @@ java -jar moodle-exporter.jar \
 
 ## 尚未建立帳號的「自動認領」機制
 
-匯入時若某位 Moodle 考生的帳號（小寫 `username`）尚未在 FormosaBearV 建立：
+匯入時若某位 Moodle 考生的帳號（小寫 `username`）尚未在 VBear 建立：
 
 1. 匯入腳本會先以 `moodle-user:<username>` 寫入歷史成績（若帳號超過 24 字元則自動改用 35 字元的 `mu:<md5>`，避免超過 `PLD_IDUSER_C VARCHAR(36)` 欄位上限），管理員與教師在成績報表可立即查閱與搜尋（含帳號、姓名、Email）。
 2. 日後該員工建立相同帳號（或透過 AD/LDAP 首次登入自動建帳，系統登入不分大小寫），**只要進入線上考試頁面，系統即自動將該筆歷史成績認領並綁定到真實 `USE_ID_C`**，無需手動執行 SQL。
-3. **防呆保護**：若該員工在認領前已在 FormosaBearV 重考同一份考卷，系統會保留較新的 FormosaBearV 成績不覆蓋，並自動清理過期佔位列。
+3. **防呆保護**：若該員工在認領前已在 VBear 重考同一份考卷，系統會保留較新的 VBear 成績不覆蓋，並自動清理過期佔位列。
