@@ -41,6 +41,22 @@ describe('orgTree utilities', () => {
     expect(userMatchesOrgFilter(freeUser, 'g-hq', idx)).toBe(false)
   })
 
+  it('builds org hierarchy index even for standalone L1/L2 departments without an L4 root', () => {
+    const flatDepts: GroupItem[] = [
+      { id: 'd-rd', name: 'RD_Dept', org_level: 1, display_names: { zh_TW: '研發部' } },
+      { id: 'd-qa', name: 'QA_Dept', org_level: 2, display_names: { zh_TW: '品保部' } },
+      { id: 'g-admin', name: 'administrators', org_level: 0 },
+    ]
+    const idx = buildOrgHierarchyIndex(flatDepts, fmt)
+    expect(idx.hasCompanyGroups).toBe(true)
+    expect(idx.orgFilterOptions.map((o) => o.id)).toEqual(['d-qa', 'd-rd'])
+    expect(idx.orgPathByGroupId['d-rd']).toBe('研發部')
+    const rdUser: UserListItem = { username: 'alice', org_group_ids: ['d-rd'] }
+    expect(getUserOrgLabel(rdUser, idx)).toBe('研發部')
+    expect(userMatchesOrgFilter(rdUser, 'd-rd', idx)).toBe(true)
+    expect(userMatchesOrgFilter(rdUser, 'd-qa', idx)).toBe(false)
+  })
+
   it('partitions groups into org tree vs functional role groups and auto-expands on search', () => {
     const collapsed = buildGroupSettingsTree(groups, '', {}, fmt)
     expect(collapsed.orgGroupCount).toBe(4)

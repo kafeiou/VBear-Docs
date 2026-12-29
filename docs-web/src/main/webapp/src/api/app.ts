@@ -35,6 +35,8 @@ export interface AppInfo {
   file_encrypt?: boolean
   file_encrypt_locked?: boolean
   file_download?: boolean
+  group_view_all?: boolean
+  user_delegation_self_manage?: boolean
   preview_watermark_enabled?: boolean
   preview_watermark_date_format?: string
   initial_setup_required?: boolean

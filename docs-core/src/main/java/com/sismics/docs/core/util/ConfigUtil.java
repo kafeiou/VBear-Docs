@@ -258,6 +258,23 @@ public class ConfigUtil {
         return false;
     }
 
+    /**
+     * Returns true if non-admin users are allowed to self-manage their own delegates. Default is false.
+     */
+    public static boolean canUserSelfManageDelegation() {
+        if (hasActiveEntityManager()) {
+            try {
+                ConfigDao configDao = new ConfigDao();
+                Config config = configDao.getById(ConfigType.USER_DELEGATION_SELF_MANAGE);
+                if (config != null && config.getValue() != null) {
+                    return "1".equals(config.getValue().trim()) || Boolean.parseBoolean(config.getValue().trim());
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
     public static final String DEFAULT_PREVIEW_WATERMARK_DATE_FORMAT = "dd MMM yyyy";
 
     /**

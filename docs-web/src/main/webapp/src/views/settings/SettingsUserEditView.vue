@@ -13,15 +13,18 @@ import Checkbox from 'primevue/checkbox'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import Dialog from 'primevue/dialog'
+import Chip from 'primevue/chip'
 import ToggleSwitch from 'primevue/toggleswitch'
 import {
-  createDelegation,
+  batchCreateDelegations,
   deleteDelegation,
   listUserDelegationsForAdmin,
   updateDelegation,
   type DelegationStatus,
   type UserDelegationItem,
 } from '@/api/delegation'
+import { listGroups, type GroupItem } from '@/api/group'
+import { buildOrgHierarchyIndex } from '@/utils/orgTree'
 import {
   createUser,
   deleteUser,
@@ -81,6 +84,9 @@ const delegationMaxDelegates = ref(10)
 const delDialogVisible = ref(false)
 const delEditingItem = ref<UserDelegationItem | null>(null)
 const delPickedUser = ref<SelectedTarget | null>(null)
+const delSelectedUsers = ref<SelectedTarget[]>([])
+const delOrgFilter = ref('ALL')
+const delGroups = ref<GroupItem[]>([])
 const delSaving = ref(false)
 const delForm = reactive({
   enabled: true,
@@ -93,11 +99,28 @@ const canManageUserDelegations = computed(
   () => isEdit.value && Boolean(detail.value) && !detail.value?.is_admin && !isGuestTarget.value && authStore.isAdmin && !authStore.isImpersonating,
 )
 
+const delOrgFilterOptions = computed(() => {
+  const idx = buildOrgHierarchyIndex(delGroups.value, (name, map) =>
+    directory.formatGroupDisplay(name, map),
+  )
+  return [
+    { value: 'ALL', label: t('delegation.org_filter_all') },
+    ...idx.orgFilterOptions.map((o) => ({ value: o.id, label: o.label })),
+  ]
+})
+
+const delRemainingSlots = computed(() =>
+  Math.max(0, delegationMaxDelegates.value - userDelegations.value.length - delSelectedUsers.value.length),
+)
+
 const delExcludeUsernames = computed(() => {
   const set = new Set<string>(['admin', 'guest'])
   if (routeUsername.value) set.add(routeUsername.value)
   for (const item of userDelegations.value) {
     set.add(item.delegate_username)
+  }
+  for (const picked of delSelectedUsers.value) {
+    set.add(picked.name)
   }
   return Array.from(set)
 })
@@ -285,11 +308,36 @@ function formatDelWindow(item: UserDelegationItem): string {
 function openCreateUserDelegation() {
   delEditingItem.value = null
   delPickedUser.value = null
+  delSelectedUsers.value = []
+  delOrgFilter.value = 'ALL'
+  if (delGroups.value.length === 0) {
+    void listGroups(1, true, true).then((g) => { delGroups.value = g }).catch(() => {})
+  }
   delForm.enabled = true
   delForm.start_local = ''
   delForm.end_local = ''
   delForm.note = ''
   delDialogVisible.value = true
+}
+
+function onSelectUserEditDelegate(target: SelectedTarget) {
+  if (!target?.name) return
+  if (delSelectedUsers.value.some((d) => d.name === target.name)) return
+  if (userDelegations.value.length + delSelectedUsers.value.length >= delegationMaxDelegates.value) {
+    const remaining = Math.max(0, delegationMaxDelegates.value - userDelegations.value.length)
+    toast.add({
+      severity: 'warn',
+      summary: t('delegation.title'),
+      detail: t('delegation.limit_exceeded_hint', { max: delegationMaxDelegates.value, remaining }),
+      life: 4000,
+    })
+    return
+  }
+  delSelectedUsers.value.push(target)
+}
+
+function removeUserEditDelegate(username: string) {
+  delSelectedUsers.value = delSelectedUsers.value.filter((d) => d.name !== username)
 }
 
 function openEditUserDelegation(item: UserDelegationItem) {
@@ -324,18 +372,33 @@ async function saveUserDelegation() {
         note: delForm.note.trim(),
       })
     } else {
-      if (!delPickedUser.value?.name) {
+      const names = delSelectedUsers.value.map((d) => d.name)
+      if (delPickedUser.value?.name && !names.includes(delPickedUser.value.name)) {
+        names.push(delPickedUser.value.name)
+      }
+      if (names.length === 0) {
         toast.add({ severity: 'warn', summary: t('delegation.title'), detail: t('delegation.select_delegate_required'), life: 4000 })
         return
       }
-      await createDelegation({
+      const res = await batchCreateDelegations({
         principal_username: routeUsername.value,
-        delegate_username: delPickedUser.value.name,
+        delegate_usernames: names,
         enabled: delForm.enabled,
         start_date: startMs,
         end_date: endMs,
         note: delForm.note.trim(),
       })
+      delDialogVisible.value = false
+      toast.add({
+        severity: 'success',
+        summary: t('delegation.title'),
+        detail: res.skipped_count > 0
+          ? t('delegation.batch_created_with_skipped', { created: res.created_count, skipped: res.skipped_count })
+          : t('delegation.batch_created_summary', { created: res.created_count }),
+        life: 3500,
+      })
+      await loadUserDelegations()
+      return
     }
     delDialogVisible.value = false
     toast.add({ severity: 'success', summary: t('delegation.title'), detail: t('delegation.saved_success'), life: 3000 })
@@ -1164,13 +1227,36 @@ onMounted(() => {
         <div style="display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.col_delegate') }}</label>
-            <UserTargetPicker
-              v-if="!delEditingItem"
-              v-model="delPickedUser"
-              mode="user"
-              :exclude-names="delExcludeUsernames"
-              :placeholder="t('delegation.delegate_placeholder')"
-            />
+            <template v-if="!delEditingItem">
+              <Select
+                v-if="delOrgFilterOptions.length > 1"
+                v-model="delOrgFilter"
+                :options="delOrgFilterOptions"
+                option-label="label"
+                option-value="value"
+                filter
+                :placeholder="t('delegation.org_filter_label')"
+              />
+              <UserTargetPicker
+                v-model="delPickedUser"
+                mode="user"
+                clear-on-select
+                :org-filter="delOrgFilter"
+                :exclude-names="delExcludeUsernames"
+                :placeholder="t('delegation.delegate_placeholder')"
+                @select="onSelectUserEditDelegate"
+              />
+              <small class="help-text">{{ t('delegation.multi_select_hint', { remaining: delRemainingSlots }) }}</small>
+              <div v-if="delSelectedUsers.length > 0" style="display: flex; flex-wrap: wrap; gap: 6px;">
+                <Chip
+                  v-for="u in delSelectedUsers"
+                  :key="u.name"
+                  :label="u.label"
+                  removable
+                  @remove="removeUserEditDelegate(u.name)"
+                />
+              </div>
+            </template>
             <div v-else>
               <strong>{{ delEditingItem.delegate_name || delEditingItem.delegate_username }}</strong>
               <span class="muted"> ({{ delEditingItem.delegate_username }})</span>

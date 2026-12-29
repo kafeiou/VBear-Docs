@@ -1,15 +1,50 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import AutoComplete from 'primevue/autocomplete'
 import { searchAclTargets, type AclTarget } from '@/api/acl'
 import { listUsers, type UserListItem } from '@/api/user'
+import { listGroups, type GroupItem } from '@/api/group'
 import { useDirectoryStore } from '@/stores/directory'
+import {
+  buildOrgHierarchyIndex,
+  getUserOrgLabel,
+  userMatchesOrgFilter,
+} from '@/utils/orgTree'
 
 export interface SelectedTarget {
   type: 'USER' | 'GROUP'
   name: string
   label: string
   sublabel?: string
+}
+
+const USER_CACHE_TTL_MS = 60_000
+let cachedUsers: UserListItem[] | null = null
+let cachedGroups: GroupItem[] | null = null
+let cachedAt = 0
+let cacheInflight: Promise<{ users: UserListItem[]; groups: GroupItem[] }> | null = null
+
+async function loadCachedUserDirectory(force = false): Promise<{ users: UserListItem[]; groups: GroupItem[] }> {
+  const now = Date.now()
+  if (!force && cachedUsers && cachedGroups && now - cachedAt < USER_CACHE_TTL_MS) {
+    return { users: cachedUsers, groups: cachedGroups }
+  }
+  if (!force && cacheInflight) {
+    return cacheInflight
+  }
+  cacheInflight = (async () => {
+    const [users, groups] = await Promise.all([
+      listUsers(1, true).catch(() => []),
+      listGroups(1, true, true).catch(() => []),
+    ])
+    cachedUsers = users
+    cachedGroups = groups
+    cachedAt = Date.now()
+    return { users, groups }
+  })().finally(() => {
+    cacheInflight = null
+  })
+  return cacheInflight
 }
 
 const props = withDefaults(
@@ -20,6 +55,8 @@ const props = withDefaults(
     disabled?: boolean
     excludeCommonGroup?: boolean
     excludeNames?: string[]
+    orgFilter?: string
+    clearOnSelect?: boolean
   }>(),
   {
     modelValue: null,
@@ -28,6 +65,8 @@ const props = withDefaults(
     disabled: false,
     excludeCommonGroup: true,
     excludeNames: () => [],
+    orgFilter: 'ALL',
+    clearOnSelect: false,
   },
 )
 
@@ -38,16 +77,34 @@ const emit = defineEmits<{
 
 const directory = useDirectoryStore()
 const suggestions = ref<SelectedTarget[]>([])
-const innerValue = computed<SelectedTarget | string | null>({
-  get: () => props.modelValue ?? null,
-  set: (val) => {
-    if (val && typeof val === 'object') {
+const innerValue = ref<SelectedTarget | string | null>(props.modelValue ?? null)
+
+watch(
+  () => props.modelValue,
+  (val) => {
+    innerValue.value = val ?? null
+  },
+)
+
+watch(innerValue, (val) => {
+  if (val && typeof val === 'object') {
+    if (!props.clearOnSelect) {
       emit('update:modelValue', val)
-    } else if (!val) {
-      emit('update:modelValue', null)
+    }
+  } else if (!val) {
+    emit('update:modelValue', null)
+  }
+})
+
+// Keep cache aligned whenever global directory store is invalidated (e.g. after user/group edits)
+watch(
+  () => directory.loaded,
+  (isLoaded) => {
+    if (!isLoaded) {
+      cachedAt = 0
     }
   },
-})
+)
 
 function formatOption(item: AclTarget): SelectedTarget {
   if (item.type === 'USER') {
@@ -73,9 +130,10 @@ function formatOption(item: AclTarget): SelectedTarget {
   }
 }
 
-function formatUserListOption(u: UserListItem): SelectedTarget {
+function formatUserListOption(u: UserListItem, orgLabel: string): SelectedTarget {
   const label = u.name?.trim() ? `${u.name.trim()} (${u.username})` : u.username
   const subParts: string[] = []
+  if (orgLabel) subParts.push(orgLabel)
   if (u.job_title) subParts.push(u.job_title)
   if (u.email) subParts.push(u.email)
   return {
@@ -92,21 +150,29 @@ async function onComplete(event: { query: string }) {
     const q = (event.query || '').trim().toLowerCase()
 
     if (props.mode === 'user') {
-      // Use /api/user/list so all active users (including admin) are selectable as managers/assignees
-      const users = await listUsers(1, true)
-      suggestions.value = users
-        .filter((u) => {
-          if (u.disabled || excluded.has(u.username)) return false
-          if (!q) return true
-          return (
+      const { users, groups } = await loadCachedUserDirectory()
+      const orgIndex = buildOrgHierarchyIndex(groups, (name, map) =>
+        directory.formatGroupDisplay(name, map),
+      )
+      const orgFilterVal = props.orgFilter || 'ALL'
+      const matched: SelectedTarget[] = []
+      for (const u of users) {
+        if (u.disabled || excluded.has(u.username)) continue
+        if (orgFilterVal !== 'ALL' && !userMatchesOrgFilter(u, orgFilterVal, orgIndex)) continue
+        const orgLabel = getUserOrgLabel(u, orgIndex)
+        if (q) {
+          const hit =
             u.username.toLowerCase().includes(q)
             || (u.name && u.name.toLowerCase().includes(q))
             || (u.email && u.email.toLowerCase().includes(q))
             || (u.job_title && u.job_title.toLowerCase().includes(q))
-          )
-        })
-        .slice(0, 50)
-        .map(formatUserListOption)
+            || (orgLabel && orgLabel.toLowerCase().includes(q))
+          if (!hit) continue
+        }
+        matched.push(formatUserListOption(u, orgLabel))
+        if (matched.length >= 50) break
+      }
+      suggestions.value = matched
       return
     }
 
@@ -135,8 +201,15 @@ async function onComplete(event: { query: string }) {
 }
 
 function onItemSelect(event: { value: SelectedTarget }) {
-  emit('update:modelValue', event.value)
   emit('select', event.value)
+  if (props.clearOnSelect) {
+    emit('update:modelValue', null)
+    void nextTick(() => {
+      innerValue.value = null
+    })
+  } else {
+    emit('update:modelValue', event.value)
+  }
 }
 </script>
 

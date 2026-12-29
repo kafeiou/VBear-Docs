@@ -9,6 +9,11 @@
 ## [v4.0.0-SNAPSHOT]
 
 ### 新增與優化 (Added & Improved)
+- **職務代理大量帳號優化 — 全站管理總覽、部門快取多選挑人與管理者變身設定（`BaseResource.java`、`UserDelegationDao.java`、`DelegationResource.java`、`UserTargetPicker.vue`、`SettingsDelegationView.vue`、`SettingsUserEditView.vue`、`TestDelegationResource.java`、16 國語系）**：
+  - **ADMIN 全站職務代理總覽與批次操作（`GET /api/delegation/admin/all`、`POST /api/delegation/admin/batch`）**：升級 `ADMIN` 進入「設定 → 代理人設定」為全站代理控制台，支援關鍵字搜尋（被代理人／代理人／部門／備註）、狀態與組織階層部門篩選、分頁、單頁直接指派、勾選批次停用／刪除（同步標記 Token `REVOKED` 即時回 `401 DelegationExpired`）與一鍵清理全站已過期紀錄（僅清理 `enabled=true` 且到期之紀錄）。
+  - **大量帳號秒搜快取、部門篩選與一次多選（`POST /api/delegation/batch`、`UserTargetPicker.vue`）**：為人員選擇器加入 60 秒快取（連動 `directoryStore.invalidate()`）避免逐字重打 API、選項顯示部門並支援部門關鍵字與部門下拉篩選，新增代理對話框支援一次連續多選多位代理人並以全有或全無檢核 10 位上限與自動略過重複對象。
+  - **一般使用者自設代理人總開關（`ConfigType.USER_DELEGATION_SELF_MANAGE`，預設 `false`，`POST /api/app/user_delegation_self_manage`）**：管理員可於「設定 → 系統組態」或「設定 → 代理人設定（全站總覽）」頂部隨時啟閉；關閉時（預設）一般使用者端新增／批次／編輯／刪除一律回 `403 DelegationSelfManageDisabled` 並轉為唯讀提示，但不影響既有效代理之切換使用，且系統管理員（含管理者變身）完全不受限。
+  - **開放管理者變身期間設定代理人**：允許 `ADMIN` 變身成一般帳號後直接於該帳號的「個人設定 → 代理人設定」新增／開關／編輯／刪除代理人（稽核日誌記錄真實變身管理員），同時維持禁止變身疊代理（`AlreadyImpersonating`）與禁止一般代理套娃（`DelegationActionForbidden`）。
 - **本地帳號首次轉移 LDAP 時強制同步名稱與 Email（`LdapAuthenticationHandler.java`、`LdapAuthenticationHandlerTest.java`）**：
   - 當既有非 `admin` 本地帳號（`INTERNAL`）首次透過 LDAP 驗證成功並轉移為 `auth_source=LDAP`（同步重置作廢本地密碼）時，若 LDAP 具備非空白的顯示名稱或 `mail`，將強制覆蓋原本地名稱與 Email；若 LDAP 對應欄位為空或未設定，則保留原本地設定不被覆蓋；後續 LDAP 登入維持保留既有資料不重複覆蓋，內建 `admin` 緊急登入保護不受影響。
 - **使用者職務代理與明確切換代理身分（`dbupdate-071-0.sql`、`UserDelegation*.java`、`DelegationResource.java`、`TokenBasedSecurityFilter.java`、`AuditLogUtil.java`、`RouteResource.java`、`WorkflowPdfExportService.java`、`WorkflowDocxTemplateService.java`、`SettingsDelegationView.vue`、`SettingsUserEditView.vue`、`AppLayout.vue`、`TestDelegationResource.java`、`UserDelegationDaoTest.java`、16 國語系）**：

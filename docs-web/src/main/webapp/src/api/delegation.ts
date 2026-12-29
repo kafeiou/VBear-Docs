@@ -22,6 +22,7 @@ export interface DelegationListResponse {
   max_delegates: number
   is_admin: boolean
   is_delegating: boolean
+  self_manage_enabled?: boolean
   outgoing: UserDelegationItem[]
   incoming: UserDelegationItem[]
 }
@@ -30,6 +31,33 @@ export interface AdminUserDelegationResponse {
   principal_username: string
   max_delegates: number
   delegations: UserDelegationItem[]
+}
+
+export interface AdminAllDelegationsResponse {
+  max_delegates: number
+  expired_count: number
+  self_manage_enabled?: boolean
+  delegations: UserDelegationItem[]
+}
+
+export interface DelegationBatchCreatePayload {
+  delegate_usernames: string[]
+  principal_username?: string
+  enabled?: boolean
+  start_date?: number | null
+  end_date?: number | null
+  note?: string | null
+}
+
+export interface DelegationBatchCreateResult {
+  created_count: number
+  skipped_count: number
+  ids: string[]
+}
+
+export interface AdminBatchActionResult {
+  status: string
+  affected_count: number
 }
 
 export interface DelegationSavePayload {
@@ -60,6 +88,38 @@ export async function listAvailableDelegations(): Promise<UserDelegationItem[]> 
 
 export async function listUserDelegationsForAdmin(username: string): Promise<AdminUserDelegationResponse> {
   const { data } = await api.get<AdminUserDelegationResponse>(`/delegation/user/${encodeURIComponent(username)}`)
+  return data
+}
+
+export async function listAllDelegationsForAdmin(): Promise<AdminAllDelegationsResponse> {
+  const { data } = await api.get<AdminAllDelegationsResponse>('/delegation/admin/all')
+  return data
+}
+
+export async function adminBatchDelegations(
+  action: 'DISABLE' | 'DELETE' | 'PURGE_EXPIRED',
+  ids?: string[],
+): Promise<AdminBatchActionResult> {
+  const params: Record<string, unknown> = { action }
+  if (ids && ids.length > 0) {
+    params.id = ids
+  }
+  const { data } = await api.post<AdminBatchActionResult>('/delegation/admin/batch', toFormBody(params))
+  return data
+}
+
+export async function batchCreateDelegations(
+  payload: DelegationBatchCreatePayload,
+): Promise<DelegationBatchCreateResult> {
+  const params: Record<string, unknown> = {
+    delegate_username: payload.delegate_usernames,
+    enabled: payload.enabled !== false ? 'true' : 'false',
+  }
+  if (payload.principal_username) params.principal_username = payload.principal_username
+  if (payload.start_date != null) params.start_date = String(payload.start_date)
+  if (payload.end_date != null) params.end_date = String(payload.end_date)
+  if (payload.note != null) params.note = payload.note
+  const { data } = await api.post<DelegationBatchCreateResult>('/delegation/batch', toFormBody(params))
   return data
 }
 

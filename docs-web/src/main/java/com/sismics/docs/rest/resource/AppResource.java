@@ -173,6 +173,7 @@ public class AppResource extends BaseResource {
                 .add("initial_setup_required", !ConfigUtil.isFileEncryptLocked())
                 .add("file_swap", maintenanceAvailable)
                 .add("group_view_all", ConfigUtil.canGroupViewAll())
+                .add("user_delegation_self_manage", ConfigUtil.canUserSelfManageDelegation())
                 .add("robots_indexing_enabled", ConfigUtil.isRobotsIndexingEnabled())
                 .add("restoring", com.sismics.docs.core.service.SystemRestoreState.isRestoring())
                 .add("backing_up", com.sismics.docs.core.service.SystemRestoreState.isBackingUp())
@@ -749,6 +750,24 @@ public class AppResource extends BaseResource {
 
         ConfigDao configDao = new ConfigDao();
         configDao.update(ConfigType.GROUP_VIEW_ALL, enabled.toString());
+
+        return Response.ok().build();
+    }
+
+    /**
+     * Enables or disables self-management of user delegations by standard (non-admin) users.
+     */
+    @POST
+    @Path("user_delegation_self_manage")
+    public Response userDelegationSelfManage(@FormParam("enabled") Boolean enabled) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+        ValidationUtil.validateRequired(enabled, "enabled");
+
+        ConfigDao configDao = new ConfigDao();
+        configDao.update(ConfigType.USER_DELEGATION_SELF_MANAGE, enabled.toString());
 
         return Response.ok().build();
     }

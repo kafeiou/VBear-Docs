@@ -39,6 +39,7 @@ import {
   setFileDownloadMode,
   setFileDuplicateMode,
   setGroupViewAllMode,
+  setUserDelegationSelfManageMode,
   setOcrEnabled,
   setRobotsIndexing,
   setWebhookAllowLoopback,
@@ -1694,6 +1695,37 @@ onUnmounted(() => {
             severity="danger"
             size="small"
             @click="toggleStorageSetting(setGroupViewAllMode, false)"
+          />
+        </div>
+      </div>
+
+      <!-- User Delegation Self-Management Toggle -->
+      <div class="toggle-block" data-testid="config-delegation-self-manage">
+        <div class="section-head">
+          <h3>{{ t('settings.config.title_delegation_self_manage') }}</h3>
+          <Tag
+            v-if="app"
+            :value="app.user_delegation_self_manage ? t('settings.config.status_allowed') : t('settings.config.status_not_allowed')"
+            :severity="app.user_delegation_self_manage ? 'success' : 'secondary'"
+            data-testid="delegation-self-manage-status-tag"
+          />
+        </div>
+        <p class="desc-text">{{ t('settings.config.message_delegation_self_manage') }}</p>
+        <div v-if="app">
+          <Button
+            v-if="!app.user_delegation_self_manage"
+            :label="t('settings.config.enable_delegation_self_manage')"
+            size="small"
+            data-testid="delegation-self-manage-enable-btn"
+            @click="toggleStorageSetting(setUserDelegationSelfManageMode, true)"
+          />
+          <Button
+            v-else
+            :label="t('settings.config.disable_delegation_self_manage')"
+            severity="danger"
+            size="small"
+            data-testid="delegation-self-manage-disable-btn"
+            @click="toggleStorageSetting(setUserDelegationSelfManageMode, false)"
           />
         </div>
       </div>
