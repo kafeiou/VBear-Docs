@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Mover hierarquia da tag",
       "btn_add_tag": "Adicionar esta tag",
       "confirm_doc_move_or_add": "O documento \"{doc}\" foi arrastado de \"{from}\" para \"{to}\". Deseja movê-lo (remover a tag anterior) ou adicionar também esta tag?",
-      "btn_move_tag": "Mover para esta tag"
+      "btn_move_tag": "Mover para esta tag",
+      "confirm_doc_public_to_personal": "O documento \"{doc}\" foi arrastado da etiqueta compartilhada \"{from}\" para \"{to}\". Para evitar que os colegas percam o acesso, ele será apenas adicionado ao seu Espaço Pessoal mantendo \"{from}\"."
     },
     "no_matching_tags": "Nenhuma etiqueta correspondente encontrada.",
     "expand_branch": "Expandir ramo",

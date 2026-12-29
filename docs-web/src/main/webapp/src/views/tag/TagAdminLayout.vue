@@ -96,6 +96,7 @@ const docDropDialog = reactive({
   draggedDoc: null as TreeDocumentItem | null,
   sourceTagId: null as string | null,
   targetTag: null as TagItem | null,
+  copyOnly: false,
   message: '',
   saving: false,
 })
@@ -518,7 +519,7 @@ async function persistTagMove(
 
 function handleDropTagOnRoot(draggedTag: TagItem) {
   if (!draggedTag.parent) return
-  const fromLabel = getTagBreadcrumb(tags.value, draggedTag.parent) || t('tag.root_tag_option')
+  const fromLabel = getTagBreadcrumb(tags.value, draggedTag.parent, t('tag.personal_space.name')) || t('tag.root_tag_option')
   const toLabel = t('tag.root_tag_option')
   confirm.require({
     header: t('tag.dnd.confirm_move_tag_title'),
@@ -577,8 +578,8 @@ async function handleDropTagOnTag(
     return
   }
 
-  const fromLabel = oldParentId ? getTagBreadcrumb(tags.value, oldParentId) : t('tag.root_tag_option')
-  const toLabel = newParentId ? getTagBreadcrumb(tags.value, newParentId) : t('tag.root_tag_option')
+  const fromLabel = oldParentId ? getTagBreadcrumb(tags.value, oldParentId, t('tag.personal_space.name')) : t('tag.root_tag_option')
+  const toLabel = newParentId ? getTagBreadcrumb(tags.value, newParentId, t('tag.personal_space.name')) : t('tag.root_tag_option')
   confirm.require({
     header: t('tag.dnd.confirm_move_tag_title'),
     message: t('tag.dnd.confirm_move_tag_message', {
@@ -600,18 +601,44 @@ function handleDropDocOnTag(
   targetTag: TagItem,
 ) {
   if (targetTag.id === sourceTagId) return
-  const targetName = getTagBreadcrumb(tags.value, targetTag.id) || targetTag.name
+  if (targetTag.writable === false) return
+  const personalLabel = t('tag.personal_space.name')
+  const targetName = targetTag.personal_root
+    ? personalLabel
+    : (getTagBreadcrumb(tags.value, targetTag.id, personalLabel) || targetTag.name)
   const docTitle = draggedDoc.title || draggedDoc.id
+  const sourceTagObj = sourceTagId ? tags.value.find((tg) => tg.id === sourceTagId) : undefined
+  const sourceIsPersonal = sourceTagId ? isPersonalTagItem(tags.value, sourceTagId) : false
+  const targetIsPersonal = Boolean(targetTag.personal_root || targetTag.is_personal || isPersonalTagItem(tags.value, targetTag.id))
+  const isPublicToPersonal = Boolean(sourceTagId && !sourceIsPersonal && targetIsPersonal)
+  const sourceReadOnly = Boolean(sourceTagObj && sourceTagObj.writable === false)
+
   docDropDialog.draggedDoc = draggedDoc
   docDropDialog.sourceTagId = sourceTagId
   docDropDialog.targetTag = targetTag
+  docDropDialog.copyOnly = isPublicToPersonal || sourceReadOnly
   if (sourceTagId) {
-    const sourceName = getTagBreadcrumb(tags.value, sourceTagId) || sourceTagId
-    docDropDialog.message = t('tag.dnd.confirm_doc_move_or_add', {
-      doc: docTitle,
-      from: sourceName,
-      to: targetName,
-    })
+    const sourceName = sourceTagObj?.personal_root
+      ? personalLabel
+      : (getTagBreadcrumb(tags.value, sourceTagId, personalLabel) || sourceTagId)
+    if (isPublicToPersonal) {
+      docDropDialog.message = t('tag.dnd.confirm_doc_public_to_personal', {
+        doc: docTitle,
+        from: sourceName,
+        to: targetName,
+      })
+    } else if (sourceReadOnly) {
+      docDropDialog.message = t('tag.dnd.confirm_doc_add_only', {
+        doc: docTitle,
+        to: targetName,
+      })
+    } else {
+      docDropDialog.message = t('tag.dnd.confirm_doc_move_or_add', {
+        doc: docTitle,
+        from: sourceName,
+        to: targetName,
+      })
+    }
   } else {
     docDropDialog.message = t('tag.dnd.confirm_doc_add_only', {
       doc: docTitle,
@@ -629,11 +656,12 @@ async function confirmDocDrop(action: 'move' | 'copy') {
     docDropDialog.visible = false
     return
   }
+  const effectiveAction = docDropDialog.copyOnly ? 'copy' : action
   docDropDialog.saving = true
   try {
     const docData = await getDocument(draggedDoc.id)
     let tagIds = (docData.tags || []).map((tg) => tg.id)
-    if (action === 'move' && sourceTagId) {
+    if (effectiveAction === 'move' && sourceTagId) {
       tagIds = tagIds.filter((id) => id !== sourceTagId)
     }
     if (!tagIds.includes(targetTag.id)) {
@@ -1016,16 +1044,18 @@ onMounted(async () => {
         />
         <Button
           type="button"
-          :severity="docDropDialog.sourceTagId ? 'info' : undefined"
+          :severity="docDropDialog.sourceTagId && !docDropDialog.copyOnly ? 'info' : undefined"
           :label="t('tag.dnd.btn_add_tag')"
           :loading="docDropDialog.saving"
+          data-testid="doc-drop-copy-btn"
           @click="confirmDocDrop('copy')"
         />
         <Button
-          v-if="docDropDialog.sourceTagId"
+          v-if="docDropDialog.sourceTagId && !docDropDialog.copyOnly"
           type="button"
           :label="t('tag.dnd.btn_move_tag')"
           :loading="docDropDialog.saving"
+          data-testid="doc-drop-move-btn"
           @click="confirmDocDrop('move')"
         />
       </template>

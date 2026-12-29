@@ -116,6 +116,12 @@ function stripDelegatePrefix(message?: string): string {
   return message.replace(DELEGATE_PREFIX_RE, '').trim()
 }
 
+function formatTagAuditMessage(message?: string): string {
+  const clean = stripDelegatePrefix(message)
+  if (clean === 'personal') return t('tag.personal_space.name')
+  return clean
+}
+
 function parseFileDocId(message?: string): string {
   const clean = stripDelegatePrefix(message)
   if (!clean || clean.length < 36) return ''
@@ -240,7 +246,7 @@ defineExpose({ reload: () => load(1) })
                 {{ stripDelegatePrefix(log.message) || log.target }}
               </RouterLink>
               <RouterLink v-else-if="log.class === 'Tag'" to="/tagadmin" class="audit-link">
-                {{ stripDelegatePrefix(log.message) || log.target }}
+                {{ formatTagAuditMessage(log.message) || log.target }}
               </RouterLink>
               <span v-else>{{ stripDelegatePrefix(log.message) || log.target }}</span>
             </td>

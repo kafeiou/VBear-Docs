@@ -425,7 +425,7 @@ function confirmDeleteComment(c: CommentItem) {
                 :style="{ backgroundColor: tg.color || '#64748b' }"
                 @click="goTag(tg.id)"
               >
-                {{ tg.name }}
+                <i v-if="tg.personal_root" class="pi pi-home" style="margin-right: 4px" />{{ tg.personal_root ? t('tag.personal_space.name') : tg.name }}
               </span>
             </div>
           </div>

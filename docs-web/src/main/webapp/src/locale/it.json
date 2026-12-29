@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Sposta gerarchia tag",
       "btn_add_tag": "Aggiungi questo tag",
       "confirm_doc_move_or_add": "Il documento \"{doc}\" è stato trascinato da \"{from}\" a \"{to}\". Vuoi spostarlo (rimuovendo il vecchio tag) o aggiungere anche questo tag?",
-      "btn_move_tag": "Sposta in questo tag"
+      "btn_move_tag": "Sposta in questo tag",
+      "confirm_doc_public_to_personal": "Il documento \"{doc}\" è stato trascinato dal tag condiviso \"{from}\" in \"{to}\". Per evitare che i colleghi perdano l’accesso, verrà solo aggiunto al tuo Spazio personale mantenendo \"{from}\"."
     },
     "no_matching_tags": "Nessun tag corrispondente trovato.",
     "expand_branch": "Espandi ramo",

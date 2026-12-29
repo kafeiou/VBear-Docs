@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "タグ階層の移動確認",
       "btn_add_tag": "このタグを追加",
       "confirm_doc_move_or_add": "ドキュメント「{doc}」を「{from}」から「{to}」へドロップしました。このタグへ移動（元タグを削除）しますか？それとも追加しますか？",
-      "btn_move_tag": "このタグへ移動"
+      "btn_move_tag": "このタグへ移動",
+      "confirm_doc_public_to_personal": "共有タグ「{from}」のドキュメント「{doc}」を「{to}」へドラッグしました。他の利用者が閲覧できなくなるのを防ぐため、元の共有タグ「{from}」を残したまま個人スペースに追加します。"
     },
     "no_matching_tags": "一致するタグが見つかりません。",
     "expand_branch": "このタグを展開",

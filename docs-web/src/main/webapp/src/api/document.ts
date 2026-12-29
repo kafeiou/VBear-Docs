@@ -5,6 +5,7 @@ export interface DocumentTagRef {
   name: string
   color?: string
   parent?: string
+  personal_root?: boolean
 }
 
 export interface DocumentRelationRef {

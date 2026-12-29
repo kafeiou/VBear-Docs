@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Checkbox from 'primevue/checkbox'
 import type { TagItem } from '@/api/tag'
-import { tagComparator } from '@/utils/tagTree'
+import { getTagDisplayName, tagComparator } from '@/utils/tagTree'
 
 defineOptions({ name: 'TagDocCheckboxNode' })
 
@@ -20,6 +21,12 @@ const emit = defineEmits<{
   toggleSelect: [tagId: string, checked: boolean]
 }>()
 
+const { t } = useI18n()
+
+const displayNodeName = computed(() =>
+  getTagDisplayName(props.node, t('tag.personal_space.name')),
+)
+
 function getVisibleChildren(parentId: string): TagItem[] {
   return props.tags
     .filter((t) => !t.hidden && !t.effective_hidden && t.parent === parentId)
@@ -29,7 +36,8 @@ function getVisibleChildren(parentId: string): TagItem[] {
 function nodeOrVisibleDescendantsMatch(tagId: string, q: string): boolean {
   const item = props.tags.find((t) => t.id === tagId)
   if (item && !item.hidden && !item.effective_hidden) {
-    const hay = `${item.name || ''} ${item.description || ''}`.toLowerCase()
+    const label = getTagDisplayName(item, t('tag.personal_space.name'))
+    const hay = `${label} ${item.name || ''} ${item.description || ''}`.toLowerCase()
     if (hay.includes(q)) return true
   }
   return getVisibleChildren(tagId).some((child) => nodeOrVisibleDescendantsMatch(child.id, q))
@@ -80,9 +88,9 @@ const isDisabled = computed(
           :disabled="isDisabled"
           @update:model-value="(val) => emit('toggleSelect', node.id, Boolean(val))"
         />
-        <i class="pi pi-tag" :style="{ color: node.is_container ? '#999999' : (node.color || '#3a87ad') }" />
+        <i :class="node.personal_root ? 'pi pi-home' : 'pi pi-tag'" :style="{ color: node.is_container ? '#999999' : (node.color || '#3a87ad') }" />
         <i v-if="!node.is_container && node.writable === false" class="pi pi-lock lock-icon" />
-        <span class="chk-name">{{ node.name }}</span>
+        <span class="chk-name">{{ displayNodeName }}</span>
         <span v-if="node.description" class="chk-desc">— {{ node.description }}</span>
       </label>
     </div>

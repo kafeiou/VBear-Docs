@@ -429,12 +429,17 @@ public class DocumentResource extends BaseResource {
         }
 
         // Add can_change_allow_download permission flag
+        // Personal space tags must NOT escalate a non-creator collaborator's download-control privileges
         boolean canChangeAllowDownload = hasBaseFunction(BaseFunction.ADMIN) ||
                 (principal.getId() != null && principal.getId().equals(documentDto.getUserId()));
         if (!canChangeAllowDownload && tagDtoList != null && !principal.isAnonymous()) {
             AclDao aclDao = new AclDao();
+            TagDao personalCheckTagDao = new TagDao();
             List<String> targetIdList = getTargetIdList(null);
             for (TagDto tagDto : tagDtoList) {
+                if (tagDto.isPersonalRoot() || personalCheckTagDao.isPersonalTag(tagDto.getId())) {
+                    continue;
+                }
                 if (aclDao.checkPermission(tagDto.getId(), PermType.WRITE, targetIdList)) {
                     canChangeAllowDownload = true;
                     break;
@@ -1070,7 +1075,7 @@ public class DocumentResource extends BaseResource {
         document.setCoverage(coverage);
         document.setRights(rights);
         document.setLanguage(language);
-        // Only document creator, ADMIN, or users with WRITE permission on any bound tag can update allow_download
+        // Only document creator, ADMIN, or users with WRITE permission on any bound shared (non-personal) tag can update allow_download
         if (allowDownload != null) {
             boolean canChangeAllowDownload = document.getUserId().equals(principal.getId()) || hasBaseFunction(BaseFunction.ADMIN);
             if (!canChangeAllowDownload) {
@@ -1078,6 +1083,9 @@ public class DocumentResource extends BaseResource {
                 List<TagDto> boundTags = tagDao.findByCriteria(new TagCriteria().setDocumentId(document.getId()), null);
                 List<String> targetIdList = getTargetIdList(null);
                 for (TagDto t : boundTags) {
+                    if (t.isPersonalRoot() || tagDao.isPersonalTag(t.getId())) {
+                        continue;
+                    }
                     if (aclDao.checkPermission(t.getId(), PermType.WRITE, targetIdList)) {
                         canChangeAllowDownload = true;
                         break;
@@ -1085,6 +1093,9 @@ public class DocumentResource extends BaseResource {
                 }
                 if (!canChangeAllowDownload && tagList != null) {
                     for (String tagId : tagList) {
+                        if (StringUtils.isEmpty(tagId) || tagDao.isPersonalTag(tagId)) {
+                            continue;
+                        }
                         if (aclDao.checkPermission(tagId, PermType.WRITE, targetIdList)) {
                             canChangeAllowDownload = true;
                             break;
@@ -1386,7 +1397,8 @@ public class DocumentResource extends BaseResource {
             JsonObjectBuilder b = Json.createObjectBuilder()
                     .add("id", tagDto.getId())
                     .add("name", tagDto.getName())
-                    .add("color", tagDto.getColor());
+                    .add("color", tagDto.getColor())
+                    .add("personal_root", tagDto.isPersonalRoot());
             if (tagDto.getCreator() != null) {
                 b.add("creator", tagDto.getCreator());
             }

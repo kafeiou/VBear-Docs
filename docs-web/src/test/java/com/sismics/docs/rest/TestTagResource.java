@@ -1577,4 +1577,170 @@ public class TestTagResource extends BaseJerseyTest {
                     .post(Entity.form(new Form().param("enabled", "true")));
         }
     }
+
+    /**
+     * Verifies viewer-relative "Untagged documents" visibility when shared documents (common group
+     * or non-common department group) are filed into one user's Personal Space, while keeping
+     * purely private personal documents (even with external share links) airtight against ADMIN.
+     */
+    @Test
+    public void testUntaggedSharedDocumentWithPersonalSpace() throws Exception {
+        String adminToken = clientUtil.login("admin", "superSecure", false);
+
+        // Create department group ut_sales (admin is NOT a member)
+        target().path("/group").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("name", "ut_sales")), JsonObject.class);
+
+        clientUtil.createUser("ut_alice", "ut_sales");
+        clientUtil.createUser("ut_bob", "ut_sales");
+        clientUtil.createUser("ut_charlie");
+        String aliceToken = clientUtil.login("ut_alice");
+        String bobToken = clientUtil.login("ut_bob");
+        String charlieToken = clientUtil.login("ut_charlie");
+
+        // Provision personal spaces for Alice and Bob
+        String aliceRootId = target().path("/tag/personal/ensure").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .post(Entity.form(new Form()), JsonObject.class)
+                .getString("tag_id");
+        String bobRootId = target().path("/tag/personal/ensure").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobToken)
+                .post(Entity.form(new Form()), JsonObject.class)
+                .getString("tag_id");
+
+        // 1. Untagged doc shared with common group (READ + WRITE)
+        String commonDocId = target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("title", "CommonSharedUntagged").param("language", "eng")), JsonObject.class)
+                .getString("id");
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("source", commonDocId).param("perm", "READ").param("target", "common").param("type", "GROUP")));
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("source", commonDocId).param("perm", "WRITE").param("target", "common").param("type", "GROUP")));
+
+        // 2. Untagged doc created by Alice and shared ONLY with ut_sales (not common, not admin)
+        String salesDocId = target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .put(Entity.form(new Form().param("title", "SalesDeptSharedUntagged").param("language", "eng")), JsonObject.class)
+                .getString("id");
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .put(Entity.form(new Form().param("source", salesDocId).param("perm", "READ").param("target", "ut_sales").param("type", "GROUP")));
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .put(Entity.form(new Form().param("source", salesDocId).param("perm", "WRITE").param("target", "ut_sales").param("type", "GROUP")));
+
+        // 3. Purely private personal doc created by Alice (even with an external anonymous T_SHARE link!)
+        String purePrivateDocId = target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .put(Entity.form(new Form()
+                        .param("title", "AlicePurePrivateWithShare")
+                        .param("language", "eng")
+                        .param("tags", aliceRootId)), JsonObject.class)
+                .getString("id");
+        target().path("/share").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .put(Entity.form(new Form().param("id", purePrivateDocId).param("name", "ExternalShare")), JsonObject.class);
+
+        // Alice files both CommonSharedUntagged and SalesDeptSharedUntagged into Alice's personal space
+        target().path("/document/" + commonDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .post(Entity.form(new Form().param("title", "CommonSharedUntagged").param("language", "eng").param("tags", aliceRootId)));
+        target().path("/document/" + salesDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .post(Entity.form(new Form().param("title", "SalesDeptSharedUntagged").param("language", "eng").param("tags", aliceRootId)));
+
+        // Alice no longer sees them in Alice's untagged folder (they are in Alice's personal space)
+        java.util.Set<String> aliceUntagged = getUntaggedDocIds(aliceToken);
+        Assert.assertFalse(aliceUntagged.contains(commonDocId));
+        Assert.assertFalse(aliceUntagged.contains(salesDocId));
+
+        // Bob MUST still see BOTH shared docs in Bob's untagged folder (not vanished!)
+        java.util.Set<String> bobUntagged = getUntaggedDocIds(bobToken);
+        Assert.assertTrue("Bob must still see common shared doc in untagged", bobUntagged.contains(commonDocId));
+        Assert.assertTrue("Bob must still see ut_sales shared doc in untagged", bobUntagged.contains(salesDocId));
+        Assert.assertFalse(bobUntagged.contains(purePrivateDocId));
+
+        // Charlie (in common, not ut_sales) still sees CommonSharedUntagged in untagged
+        java.util.Set<String> charlieUntagged = getUntaggedDocIds(charlieToken);
+        Assert.assertTrue("Charlie must still see common shared doc in untagged", charlieUntagged.contains(commonDocId));
+        Assert.assertFalse(charlieUntagged.contains(salesDocId));
+
+        // ADMIN sees BOTH shared docs in untagged & direct GET (even non-common ut_sales!),
+        // WITHOUT leaking Alice's personal tag, while AlicePurePrivateWithShare stays 100% invisible!
+        java.util.Set<String> adminUntagged = getUntaggedDocIds(adminToken);
+        Assert.assertTrue("ADMIN must see common shared doc in untagged", adminUntagged.contains(commonDocId));
+        Assert.assertTrue("ADMIN must see ut_sales shared doc in untagged", adminUntagged.contains(salesDocId));
+        Assert.assertFalse("ADMIN untagged must NEVER leak Alice's purely private personal doc",
+                adminUntagged.contains(purePrivateDocId));
+
+        JsonObject adminSalesDoc = target().path("/document/" + salesDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals(0, adminSalesDoc.getJsonArray("tags").size());
+
+        Response adminPrivateGet = target().path("/document/" + purePrivateDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get();
+        Assert.assertEquals("ADMIN must get 404 on Alice's purely private personal doc even with T_SHARE",
+                Status.NOT_FOUND, Status.fromStatusCode(adminPrivateGet.getStatus()));
+        JsonArray adminPrivateSearch = target().path("/document/list")
+                .queryParam("search", "AlicePurePrivateWithShare")
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class).getJsonArray("documents");
+        Assert.assertEquals(0, adminPrivateSearch.size());
+
+        // Bob also files CommonSharedUntagged into Bob's personal space -> Alice's personal tag MUST be preserved!
+        target().path("/document/" + commonDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobToken)
+                .post(Entity.form(new Form().param("title", "CommonSharedUntagged").param("language", "eng").param("tags", bobRootId)));
+        Assert.assertFalse(getUntaggedDocIds(bobToken).contains(commonDocId));
+        Assert.assertTrue("Charlie still sees CommonSharedUntagged in untagged", getUntaggedDocIds(charlieToken).contains(commonDocId));
+        Assert.assertTrue("ADMIN still sees CommonSharedUntagged in untagged", getUntaggedDocIds(adminToken).contains(commonDocId));
+        JsonArray aliceCommonTags = target().path("/document/" + commonDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .get(JsonObject.class).getJsonArray("tags");
+        Assert.assertEquals(1, aliceCommonTags.size());
+        Assert.assertEquals(aliceRootId, aliceCommonTags.getJsonObject(0).getString("id"));
+
+        // Admin attaches a public tag CorpArchive (common READ) -> disappears from Charlie & ADMIN untagged,
+        // while preserving both Alice's and Bob's personal tags!
+        String corpTagId = target().path("/tag").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("name", "CorpArchive").param("color", "#2563eb")), JsonObject.class)
+                .getString("id");
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("source", corpTagId).param("perm", "READ").param("target", "common").param("type", "GROUP")));
+        target().path("/document/" + commonDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form().param("title", "CommonSharedUntagged").param("language", "eng").param("tags", corpTagId)));
+
+        Assert.assertFalse(getUntaggedDocIds(charlieToken).contains(commonDocId));
+        Assert.assertFalse(getUntaggedDocIds(adminToken).contains(commonDocId));
+        JsonArray aliceAfterPublic = target().path("/document/" + commonDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                .get(JsonObject.class).getJsonArray("tags");
+        Assert.assertEquals("Alice should see both her personal tag and CorpArchive", 2, aliceAfterPublic.size());
+
+        // Clean up common-shared doc and public tag so sibling tests sharing the test DB remain isolated
+        target().path("/document/" + commonDocId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .delete();
+        target().path("/tag/" + corpTagId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .delete();
+    }
+
+    private java.util.Set<String> getUntaggedDocIds(String token) {
+        JsonArray docs = target().path("/tag/untagged/documents")
+                .queryParam("limit", 100)
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class).getJsonArray("documents");
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < docs.size(); i++) {
+            ids.add(docs.getJsonObject(i).getString("id"));
+        }
+        return ids;
+    }
 }

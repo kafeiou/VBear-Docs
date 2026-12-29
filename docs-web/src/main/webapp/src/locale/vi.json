@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Xác nhận chuyển cấp thẻ",
       "btn_add_tag": "Gắn thẻ này",
       "confirm_doc_move_or_add": "Tài liệu \"{doc}\" đã được kéo từ \"{from}\" sang \"{to}\". Bạn muốn chuyển sang thẻ này (gỡ thẻ cũ) hay gắn thêm thẻ này?",
-      "btn_move_tag": "Chuyển sang thẻ này"
+      "btn_move_tag": "Chuyển sang thẻ này",
+      "confirm_doc_public_to_personal": "Tài liệu \"{doc}\" được kéo từ nhãn dùng chung \"{from}\" vào \"{to}\". Để tránh đồng nghiệp bị mất quyền truy cập, tài liệu sẽ chỉ được gắn thêm vào Không gian cá nhân và giữ nguyên nhãn \"{from}\"."
     },
     "no_matching_tags": "Không tìm thấy thẻ phù hợp.",
     "expand_branch": "Mở rộng nhánh này",
