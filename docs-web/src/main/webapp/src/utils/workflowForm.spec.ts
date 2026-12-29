@@ -219,6 +219,29 @@ describe('workflowForm utilities', () => {
         (g) => g,
       ),
     ).toBe('[workflow_center.proxy_label: Alice Wang]\n\nApproved urgently')
+    expect(formatStepComment('AUTO_DELEGATION_SKIPPED_NO_DELEGATE', mockT)).toBe(
+      'workflow_center.auto_del_skipped_no_delegate',
+    )
+    expect(formatStepComment('AUTO_DELEGATION_SKIPPED_NO_DATE', mockT)).toBe(
+      'workflow_center.auto_del_skipped_no_date',
+    )
+    expect(formatStepComment('AUTO_DELEGATION_SKIPPED_ADMIN', mockT)).toBe(
+      'workflow_center.auto_del_skipped_admin',
+    )
+    expect(
+      formatStepComment(
+        'AUTO_DELEGATION_SKIPPED_NOT_LISTED|bob',
+        mockT,
+        (u) => (u === 'bob' ? 'Bob Chen' : u),
+      ),
+    ).toBe('workflow_center.auto_del_skipped_not_listed(user=Bob Chen)')
+    expect(
+      formatStepComment(
+        'AUTO_DELEGATION_ACTIVATED|alice,bob|2026-12-30 00:00 ~ 2026-12-31 23:59',
+        mockT,
+        (u) => (u === 'alice' ? 'Alice Wang' : u === 'bob' ? 'Bob Chen' : u),
+      ),
+    ).toBe('workflow_center.auto_del_activated(users=Alice Wang, Bob Chen,period=2026-12-30 00:00 ~ 2026-12-31 23:59)')
   })
 
   it('translates workflow error codes including ReturnToSelfNotAllowed, RouteFilesRequired, RejectNotAllowed', () => {

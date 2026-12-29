@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Powiadom"
+        "type_notify": "Powiadom",
+        "type_activate_delegation": "Automatyczna aktywacja zastępstwa",
+        "delegation_need_prior_approval": "Ten krok systemowy nie może być krokiem 1. Wymagany jest wcześniej co najmniej jeden krok sprawdzania lub zatwierdzania.",
+        "delegation_step_hint": "Po zatwierdzeniu poprzednich kroków system automatycznie aktywuje skonfigurowanych zastępców wnioskodawcy i nadpisze okres. W razie braku zastępcy krok zostanie pominięty z adnotacją.",
+        "delegation_date_field_label": "Powiązane pole okresu (Zakres dat / daty i czasu)",
+        "delegation_date_field_placeholder": "Wybierz pole zakresu dat",
+        "delegation_date_field_empty": "Dodaj najpierw co najmniej jedno pole Zakres dat lub Zakres daty i czasu.",
+        "delegation_user_field_label": "Powiązane pole konkretnego zastępcy (Opcjonalnie, Wybór użytkownika)",
+        "delegation_user_field_hint": "Pozostaw puste, aby aktywować wszystkich skonfigurowanych zastępców; wybierz pole użytkownika, aby aktywować tylko tę osobę (jeśli jest już skonfigurowana).",
+        "delegation_user_all": "(Wszyscy skonfigurowani zastępcy)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Sprawdzenie",
     "APPROVE": "Zatwierdzenie",
-    "NOTIFY": "Powiadom"
+    "NOTIFY": "Powiadom",
+    "ACTIVATE_DELEGATION": "Auto-zastępstwo"
   },
   "workflow_transition": {
     "APPROVED": "Zatwierdzony",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Sprawdzony",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Powiadomiono"
+    "NOTIFIED": "Powiadomiono",
+    "ACTIVATED": "Zastępstwo aktywowane"
   },
   "validation": {
     "required": "Wymagany",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Usuń obieg",
     "delete_route_confirm_title": "Usunąć ten obieg?",
     "delete_route_confirm_message": "Spowoduje to usunięcie obiegu i historii akceptacji (oryginalny dokument zostanie zachowany). Kontynuować?",
-    "delete_route_success": "Obieg usunięty"
+    "delete_route_success": "Obieg usunięty",
+    "status_activated": "Zastępstwo aktywowane",
+    "auto_del_activated": "Automatycznie aktywowano zastępcę(ów): {users} ({period})",
+    "auto_del_skipped_no_delegate": "Pominięto automatycznie (brak skonfigurowanych zastępców)",
+    "auto_del_skipped_not_listed": "Pominięto automatycznie ({user} nie znajduje się na liście zastępców)",
+    "auto_del_skipped_no_date": "Pominięto automatycznie (brak prawidłowego zakresu dat)",
+    "auto_del_skipped_admin": "Pominięto automatycznie (konta administratorów lub nieaktywne nie podlegają)"
   },
   "workflow_form": {
     "init_fields_title": "Pola formularza startowego (opcjonalne)",
@@ -2202,7 +2219,8 @@
     "waiting": "Oczekuje",
     "read": "Przeczytano",
     "unread": "Nieprzeczytane",
-    "read_progress": "Przeczytano {read}/{total}"
+    "read_progress": "Przeczytano {read}/{total}",
+    "system_auto_delegation": "System auto (Zastępcy wnioskodawcy)"
   },
   "notifications": {
     "title": "Powiadomienia",

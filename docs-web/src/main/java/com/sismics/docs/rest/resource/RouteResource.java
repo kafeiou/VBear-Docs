@@ -884,6 +884,37 @@ public class RouteResource extends BaseResource {
                 }
             }
 
+            if (stepType == RouteStepType.ACTIVATE_DELEGATION) {
+                JsonObjectBuilder delSnap = Json.createObjectBuilder()
+                        .add("initiator_user_id", Strings.nullToEmpty(initiatorUserId));
+                if (step.containsKey("delegation_config") && !step.isNull("delegation_config")
+                        && step.get("delegation_config").getValueType() == JsonValue.ValueType.OBJECT) {
+                    delSnap.add("delegation_config", step.getJsonObject("delegation_config"));
+                }
+                if (stepCondition != null) {
+                    delSnap.add("step_condition", stepCondition);
+                }
+                RouteStep delStep = new RouteStep()
+                        .setRouteId(route.getId())
+                        .setName(step.getString("name"))
+                        .setOrder(nextOrder++)
+                        .setType(stepType)
+                        .setTransitions(transitions)
+                        .setAllowUpload(false)
+                        .setRequireUpload(false)
+                        .setSkipIfSameAsPrevious(false)
+                        .setAllowReject(false)
+                        .setAllowReassign(false)
+                        .setFormFields(null)
+                        .setRoutingRules(delSnap.build().toString())
+                        .setTargetId(initiatorUserId);
+                preparedSteps.add(delStep);
+                autoSkipReasons.add(null);
+                conditionEligibleCount++;
+                nonSkippedCount++;
+                continue;
+            }
+
             if (dependsOnPriorStep) {
                 // Defer rule evaluation & FORM_TARGETS expansion until advancement when prior steps have completed
                 String placeholderTargetId = resolveSingleOrFallbackTargetId(
@@ -1337,8 +1368,9 @@ public class RouteResource extends BaseResource {
         ValidationUtil.validateRequired(transitionStr, "transition");
         comment = ValidationUtil.validateLength(comment, "comment", 1, 500, true);
         RouteStepTransition routeStepTransition = RouteStepTransition.valueOf(transitionStr);
-        if (routeStepDto.getType() == RouteStepType.NOTIFY) {
-            throw new ClientException("ValidationError", "NOTIFY steps are automatic and cannot be manually signed");
+        if (routeStepDto.getType() == RouteStepType.NOTIFY
+                || routeStepDto.getType() == RouteStepType.ACTIVATE_DELEGATION) {
+            throw new ClientException("ValidationError", "Automatic system steps cannot be manually signed");
         }
         if (routeStepDto.getType() == RouteStepType.VALIDATE && routeStepTransition != RouteStepTransition.VALIDATED
                 || routeStepDto.getType() == RouteStepType.APPROVE
@@ -1461,7 +1493,8 @@ public class RouteResource extends BaseResource {
             int targetIdx = -1;
             for (int idx = lastRejectIdx + 1; idx < currentIdx; idx++) {
                 RouteStepDto candidate = allSteps.get(idx);
-                if (candidate.getType() == RouteStepType.NOTIFY) {
+                if (candidate.getType() == RouteStepType.NOTIFY
+                        || candidate.getType() == RouteStepType.ACTIVATE_DELEGATION) {
                     continue;
                 }
                 boolean sameParallelBatch = completedParallelGroup != null
@@ -1605,6 +1638,12 @@ public class RouteResource extends BaseResource {
                 return;
             }
             RouteStepDto lead = nextBatch.get(0);
+            // Auto-trigger ACTIVATE_DELEGATION step: evaluate date range + initiator's pre-configured delegates and advance immediately
+            if (lead.getType() == RouteStepType.ACTIVATE_DELEGATION) {
+                executeActivateDelegationStep(routeId, lead, routeDao, routeStepDao, userDao, actorUserId);
+                continue;
+            }
+
             if (!Strings.isNullOrEmpty(lead.getRoutingRules())) {
                 JsonObject mergedData = buildMergedCycleFormData(routeId, routeDao, routeStepDao);
                 JsonObject rulesObj;
@@ -1715,6 +1754,211 @@ public class RouteResource extends BaseResource {
             }
             return;
         }
+    }
+
+    /**
+     * Executes an automatic ACTIVATE_DELEGATION workflow step:
+     * resolves the bound date/datetime range and optional USER_PICKER field from merged cycle form data,
+     * enables & overwrites start/end timestamps on the initiator's pre-configured active delegate(s),
+     * or auto-skips with a structured i18n marker if ineligible or unconfigured.
+     */
+    private void executeActivateDelegationStep(String routeId, RouteStepDto step,
+                                               RouteDao routeDao, RouteStepDao routeStepDao,
+                                               UserDao userDao, String actorUserId) {
+        JsonObject mergedData = buildMergedCycleFormData(routeId, routeDao, routeStepDao);
+        JsonObject rulesObj = null;
+        if (!Strings.isNullOrEmpty(step.getRoutingRules())) {
+            try (JsonReader rr = Json.createReader(new StringReader(step.getRoutingRules()))) {
+                rulesObj = rr.readObject();
+            } catch (Exception ignored) {
+                rulesObj = null;
+            }
+        }
+        if (rulesObj == null) {
+            routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED,
+                    "AUTO_DELEGATION_SKIPPED_NO_DATE", actorUserId, null);
+            return;
+        }
+
+        // Optional step_condition evaluation
+        JsonObject stepCondition = rulesObj.containsKey("step_condition") && !rulesObj.isNull("step_condition")
+                ? rulesObj.getJsonObject("step_condition") : null;
+        if (!com.sismics.docs.core.util.WorkflowRoutingRuleEvaluator.evaluateConditionGroup(stepCondition, mergedData)) {
+            routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED,
+                    "AUTO_SKIPPED_CONDITION", actorUserId, null);
+            return;
+        }
+
+        String initiatorUserId = rulesObj.getString("initiator_user_id", "");
+        if (initiatorUserId.isEmpty()) {
+            initiatorUserId = Strings.nullToEmpty(step.getTargetId());
+        }
+        User initiator = !initiatorUserId.isEmpty() ? userDao.getById(initiatorUserId) : null;
+        if (initiator == null || initiator.getDeleteDate() != null || initiator.getDisableDate() != null
+                || Constants.GUEST_USER_ID.equals(initiator.getId()) || isUserAdminAccount(initiator)) {
+            routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED,
+                    "AUTO_DELEGATION_SKIPPED_ADMIN", actorUserId, null);
+            return;
+        }
+
+        JsonObject delCfg = rulesObj.containsKey("delegation_config") && !rulesObj.isNull("delegation_config")
+                && rulesObj.get("delegation_config").getValueType() == JsonValue.ValueType.OBJECT
+                ? rulesObj.getJsonObject("delegation_config") : null;
+        String dateRangeField = delCfg != null && delCfg.containsKey("date_range_field") && !delCfg.isNull("date_range_field")
+                ? delCfg.getString("date_range_field", "").trim() : "";
+        String delegateUserField = delCfg != null && delCfg.containsKey("delegate_user_field") && !delCfg.isNull("delegate_user_field")
+                ? delCfg.getString("delegate_user_field", "").trim() : "";
+
+        ParsedDateRange range = parseDelegationDateRange(mergedData, dateRangeField);
+        if (range == null) {
+            routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED,
+                    "AUTO_DELEGATION_SKIPPED_NO_DATE", actorUserId, null);
+            return;
+        }
+
+        com.sismics.docs.core.dao.UserDelegationDao delegationDao = new com.sismics.docs.core.dao.UserDelegationDao();
+        List<com.sismics.docs.core.dao.dto.UserDelegationDto> outgoing =
+                delegationDao.findOutgoingByPrincipalId(initiator.getId());
+        List<com.sismics.docs.core.dao.dto.UserDelegationDto> eligible = new ArrayList<>();
+        for (com.sismics.docs.core.dao.dto.UserDelegationDto dto : outgoing) {
+            if (!dto.isDelegateActive() || Constants.GUEST_USER_ID.equals(dto.getDelegateUserId())) {
+                continue;
+            }
+            User delUser = userDao.getById(dto.getDelegateUserId());
+            if (delUser == null || delUser.getDeleteDate() != null || delUser.getDisableDate() != null
+                    || isUserAdminAccount(delUser)) {
+                continue;
+            }
+            eligible.add(dto);
+        }
+
+        if (eligible.isEmpty()) {
+            routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED,
+                    "AUTO_DELEGATION_SKIPPED_NO_DELEGATE", actorUserId, null);
+            return;
+        }
+
+        // Optional USER_PICKER scoping: if filled, only activate that specific pre-configured delegate (never auto-create)
+        List<com.sismics.docs.core.dao.dto.UserDelegationDto> toActivate = eligible;
+        if (!delegateUserField.isEmpty() && mergedData.containsKey(delegateUserField) && !mergedData.isNull(delegateUserField)) {
+            JsonValue uv = mergedData.get(delegateUserField);
+            String pickedUsername = uv.getValueType() == JsonValue.ValueType.STRING
+                    ? ((jakarta.json.JsonString) uv).getString().trim() : "";
+            if (!pickedUsername.isEmpty()) {
+                List<com.sismics.docs.core.dao.dto.UserDelegationDto> matched = new ArrayList<>();
+                for (com.sismics.docs.core.dao.dto.UserDelegationDto dto : eligible) {
+                    if (pickedUsername.equalsIgnoreCase(dto.getDelegateUsername())) {
+                        matched.add(dto);
+                    }
+                }
+                if (matched.isEmpty()) {
+                    String comment = "AUTO_DELEGATION_SKIPPED_NOT_LISTED|" + pickedUsername;
+                    if (comment.length() > 500) {
+                        comment = comment.substring(0, 500);
+                    }
+                    routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED, comment, actorUserId, null);
+                    return;
+                }
+                toActivate = matched;
+            }
+        }
+
+        List<String> activatedUsernames = new ArrayList<>();
+        for (com.sismics.docs.core.dao.dto.UserDelegationDto dto : toActivate) {
+            com.sismics.docs.core.model.jpa.UserDelegation entity = delegationDao.getById(dto.getId());
+            if (entity == null) {
+                continue;
+            }
+            entity.setEnabled(true);
+            entity.setStartDate(range.startDate);
+            entity.setEndDate(range.endDate);
+            delegationDao.update(entity);
+            activatedUsernames.add(dto.getDelegateUsername());
+            com.sismics.docs.core.util.AuditLogUtil.create(initiator,
+                    com.sismics.docs.core.constant.AuditLogType.UPDATE,
+                    actorUserId,
+                    "Delegation auto-activated by workflow: " + initiator.getUsername()
+                            + " -> " + dto.getDelegateUsername()
+                            + " (" + range.displayText + ")");
+        }
+
+        if (activatedUsernames.isEmpty()) {
+            routeStepDao.endRouteStep(step.getId(), RouteStepTransition.SKIPPED,
+                    "AUTO_DELEGATION_SKIPPED_NO_DELEGATE", actorUserId, null);
+            return;
+        }
+
+        String comment = "AUTO_DELEGATION_ACTIVATED|" + String.join(",", activatedUsernames) + "|" + range.displayText;
+        if (comment.length() > 500) {
+            comment = comment.substring(0, 500);
+        }
+        routeStepDao.endRouteStep(step.getId(), RouteStepTransition.ACTIVATED, comment, actorUserId, null);
+    }
+
+    private static final class ParsedDateRange {
+        final Date startDate;
+        final Date endDate;
+        final String displayText;
+
+        ParsedDateRange(Date startDate, Date endDate, String displayText) {
+            this.startDate = startDate;
+            this.endDate = endDate;
+            this.displayText = displayText;
+        }
+    }
+
+    private static ParsedDateRange parseDelegationDateRange(JsonObject mergedData, String fieldKey) {
+        if (mergedData == null || Strings.isNullOrEmpty(fieldKey)
+                || !mergedData.containsKey(fieldKey) || mergedData.isNull(fieldKey)) {
+            return null;
+        }
+        JsonValue val = mergedData.get(fieldKey);
+        if (val.getValueType() != JsonValue.ValueType.OBJECT) {
+            return null;
+        }
+        JsonObject obj = val.asJsonObject();
+        String startStr = obj.containsKey("start") && !obj.isNull("start") ? obj.getString("start", "").trim() : "";
+        String endStr = obj.containsKey("end") && !obj.isNull("end") ? obj.getString("end", "").trim() : "";
+        if (startStr.isEmpty() || endStr.isEmpty()) {
+            return null;
+        }
+        try {
+            java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+            java.time.LocalDateTime startLdt;
+            java.time.LocalDateTime endLdt;
+            String displayStart;
+            String displayEnd;
+            if (startStr.length() == 10 && endStr.length() == 10) {
+                java.time.LocalDate sd = java.time.LocalDate.parse(startStr);
+                java.time.LocalDate ed = java.time.LocalDate.parse(endStr);
+                startLdt = sd.atStartOfDay();
+                endLdt = ed.atTime(23, 59, 59);
+                displayStart = startStr + " 00:00";
+                displayEnd = endStr + " 23:59";
+            } else {
+                startLdt = java.time.LocalDateTime.parse(startStr.length() == 10 ? (startStr + "T00:00") : startStr);
+                endLdt = java.time.LocalDateTime.parse(endStr.length() == 10 ? (endStr + "T23:59:59") : endStr);
+                displayStart = startStr.replace('T', ' ');
+                displayEnd = endStr.replace('T', ' ');
+            }
+            if (!startLdt.isBefore(endLdt)) {
+                return null;
+            }
+            Date startDate = Date.from(startLdt.atZone(zone).toInstant());
+            Date endDate = Date.from(endLdt.atZone(zone).toInstant());
+            return new ParsedDateRange(startDate, endDate, displayStart + " ~ " + displayEnd);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean isUserAdminAccount(User user) {
+        if (user == null || Strings.isNullOrEmpty(user.getRoleId())) {
+            return false;
+        }
+        Set<String> funcs = new RoleBaseFunctionDao().findByRoleId(
+                java.util.Collections.singleton(user.getRoleId()));
+        return funcs != null && funcs.contains(BaseFunction.ADMIN.name());
     }
 
     private java.util.Set<String> resolveNotifyRecipientUserIds(RouteStepDto step, UserDao userDao) {
@@ -2109,6 +2353,7 @@ public class RouteResource extends BaseResource {
             boolean isCurrentPending = stepDto.getId().equals(activeStepId);
             boolean canReassignStep = stepDto.getEndDateTimestamp() == null
                     && stepDto.getType() != RouteStepType.NOTIFY
+                    && stepDto.getType() != RouteStepType.ACTIVATE_DELEGATION
                     && (isWfMgr || (stepDto.isAllowReassign() && isCurrentPending
                             && !RoutingUtil.UNASSIGNED_TARGET_ID.equals(stepDto.getTargetId())
                             && targetIdList.contains(stepDto.getTargetId())));
@@ -2857,7 +3102,7 @@ public class RouteResource extends BaseResource {
     }
 
     private static final java.util.Set<String> ALLOWED_FINISHED_TRANSITIONS = java.util.Set.of(
-            "APPROVED", "VALIDATED", "REJECTED", "CANCELLED", "SKIPPED", "NOTIFIED"
+            "APPROVED", "VALIDATED", "REJECTED", "CANCELLED", "SKIPPED", "NOTIFIED", "ACTIVATED"
     );
 
     /**

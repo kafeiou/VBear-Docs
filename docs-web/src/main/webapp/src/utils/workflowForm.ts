@@ -617,6 +617,33 @@ export function formatStepComment(
   if (comment === 'AUTO_SKIPPED_PARALLEL_ANY') {
     return t('workflow_center.auto_skipped_parallel_any')
   }
+  if (comment === 'AUTO_DELEGATION_SKIPPED_NO_DELEGATE') {
+    return t('workflow_center.auto_del_skipped_no_delegate')
+  }
+  if (comment === 'AUTO_DELEGATION_SKIPPED_NO_DATE') {
+    return t('workflow_center.auto_del_skipped_no_date')
+  }
+  if (comment === 'AUTO_DELEGATION_SKIPPED_ADMIN') {
+    return t('workflow_center.auto_del_skipped_admin')
+  }
+  if (comment.startsWith('AUTO_DELEGATION_SKIPPED_NOT_LISTED|')) {
+    const rawUser = comment.slice('AUTO_DELEGATION_SKIPPED_NOT_LISTED|'.length).trim()
+    const user = formatUserDisplay ? formatUserDisplay(rawUser) : rawUser
+    return t('workflow_center.auto_del_skipped_not_listed', { user })
+  }
+  if (comment.startsWith('AUTO_DELEGATION_ACTIVATED|')) {
+    const rest = comment.slice('AUTO_DELEGATION_ACTIVATED|'.length)
+    const sep = rest.indexOf('|')
+    const csvUsers = sep >= 0 ? rest.slice(0, sep) : rest
+    const period = sep >= 0 ? rest.slice(sep + 1) : ''
+    const users = csvUsers
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .map((u) => (formatUserDisplay ? formatUserDisplay(u) : u))
+      .join(', ')
+    return t('workflow_center.auto_del_activated', { users, period })
+  }
   if (comment.startsWith('[Proxy: ')) {
     const closeIdx = comment.indexOf(']')
     if (closeIdx > 8) {

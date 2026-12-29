@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Benachrichtigen"
+        "type_notify": "Benachrichtigen",
+        "type_activate_delegation": "Vertretung automatisch aktivieren",
+        "delegation_need_prior_approval": "Dieser Systemschritt darf nicht an Position 1 stehen. Zuvor ist mindestens ein Prüf- oder Genehmigungsschritt erforderlich.",
+        "delegation_step_hint": "Nach erfolgreichem Abschluss der vorherigen Schritte aktiviert das System automatisch die vorkonfigurierten Vertreter des Antragstellers und überschreibt den Zeitraum. Fehlt ein Vertreter, wird der Schritt protokolliert übersprungen.",
+        "delegation_date_field_label": "Gebundenes Zeitraumfeld (Datums-/Zeitbereich)",
+        "delegation_date_field_placeholder": "Datumsbereich-Feld auswählen",
+        "delegation_date_field_empty": "Bitte zuerst mindestens ein Datums- oder Zeitbereichsfeld im Formular anlegen.",
+        "delegation_user_field_label": "Gebundenes Vertreter-Feld (Optional, Benutzerauswahl)",
+        "delegation_user_field_hint": "Leer lassen, um alle vorkonfigurierten Vertreter zu aktivieren; bei Auswahl wird nur diese Person aktiviert (sofern bereits hinterlegt).",
+        "delegation_user_all": "(Alle vorkonfigurierten Vertreter)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Validierung",
     "APPROVE": "Genehmigung",
-    "NOTIFY": "Benachrichtigen"
+    "NOTIFY": "Benachrichtigen",
+    "ACTIVATE_DELEGATION": "Auto-Vertretung"
   },
   "workflow_transition": {
     "APPROVED": "Genehmigt",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Validiert",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Benachrichtigt"
+    "NOTIFIED": "Benachrichtigt",
+    "ACTIVATED": "Vertretung aktiviert"
   },
   "validation": {
     "required": "Erforderlich",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Workflow löschen",
     "delete_route_confirm_title": "Diesen Workflow löschen?",
     "delete_route_confirm_message": "Dadurch werden der Workflow und sein Freigabeverlauf entfernt (das Originaldokument bleibt erhalten). Fortfahren?",
-    "delete_route_success": "Workflow gelöscht"
+    "delete_route_success": "Workflow gelöscht",
+    "status_activated": "Vertretung aktiviert",
+    "auto_del_activated": "Vertretung automatisch aktiviert: {users} ({period})",
+    "auto_del_skipped_no_delegate": "Automatisch übersprungen (kein Vertreter konfiguriert)",
+    "auto_del_skipped_not_listed": "Automatisch übersprungen ({user} ist nicht als Vertreter hinterlegt)",
+    "auto_del_skipped_no_date": "Automatisch übersprungen (kein gültiger Zeitraum angegeben)",
+    "auto_del_skipped_admin": "Automatisch übersprungen (Administratoren oder deaktivierte Konten ausgeschlossen)"
   },
   "workflow_form": {
     "init_fields_title": "Start-Formularfelder (optional)",
@@ -2202,7 +2219,8 @@
     "waiting": "Wartend",
     "read": "Gelesen",
     "unread": "Ungelesen",
-    "read_progress": "Gelesen {read}/{total}"
+    "read_progress": "Gelesen {read}/{total}",
+    "system_auto_delegation": "Systemautomatik (Vertreter des Antragstellers)"
   },
   "notifications": {
     "title": "Benachrichtigungen",

@@ -130,6 +130,28 @@
       }
     },
     {
+      "type": "ACTIVATE_DELEGATION",
+      "name": "Activar delegación automáticamente",
+      "allow_upload": false,
+      "require_upload": false,
+      "skip_if_same_as_previous": false,
+      "form_fields": [],
+      "transitions": [
+        {
+          "name": "ACTIVATED",
+          "actions": []
+        }
+      ],
+      "target": {
+        "type": "INITIATOR",
+        "name": "INITIATOR"
+      },
+      "delegation_config": {
+        "date_range_field": "leave_period",
+        "delegate_user_field": "deputy"
+      }
+    },
+    {
       "type": "NOTIFY",
       "name": "Aviso de aprobación (Suplente)",
       "allow_upload": false,

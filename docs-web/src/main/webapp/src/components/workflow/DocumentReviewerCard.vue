@@ -265,7 +265,7 @@ async function onActionClick(transition: 'VALIDATED' | 'APPROVED' | 'REJECTED') 
       }
       for (let j = lastRejectIdx + 1; j < curIdx; j++) {
         const cand = active.steps[j]
-        if (!cand.end_date || cand.type === 'NOTIFY') continue
+        if (!cand.end_date || cand.type === 'NOTIFY' || cand.type === 'ACTIVATE_DELEGATION') continue
         if (cand.target?.type === 'USER' && cand.target.name === currentUsername) {
           continue
         }

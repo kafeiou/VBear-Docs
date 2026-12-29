@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "随机生成密钥",
         "webhook_api_only": "仅限通过外部 API 发起的单据才触发 Webhook 回调",
         "webhook_help": "审批变动后异步推送完整快照 JSON，失败自动重试 3 次（10秒/60秒/300秒）。导入流程 JSON 时会自动清空 Webhook URL 与密钥。",
-        "type_notify": "通知"
+        "type_notify": "通知",
+        "type_activate_delegation": "自动启用职务代理",
+        "delegation_need_prior_approval": "此系统关卡不可设于第 1 关，前方至少须包含 1 个「检查」或「核准」关卡，以确保经审核通过后才自动启用代理。",
+        "delegation_step_hint": "当前方关卡审核通过后，系统将依绑定的日期区间自动启用发起人「已预先设置」的职务代理人并覆盖代理起止时间；若未设置代理人（或指定对象不在名单内），系统将自动跳过并于历程注记，绝不会凭空创建新代理关系。",
+        "delegation_date_field_label": "绑定代理期间字段（日期区间／日期时间区间）",
+        "delegation_date_field_placeholder": "请选择发起表单或前关的日期区间字段",
+        "delegation_date_field_empty": "请先在发起表单或前关添加至少 1 个「日期区间」或「日期时间区间」字段。",
+        "delegation_user_field_label": "绑定指定代理人字段（选填，人员单选）",
+        "delegation_user_field_hint": "未选择时将启用发起人所有已设置的有效代理人；选择人员字段时仅启用该指定人员（且该人员须已在发起人的代理人名单内）。",
+        "delegation_user_all": "（全部已设置的代理人）"
       },
       "export_json": "导出 JSON",
       "import_json": "导入 JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "验证",
     "APPROVE": "批准",
-    "NOTIFY": "通知"
+    "NOTIFY": "通知",
+    "ACTIVATE_DELEGATION": "自动启用代理"
   },
   "workflow_transition": {
     "APPROVED": "批准",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "验证",
     "CANCELLED": "已取消",
     "SKIPPED": "已略过",
-    "NOTIFIED": "已通知"
+    "NOTIFIED": "已通知",
+    "ACTIVATED": "已启用代理"
   },
   "validation": {
     "required": "必填",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "删除流程",
     "delete_route_confirm_title": "确定要删除此工作流？",
     "delete_route_confirm_message": "此操作将永久移除该笔工作流与签核记录（原文件会完整保留），确定要继续吗？",
-    "delete_route_success": "已删除工作流"
+    "delete_route_success": "已删除工作流",
+    "status_activated": "已启用代理",
+    "auto_del_activated": "系统自动启用职务代理人：{users}（{period}）",
+    "auto_del_skipped_no_delegate": "系统自动跳过（发起人尚未设置有效代理人）",
+    "auto_del_skipped_not_listed": "系统自动跳过（指定对象 {user} 非发起人预先设置的代理人）",
+    "auto_del_skipped_no_date": "系统自动跳过（表单未填写有效的代理日期区间）",
+    "auto_del_skipped_admin": "系统自动跳过（管理员或停用账号不适用自动代理）"
   },
   "workflow_form": {
     "init_fields_title": "发起表单组件（选填）",
@@ -2202,7 +2219,8 @@
     "waiting": "等待中",
     "read": "已读",
     "unread": "未读",
-    "read_progress": "已读 {read}/{total}"
+    "read_progress": "已读 {read}/{total}",
+    "system_auto_delegation": "系统自动启用（发起人代理人）"
   },
   "notifications": {
     "title": "站内通知",

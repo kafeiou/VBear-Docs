@@ -79,20 +79,37 @@ const directory = useDirectoryStore()
 const suggestions = ref<SelectedTarget[]>([])
 const innerValue = ref<SelectedTarget | string | null>(props.modelValue ?? null)
 
+function isSameTarget(
+  a: SelectedTarget | string | null | undefined,
+  b: SelectedTarget | string | null | undefined,
+): boolean {
+  if (!a && !b) return true
+  if (!a || !b) return false
+  if (typeof a === 'object' && typeof b === 'object') {
+    return a.type === b.type && a.name === b.name
+  }
+  return a === b
+}
+
 watch(
   () => props.modelValue,
   (val) => {
-    innerValue.value = val ?? null
+    const next = val ?? null
+    if (!isSameTarget(innerValue.value, next)) {
+      innerValue.value = next
+    }
   },
 )
 
 watch(innerValue, (val) => {
   if (val && typeof val === 'object') {
-    if (!props.clearOnSelect) {
+    if (!props.clearOnSelect && !isSameTarget(props.modelValue, val)) {
       emit('update:modelValue', val)
     }
   } else if (!val) {
-    emit('update:modelValue', null)
+    if (props.modelValue !== null && props.modelValue !== undefined) {
+      emit('update:modelValue', null)
+    }
   }
 })
 
@@ -203,11 +220,13 @@ async function onComplete(event: { query: string }) {
 function onItemSelect(event: { value: SelectedTarget }) {
   emit('select', event.value)
   if (props.clearOnSelect) {
-    emit('update:modelValue', null)
+    if (props.modelValue !== null && props.modelValue !== undefined) {
+      emit('update:modelValue', null)
+    }
     void nextTick(() => {
       innerValue.value = null
     })
-  } else {
+  } else if (!isSameTarget(props.modelValue, event.value)) {
     emit('update:modelValue', event.value)
   }
 }

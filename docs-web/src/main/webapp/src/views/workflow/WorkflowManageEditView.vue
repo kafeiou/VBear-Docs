@@ -127,6 +127,7 @@ const stepTypeOptions = computed(() => [
   { value: 'VALIDATE' as const, label: t('settings.workflow.edit.type_validate') },
   { value: 'APPROVE' as const, label: t('settings.workflow.edit.type_approve') },
   { value: 'NOTIFY' as const, label: t('settings.workflow.edit.type_notify') },
+  { value: 'ACTIVATE_DELEGATION' as const, label: t('settings.workflow.edit.type_activate_delegation') },
 ])
 
 const targetModeOptions = computed(() => [
@@ -216,7 +217,9 @@ const actionTypeOptions = computed(() => [
   { value: 'REMOVE_TAG' as const, label: t('action_type.REMOVE_TAG') },
 ])
 
-function defaultTransitionsForType(type: 'VALIDATE' | 'APPROVE' | 'NOTIFY'): StepTransition[] {
+function defaultTransitionsForType(
+  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | 'ACTIVATE_DELEGATION',
+): StepTransition[] {
   if (type === 'APPROVE') {
     return [
       { name: 'APPROVED', actions: [] },
@@ -225,6 +228,9 @@ function defaultTransitionsForType(type: 'VALIDATE' | 'APPROVE' | 'NOTIFY'): Ste
   }
   if (type === 'NOTIFY') {
     return [{ name: 'NOTIFIED', actions: [] }]
+  }
+  if (type === 'ACTIVATE_DELEGATION') {
+    return [{ name: 'ACTIVATED', actions: [] }]
   }
   return [{ name: 'VALIDATED', actions: [] }]
 }
@@ -283,8 +289,14 @@ function hydrateTarget(
 }
 
 function hydrateStep(raw: Partial<RouteModelStep>): RouteModelStep {
-  const stepType: 'VALIDATE' | 'APPROVE' | 'NOTIFY' =
-    raw.type === 'APPROVE' ? 'APPROVE' : raw.type === 'NOTIFY' ? 'NOTIFY' : 'VALIDATE'
+  const stepType: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | 'ACTIVATE_DELEGATION' =
+    raw.type === 'APPROVE'
+      ? 'APPROVE'
+      : raw.type === 'NOTIFY'
+        ? 'NOTIFY'
+        : raw.type === 'ACTIVATE_DELEGATION'
+          ? 'ACTIVATE_DELEGATION'
+          : 'VALIDATE'
   const transitions =
     Array.isArray(raw.transitions) && raw.transitions.length > 0
       ? raw.transitions.map((tr) => ({
@@ -297,12 +309,17 @@ function hydrateStep(raw: Partial<RouteModelStep>): RouteModelStep {
     type: stepType,
     name: raw.name || '',
     target: hydrateTarget(raw.target, raw),
-    allow_upload: Boolean(raw.allow_upload || raw.require_upload),
-    require_upload: Boolean(raw.require_upload),
-    skip_if_same_as_previous: Boolean(raw.skip_if_same_as_previous),
-    skip_if_unassigned: Boolean(raw.skip_if_unassigned),
-    allow_reject: raw.allow_reject !== undefined ? Boolean(raw.allow_reject) : stepType === 'APPROVE',
-    allow_reassign: Boolean(raw.allow_reassign),
+    allow_upload: stepType === 'ACTIVATE_DELEGATION' ? false : Boolean(raw.allow_upload || raw.require_upload),
+    require_upload: stepType === 'ACTIVATE_DELEGATION' ? false : Boolean(raw.require_upload),
+    skip_if_same_as_previous: stepType === 'ACTIVATE_DELEGATION' ? false : Boolean(raw.skip_if_same_as_previous),
+    skip_if_unassigned: stepType === 'ACTIVATE_DELEGATION' ? false : Boolean(raw.skip_if_unassigned),
+    allow_reject:
+      stepType === 'ACTIVATE_DELEGATION'
+        ? false
+        : raw.allow_reject !== undefined
+          ? Boolean(raw.allow_reject)
+          : stepType === 'APPROVE',
+    allow_reassign: stepType === 'ACTIVATE_DELEGATION' ? false : Boolean(raw.allow_reassign),
     step_condition: rawCond
       ? {
           logic: rawCond.logic === 'OR' ? 'OR' : 'AND',
@@ -311,20 +328,30 @@ function hydrateStep(raw: Partial<RouteModelStep>): RouteModelStep {
             : [],
         }
       : null,
-    target_rules: Array.isArray(raw.target_rules)
-      ? raw.target_rules.map((tr) => ({
-          condition: {
-            logic: tr.condition?.logic === 'OR' ? 'OR' : 'AND',
-            clauses: Array.isArray(tr.condition?.clauses)
-              ? tr.condition.clauses.map((r) => ({ ...r }))
-              : [],
-          },
-          target: hydrateTarget(tr.target),
-        }))
-      : [],
-    form_fields: Array.isArray(raw.form_fields)
-      ? JSON.parse(JSON.stringify(raw.form_fields))
-      : [],
+    target_rules:
+      stepType === 'ACTIVATE_DELEGATION'
+        ? []
+        : Array.isArray(raw.target_rules)
+          ? raw.target_rules.map((tr) => ({
+              condition: {
+                logic: tr.condition?.logic === 'OR' ? 'OR' : 'AND',
+                clauses: Array.isArray(tr.condition?.clauses)
+                  ? tr.condition.clauses.map((r) => ({ ...r }))
+                  : [],
+              },
+              target: hydrateTarget(tr.target),
+            }))
+          : [],
+    form_fields:
+      stepType === 'ACTIVATE_DELEGATION'
+        ? []
+        : Array.isArray(raw.form_fields)
+          ? JSON.parse(JSON.stringify(raw.form_fields))
+          : [],
+    delegation_config: {
+      date_range_field: raw.delegation_config?.date_range_field || '',
+      delegate_user_field: raw.delegation_config?.delegate_user_field || '',
+    },
     transitions,
   }
 }
@@ -353,7 +380,11 @@ function moveStep(idx: number, delta: number) {
   steps.value.splice(target, 0, item)
 }
 
-function onStepTypeChange(step: RouteModelStep, newType: 'VALIDATE' | 'APPROVE' | 'NOTIFY') {
+function onStepTypeChange(
+  step: RouteModelStep,
+  newType: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | 'ACTIVATE_DELEGATION',
+  stepIdx: number,
+) {
   step.type = newType
   step.transitions = defaultTransitionsForType(newType)
   if (newType === 'APPROVE') {
@@ -363,6 +394,27 @@ function onStepTypeChange(step: RouteModelStep, newType: 'VALIDATE' | 'APPROVE' 
     step.allow_upload = false
     step.require_upload = false
     step.form_fields = []
+  } else if (newType === 'ACTIVATE_DELEGATION') {
+    step.allow_reject = false
+    step.allow_upload = false
+    step.require_upload = false
+    step.allow_reassign = false
+    step.skip_if_same_as_previous = false
+    step.skip_if_unassigned = false
+    step.form_fields = []
+    step.target_rules = []
+    if (!step.delegation_config) {
+      step.delegation_config = { date_range_field: '', delegate_user_field: '' }
+    }
+    if (!step.delegation_config.date_range_field) {
+      const dateFields = getAvailableDateRangeFields(stepIdx)
+      if (dateFields.length > 0) {
+        step.delegation_config.date_range_field = dateFields[0].key
+      }
+    }
+    if (!step.name.trim()) {
+      step.name = t('settings.workflow.edit.type_activate_delegation')
+    }
   } else {
     step.allow_reject = false
   }
@@ -394,9 +446,10 @@ function getStaticTargetModel(target: StepTargetConfig): SelectedTarget | null {
 
 function setStaticTargetModel(target: StepTargetConfig, sel: SelectedTarget | null) {
   if (sel) {
+    if (target.type === sel.type && target.name === sel.name) return
     target.type = sel.type
     target.name = sel.name
-  } else {
+  } else if (target.name) {
     target.name = ''
   }
 }
@@ -413,6 +466,44 @@ function getAvailableFormUserFields(stepIdx: number): WorkflowFormField[] {
     }
   }
   return out
+}
+
+function getAvailableDateRangeFields(stepIdx: number): WorkflowFormField[] {
+  const out: WorkflowFormField[] = []
+  const seen = new Set<string>()
+  const pushIfRange = (f: WorkflowFormField) => {
+    if ((f.type === 'DATE_RANGE' || f.type === 'DATETIME_RANGE') && f.key && !seen.has(f.key)) {
+      seen.add(f.key)
+      out.push(f)
+    }
+  }
+  for (const f of mainFormFields.value) pushIfRange(f)
+  for (let i = 0; i < stepIdx; i++) {
+    for (const f of steps.value[i]?.form_fields || []) pushIfRange(f)
+  }
+  return out
+}
+
+function getDelegateUserFieldOptions(stepIdx: number): Array<{ key: string; label: string }> {
+  const opts: Array<{ key: string; label: string }> = [
+    { key: '', label: t('settings.workflow.edit.delegation_user_all') },
+  ]
+  const seen = new Set<string>()
+  for (const f of getAvailableFormUserFields(stepIdx)) {
+    if (!seen.has(f.key)) {
+      seen.add(f.key)
+      opts.push({ key: f.key, label: `${f.label || f.key} (${f.key})` })
+    }
+  }
+  return opts
+}
+
+function hasPriorSigningStep(stepIdx: number): boolean {
+  for (let i = 0; i < stepIdx; i++) {
+    const st = steps.value[i]?.type
+    if (st === 'APPROVE' || st === 'VALIDATE') return true
+  }
+  return false
 }
 
 function getAvailableFormTargetFields(stepIdx: number): WorkflowFormField[] {
@@ -710,8 +801,14 @@ function cleanFormFields(fields: WorkflowFormField[]): WorkflowFormField[] {
 
 const canSave = computed(() => {
   if (!form.name.trim() || steps.value.length === 0) return false
-  for (const s of steps.value) {
+  for (let idx = 0; idx < steps.value.length; idx++) {
+    const s = steps.value[idx]
     if (!s.name.trim()) return false
+    if (s.type === 'ACTIVATE_DELEGATION') {
+      if (!hasPriorSigningStep(idx)) return false
+      if (!s.delegation_config?.date_range_field?.trim()) return false
+      continue
+    }
     const mode = s.target.mode || 'STATIC'
     if (mode === 'STATIC' && !s.target.name) return false
     if (mode === 'GROUP_MANAGER' && !s.target.group_name) return false
@@ -729,6 +826,37 @@ async function handleSave() {
   try {
     const serializedSteps = steps.value.map((s, idx) => {
       const cond = serializeCondition(s.step_condition)
+
+      if (s.type === 'ACTIVATE_DELEGATION') {
+        const delCfg: Record<string, string> = {
+          date_range_field: (s.delegation_config?.date_range_field || '').trim(),
+        }
+        const optUserField = (s.delegation_config?.delegate_user_field || '').trim()
+        if (optUserField) {
+          delCfg.delegate_user_field = optUserField
+        }
+        const delStepObj: Record<string, unknown> = {
+          type: 'ACTIVATE_DELEGATION',
+          name: s.name.trim(),
+          target: { type: 'INITIATOR', name: 'INITIATOR' },
+          delegation_config: delCfg,
+          allow_upload: false,
+          require_upload: false,
+          skip_if_same_as_previous: false,
+          skip_if_unassigned: false,
+          allow_reject: false,
+          allow_reassign: false,
+          transitions: (s.transitions || defaultTransitionsForType('ACTIVATE_DELEGATION')).map((tr) => ({
+            name: tr.name,
+            actions: (tr.actions || []).map((a) =>
+              a.type === 'PROCESS_FILES' ? { type: a.type } : { type: a.type, tag: a.tag || '' },
+            ),
+          })),
+        }
+        if (cond) delStepObj.step_condition = cond
+        return delStepObj
+      }
+
       const targetRules = (s.target_rules || [])
         .map((tr) => {
           const c = serializeCondition(tr.condition)
@@ -1198,8 +1326,9 @@ onMounted(() => {
               option-label="label"
               option-value="value"
               size="small"
-              style="width: 145px;"
-              @update:model-value="(v) => onStepTypeChange(step, v)"
+              style="width: 195px;"
+              data-testid="wf-step-type-select"
+              @update:model-value="(v) => onStepTypeChange(step, v, sIdx)"
             />
             <InputText
               v-model="step.name"
@@ -1243,8 +1372,49 @@ onMounted(() => {
             </div>
           </div>
 
+          <!-- ACTIVATE_DELEGATION System Step Configuration -->
+          <div v-if="step.type === 'ACTIVATE_DELEGATION'" class="wf-delegation-panel" data-testid="wf-delegation-config-panel">
+            <Message v-if="!hasPriorSigningStep(sIdx)" severity="error" :closable="false">
+              {{ t('settings.workflow.edit.delegation_need_prior_approval') }}
+            </Message>
+            <div class="wf-delegation-hint">
+              <i class="pi pi-bolt" />
+              <span>{{ t('settings.workflow.edit.delegation_step_hint') }}</span>
+            </div>
+            <div v-if="step.delegation_config" class="wf-delegation-grid">
+              <div class="wf-field">
+                <label>{{ t('settings.workflow.edit.delegation_date_field_label') }} *</label>
+                <Select
+                  v-if="getAvailableDateRangeFields(sIdx).length > 0"
+                  v-model="step.delegation_config.date_range_field"
+                  :options="getAvailableDateRangeFields(sIdx)"
+                  option-label="label"
+                  option-value="key"
+                  :placeholder="t('settings.workflow.edit.delegation_date_field_placeholder')"
+                  size="small"
+                  data-testid="wf-delegation-date-field"
+                />
+                <span v-else class="wf-warn-inline">
+                  {{ t('settings.workflow.edit.delegation_date_field_empty') }}
+                </span>
+              </div>
+              <div class="wf-field">
+                <label>{{ t('settings.workflow.edit.delegation_user_field_label') }}</label>
+                <Select
+                  v-model="step.delegation_config.delegate_user_field"
+                  :options="getDelegateUserFieldOptions(sIdx)"
+                  option-label="label"
+                  option-value="key"
+                  size="small"
+                  data-testid="wf-delegation-user-field"
+                />
+                <span class="wf-muted-sm">{{ t('settings.workflow.edit.delegation_user_field_hint') }}</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Target Configuration (7 Modes) -->
-          <div class="wf-step-target">
+          <div v-else class="wf-step-target">
             <Select
               v-model="step.target.mode"
               :options="targetModeOptions"
@@ -1362,7 +1532,7 @@ onMounted(() => {
           </div>
 
           <!-- Step Flags -->
-          <div class="wf-step-flags">
+          <div v-if="step.type !== 'ACTIVATE_DELEGATION'" class="wf-step-flags">
             <label class="wf-inline-check">
               <Checkbox
                 :model-value="Boolean(step.allow_upload)"
@@ -1480,7 +1650,7 @@ onMounted(() => {
                 </div>
 
                 <!-- Target Override Rules -->
-                <div class="wf-cond-block">
+                <div v-if="step.type !== 'ACTIVATE_DELEGATION'" class="wf-cond-block">
                   <div class="wf-cond-head">
                     <strong>{{ t('settings.workflow.edit.target_rules_label') }}</strong>
                     <Button
@@ -1621,7 +1791,7 @@ onMounted(() => {
           </div>
 
           <!-- Step-specific Form Fields -->
-          <div class="wf-step-sub">
+          <div v-if="step.type !== 'ACTIVATE_DELEGATION'" class="wf-step-sub">
             <WorkflowFormBuilder
               :model-value="step.form_fields || []"
               title-key="workflow_form.step_fields_title"
@@ -2209,5 +2379,39 @@ onMounted(() => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.wf-delegation-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1.5px dashed #0d9488;
+  background: rgba(13, 148, 136, 0.06);
+}
+
+.wf-delegation-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #0f766e;
+}
+
+:global(html.dark-mode) .wf-delegation-panel {
+  border-color: #2dd4bf;
+  background: rgba(13, 148, 136, 0.14);
+}
+
+:global(html.dark-mode) .wf-delegation-hint {
+  color: #5eead4;
+}
+
+.wf-delegation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
 }
 </style>

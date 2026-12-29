@@ -19,5 +19,11 @@ public enum RouteStepType {
     /**
      * Notification-only step (no signing required; auto-notifies and immediately advances).
      */
-    NOTIFY
+    NOTIFY,
+
+    /**
+     * System automatic step that activates the initiator's pre-configured delegate(s)
+     * for the workflow's date range upon approval, or auto-skips if no delegate is configured.
+     */
+    ACTIVATE_DELEGATION
 }

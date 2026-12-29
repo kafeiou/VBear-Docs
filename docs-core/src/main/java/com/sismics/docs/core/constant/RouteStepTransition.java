@@ -34,5 +34,10 @@ public enum RouteStepTransition {
     /**
      * Route step notification sent (non-blocking NOTIFY step).
      */
-    NOTIFIED
+    NOTIFIED,
+
+    /**
+     * Route step automatically activated user delegation(s) (non-blocking ACTIVATE_DELEGATION step).
+     */
+    ACTIVATED
 }

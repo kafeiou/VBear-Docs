@@ -277,6 +277,7 @@ public class RouteModelResource extends BaseResource {
         GroupDao groupDao = new GroupDao();
         java.util.Set<String> userPickerFieldKeys = new java.util.HashSet<>();
         java.util.Set<String> targetPickerFieldKeys = new java.util.HashSet<>();
+        java.util.Set<String> dateRangeFieldKeys = new java.util.HashSet<>();
         JsonArray initFieldsArr = WorkflowFormUtil.parseArrayOrEmpty(normalizedFormFields);
         for (int fi = 0; fi < initFieldsArr.size(); fi++) {
             JsonObject f = initFieldsArr.getJsonObject(fi);
@@ -285,6 +286,8 @@ public class RouteModelResource extends BaseResource {
                 userPickerFieldKeys.add(f.getString("key", ""));
             } else if ("TARGET_PICKER".equals(fType)) {
                 targetPickerFieldKeys.add(f.getString("key", ""));
+            } else if ("DATE_RANGE".equals(fType) || "DATETIME_RANGE".equals(fType)) {
+                dateRangeFieldKeys.add(f.getString("key", ""));
             }
         }
 
@@ -307,7 +310,8 @@ public class RouteModelResource extends BaseResource {
                             && !"target_rules".equals(key)
                             && !"multi_mode".equals(key)
                             && !"parallel_mode".equals(key)
-                            && !"group_expand_mode".equals(key)) {
+                            && !"group_expand_mode".equals(key)
+                            && !"delegation_config".equals(key)) {
                         throw new ClientException("ValidationError", "Steps data not valid");
                     }
                 }
@@ -385,8 +389,10 @@ public class RouteModelResource extends BaseResource {
 
                 // Target
                 JsonObject target = step.getJsonObject("target");
-                validateStepTargetObject(target, userPickerFieldKeys, targetPickerFieldKeys, userDao, groupDao);
-                validateMultiTargetOptions(step);
+                if (type != RouteStepType.ACTIVATE_DELEGATION) {
+                    validateStepTargetObject(target, userPickerFieldKeys, targetPickerFieldKeys, userDao, groupDao);
+                    validateMultiTargetOptions(step);
+                }
 
                 // Conditional step_condition & target_rules
                 if (step.containsKey("step_condition") && !step.isNull("step_condition")) {
@@ -433,7 +439,7 @@ public class RouteModelResource extends BaseResource {
                     }
                 }
 
-                // Register this step's own USER_PICKER / TARGET_PICKER keys so subsequent steps may reference them
+                // Register this step's own USER_PICKER / TARGET_PICKER / DATE_RANGE / DATETIME_RANGE keys so subsequent steps may reference them
                 if (step.containsKey("form_fields") && !step.isNull("form_fields") && step.get("form_fields").getValueType() == JsonValue.ValueType.ARRAY) {
                     JsonArray stepFf = step.getJsonArray("form_fields");
                     for (int sfi = 0; sfi < stepFf.size(); sfi++) {
@@ -443,6 +449,8 @@ public class RouteModelResource extends BaseResource {
                             userPickerFieldKeys.add(sf.getString("key", ""));
                         } else if ("TARGET_PICKER".equals(sfType)) {
                             targetPickerFieldKeys.add(sf.getString("key", ""));
+                        } else if ("DATE_RANGE".equals(sfType) || "DATETIME_RANGE".equals(sfType)) {
+                            dateRangeFieldKeys.add(sf.getString("key", ""));
                         }
                     }
                 }
@@ -450,7 +458,49 @@ public class RouteModelResource extends BaseResource {
                 // Transitions
                 List<RouteStepTransition> transitionsNames = Lists.newArrayList();
                 JsonArray transitions = step.getJsonArray("transitions");
-                if (type == RouteStepType.NOTIFY) {
+                if (type == RouteStepType.ACTIVATE_DELEGATION) {
+                    if (signingStepCount == 0) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps must be placed after at least one APPROVE or VALIDATE step");
+                    }
+                    if (Boolean.TRUE.equals(allowRejectVal)) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps cannot enable allow_reject");
+                    }
+                    if (requireUpload || allowUpload) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps cannot enable file upload");
+                    }
+                    if (step.containsKey("form_fields") && !step.isNull("form_fields")
+                            && step.get("form_fields").getValueType() == JsonValue.ValueType.ARRAY
+                            && !step.getJsonArray("form_fields").isEmpty()) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps cannot define form_fields");
+                    }
+                    if (step.containsKey("target_rules") && !step.isNull("target_rules")
+                            && step.get("target_rules").getValueType() == JsonValue.ValueType.ARRAY
+                            && !step.getJsonArray("target_rules").isEmpty()) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps cannot define target_rules");
+                    }
+                    if ("FORM_TARGETS".equals(target.getString("type", ""))) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps cannot be placed in a parallel countersign group");
+                    }
+                    if (!step.containsKey("delegation_config") || step.isNull("delegation_config")
+                            || step.get("delegation_config").getValueType() != JsonValue.ValueType.OBJECT) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION step requires delegation_config");
+                    }
+                    JsonObject delCfg = step.getJsonObject("delegation_config");
+                    String dateRangeField = delCfg.containsKey("date_range_field") && !delCfg.isNull("date_range_field")
+                            ? delCfg.getString("date_range_field", "").trim() : "";
+                    if (dateRangeField.isEmpty() || !dateRangeFieldKeys.contains(dateRangeField)) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION step must bind a valid DATE_RANGE or DATETIME_RANGE field from initiation or prior steps");
+                    }
+                    String delegateUserField = delCfg.containsKey("delegate_user_field") && !delCfg.isNull("delegate_user_field")
+                            ? delCfg.getString("delegate_user_field", "").trim() : "";
+                    if (!delegateUserField.isEmpty() && !userPickerFieldKeys.contains(delegateUserField)) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION delegate_user_field must reference a valid USER_PICKER field from initiation or prior steps");
+                    }
+                    if (transitions.size() > 1) {
+                        throw new ClientException("ValidationError", "ACTIVATE_DELEGATION steps may have at most one transition");
+                    }
+                    transitionsNames.add(RouteStepTransition.ACTIVATED);
+                } else if (type == RouteStepType.NOTIFY) {
                     if (Boolean.TRUE.equals(allowRejectVal)) {
                         throw new ClientException("ValidationError", "NOTIFY steps cannot enable allow_reject");
                     }

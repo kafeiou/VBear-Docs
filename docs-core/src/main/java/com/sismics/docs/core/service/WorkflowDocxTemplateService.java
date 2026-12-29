@@ -897,6 +897,9 @@ public class WorkflowDocxTemplateService {
             if (isAutoSkipped) {
                 signer = skippedLabel;
                 action = skippedLabel;
+                if (step.getComment() != null && step.getComment().startsWith("AUTO_DELEGATION_SKIPPED_")) {
+                    comment = formatDelegationStepComment(step.getComment(), lang, userDao, userCache);
+                }
             } else if (!isPending) {
                 String validatorUsername = Strings.nullToEmpty(step.getValidatorUserName());
                 if (!validatorUsername.isEmpty()) {
@@ -920,7 +923,7 @@ public class WorkflowDocxTemplateService {
                 Date endDate = new Date(step.getEndDateTimestamp());
                 dateStr = dateSdf.format(endDate);
                 dtStr = dtSdf.format(endDate);
-                comment = Strings.nullToEmpty(step.getComment());
+                comment = formatDelegationStepComment(Strings.nullToEmpty(step.getComment()), lang, userDao, userCache);
             }
 
             // Full chronological loop record
@@ -1176,7 +1179,73 @@ public class WorkflowDocxTemplateService {
         return "AUTO_SKIPPED_SAME_REVIEWER".equals(comment)
                 || "AUTO_SKIPPED_NO_TARGET".equals(comment)
                 || "AUTO_SKIPPED_CONDITION".equals(comment)
-                || "AUTO_SKIPPED_PARALLEL_ANY".equals(comment);
+                || "AUTO_SKIPPED_PARALLEL_ANY".equals(comment)
+                || (comment != null && comment.startsWith("AUTO_DELEGATION_SKIPPED_"));
+    }
+
+    private static String formatDelegationStepComment(String rawComment, String lang,
+                                                      UserDao userDao, Map<String, User> userCache) {
+        if (Strings.isNullOrEmpty(rawComment)) {
+            return "";
+        }
+        String l = lang == null ? "en" : lang.toLowerCase(Locale.ROOT);
+        boolean zhTw = l.startsWith("zh_tw") || l.startsWith("zh-tw") || l.equals("zh");
+        boolean zhCn = l.startsWith("zh_cn") || l.startsWith("zh-cn");
+        boolean ja = l.startsWith("ja");
+        boolean vi = l.startsWith("vi");
+
+        if ("AUTO_DELEGATION_SKIPPED_NO_DELEGATE".equals(rawComment)) {
+            return zhTw ? "系統自動略過（發起人尚未設定有效代理人）"
+                    : zhCn ? "系统自动跳过（发起人尚未设置有效代理人）"
+                    : ja ? "自動スキップ（起票者に有効な代理人が設定されていません）"
+                    : vi ? "Tự động bỏ qua (người khởi tạo chưa thiết lập người ủy quyền hợp lệ)"
+                    : "Auto-skipped (initiator has no configured delegate)";
+        }
+        if ("AUTO_DELEGATION_SKIPPED_NO_DATE".equals(rawComment)) {
+            return zhTw ? "系統自動略過（表單未填寫有效的代理日期區間）"
+                    : zhCn ? "系统自动跳过（表单未填写有效的代理日期区间）"
+                    : ja ? "自動スキップ（有効な代理期間が入力されていません）"
+                    : vi ? "Tự động bỏ qua (chưa nhập khoảng thời gian ủy quyền hợp lệ)"
+                    : "Auto-skipped (no valid delegation date range provided)";
+        }
+        if ("AUTO_DELEGATION_SKIPPED_ADMIN".equals(rawComment)) {
+            return zhTw ? "系統自動略過（管理者或停用帳號不適用自動代理）"
+                    : zhCn ? "系统自动跳过（管理员或停用账号不适用自动代理）"
+                    : ja ? "自動スキップ（管理者または無効アカウントは対象外）"
+                    : vi ? "Tự động bỏ qua (tài khoản quản trị hoặc đã vô hiệu hóa không áp dụng)"
+                    : "Auto-skipped (administrators or inactive accounts are ineligible)";
+        }
+        if (rawComment.startsWith("AUTO_DELEGATION_SKIPPED_NOT_LISTED|")) {
+            String rawUser = rawComment.substring("AUTO_DELEGATION_SKIPPED_NOT_LISTED|".length()).trim();
+            User u = lookupUser(userDao, userCache, rawUser);
+            String display = (u != null && !Strings.isNullOrEmpty(u.getName())) ? u.getName() : rawUser;
+            return zhTw ? "系統自動略過（指定對象 " + display + " 非發起人預先設定之代理人）"
+                    : zhCn ? "系统自动跳过（指定对象 " + display + " 非发起人预先设置的代理人）"
+                    : ja ? "自動スキップ（指定された " + display + " は事前登録済みの代理人ではありません）"
+                    : vi ? "Tự động bỏ qua (" + display + " không nằm trong danh sách người ủy quyền đã thiết lập)"
+                    : "Auto-skipped (specified user " + display + " is not in initiator's pre-configured delegates)";
+        }
+        if (rawComment.startsWith("AUTO_DELEGATION_ACTIVATED|")) {
+            String rest = rawComment.substring("AUTO_DELEGATION_ACTIVATED|".length());
+            int sep = rest.indexOf('|');
+            String csvUsers = sep >= 0 ? rest.substring(0, sep) : rest;
+            String period = sep >= 0 ? rest.substring(sep + 1) : "";
+            StringBuilder formattedUsers = new StringBuilder();
+            for (String token : csvUsers.split(",")) {
+                String trimmed = token.trim();
+                if (trimmed.isEmpty()) continue;
+                if (formattedUsers.length() > 0) formattedUsers.append(", ");
+                User u = lookupUser(userDao, userCache, trimmed);
+                formattedUsers.append(u != null && !Strings.isNullOrEmpty(u.getName()) ? u.getName() : trimmed);
+            }
+            String usersStr = formattedUsers.toString();
+            return zhTw ? "系統自動啟用職務代理人：" + usersStr + "（" + period + "）"
+                    : zhCn ? "系统自动启用职务代理人：" + usersStr + "（" + period + "）"
+                    : ja ? "代理人を自動有効化しました：" + usersStr + "（" + period + "）"
+                    : vi ? "Đã tự động kích hoạt người ủy quyền: " + usersStr + " (" + period + ")"
+                    : "Auto-activated delegate(s): " + usersStr + " (" + period + ")";
+        }
+        return rawComment;
     }
 
     private static User lookupUser(UserDao userDao, Map<String, User> cache, String username) {
@@ -1254,6 +1323,10 @@ public class WorkflowDocxTemplateService {
                 return zhTw ? "退回" : zhCn ? "退回" : ja ? "差戻し" : vi ? "Trả lại" : "Returned";
             case "CANCELLED":
                 return zhTw ? "取消" : zhCn ? "取消" : ja ? "キャンセル" : vi ? "Hủy" : "Cancelled";
+            case "ACTIVATED":
+                return zhTw ? "已啟用代理" : zhCn ? "已启用代理" : ja ? "代理有効化済" : vi ? "Đã kích hoạt đại diện" : "Delegation Activated";
+            case "NOTIFIED":
+                return zhTw ? "已通知" : zhCn ? "已通知" : ja ? "通知済" : vi ? "Đã thông báo" : "Notified";
             default:
                 return t;
         }

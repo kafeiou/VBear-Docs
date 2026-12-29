@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "隨機產生密鑰",
         "webhook_api_only": "僅限透過外部 API 發起的單據才觸發 Webhook 回呼",
         "webhook_help": "於簽核異動後非同步推送完整快照 JSON，失敗自動重試 3 次（10秒／60秒／300秒）。匯入流程 JSON 時會自動清空 Webhook URL 與密鑰。",
-        "type_notify": "通知"
+        "type_notify": "通知",
+        "type_activate_delegation": "自動啟用職務代理",
+        "delegation_need_prior_approval": "此系統關卡不可設於第 1 關，前方至少須包含 1 個「檢查」或「核准」關卡，以確保經審核通過後才自動啟用代理。",
+        "delegation_step_hint": "當前方關卡審核通過後，系統將依綁定的日期區間自動啟用發起人「已預先設定」的職務代理人並覆寫代理起訖時間；若未設定代理人（或指定對象不在名單內），系統將自動略過並於歷程註記，絕不會憑空建立新代理關係。",
+        "delegation_date_field_label": "綁定代理期間欄位（日期區間／日期時間區間）",
+        "delegation_date_field_placeholder": "請選擇發起表單或前關之日期區間欄位",
+        "delegation_date_field_empty": "請先於發起表單或前關新增至少 1 個「日期區間」或「日期時間區間」欄位。",
+        "delegation_user_field_label": "綁定指定代理人欄位（選填，人員單選）",
+        "delegation_user_field_hint": "未選擇時將啟用發起人所有已設定的有效代理人；選擇人員欄位時僅啟用該指定人員（且該人員須已在發起人的代理人名單內）。",
+        "delegation_user_all": "（全部已設定之代理人）"
       },
       "export_json": "匯出 JSON",
       "import_json": "匯入 JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "檢查",
     "APPROVE": "核准",
-    "NOTIFY": "通知"
+    "NOTIFY": "通知",
+    "ACTIVATE_DELEGATION": "自動啟用代理"
   },
   "workflow_transition": {
     "APPROVED": "核准",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "確認",
     "CANCELLED": "已取消",
     "SKIPPED": "已略過",
-    "NOTIFIED": "已通知"
+    "NOTIFIED": "已通知",
+    "ACTIVATED": "已啟用代理"
   },
   "validation": {
     "required": "必填",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "刪除流程",
     "delete_route_confirm_title": "確定要刪除此工作流程？",
     "delete_route_confirm_message": "此操作將永久移除該筆工作流程與簽核紀錄（原文件會完整保留），確定要繼續嗎？",
-    "delete_route_success": "已刪除工作流程"
+    "delete_route_success": "已刪除工作流程",
+    "status_activated": "已啟用代理",
+    "auto_del_activated": "系統自動啟用職務代理人：{users}（{period}）",
+    "auto_del_skipped_no_delegate": "系統自動略過（發起人尚未設定有效代理人）",
+    "auto_del_skipped_not_listed": "系統自動略過（指定對象 {user} 非發起人預先設定之代理人）",
+    "auto_del_skipped_no_date": "系統自動略過（表單未填寫有效的代理日期區間）",
+    "auto_del_skipped_admin": "系統自動略過（管理者或停用帳號不適用自動代理）"
   },
   "workflow_form": {
     "init_fields_title": "發起表單元件（選填）",
@@ -2202,7 +2219,8 @@
     "waiting": "等待中",
     "read": "已讀",
     "unread": "未讀",
-    "read_progress": "已讀 {read}/{total}"
+    "read_progress": "已讀 {read}/{total}",
+    "system_auto_delegation": "系統自動啟用（發起人代理人）"
   },
   "notifications": {
     "title": "站內通知",

@@ -541,4 +541,285 @@ public class TestDelegationResource extends BaseJerseyTest {
                 .post(Entity.form(new Form().param("action", "DELETE").param("id", firstId)), JsonObject.class);
         Assert.assertEquals(1, delRes.getInt("affected_count"));
     }
+
+    @Test
+    public void testWorkflowActivateDelegationStep() {
+        String adminToken = adminToken();
+
+        // Ensure USER_DELEGATION_SELF_MANAGE is FALSE — system workflow step must STILL activate pre-configured delegates
+        Response toggleResp = target().path("/app/user_delegation_self_manage").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form().param("enabled", "false")));
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(toggleResp.getStatus()));
+
+        // Create test accounts
+        clientUtil.createUser("autodel_emp1"); // has 2 pre-configured delegates (1 disabled, 1 permanent)
+        clientUtil.createUser("autodel_emp2"); // has 0 delegates
+        clientUtil.createUser("autodel_mgr");  // approver
+        clientUtil.createUser("autodel_dep1"); // pre-configured delegate 1
+        clientUtil.createUser("autodel_dep2"); // pre-configured delegate 2
+        clientUtil.createUser("autodel_stranger"); // NOT in emp1's pre-configured delegates
+
+        String emp1Token = clientUtil.login("autodel_emp1");
+        String emp2Token = clientUtil.login("autodel_emp2");
+        String mgrToken = clientUtil.login("autodel_mgr");
+
+        // Admin pre-configures delegates for autodel_emp1:
+        // - autodel_dep1: disabled (enabled=false)
+        // - autodel_dep2: enabled, permanent (no start/end dates)
+        target().path("/delegation").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form()
+                        .param("principal_username", "autodel_emp1")
+                        .param("delegate_username", "autodel_dep1")
+                        .param("enabled", "false")), JsonObject.class);
+        target().path("/delegation").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form()
+                        .param("principal_username", "autodel_emp1")
+                        .param("delegate_username", "autodel_dep2")
+                        .param("enabled", "true")), JsonObject.class);
+
+        String dateFormFieldsJson = "["
+                + "{\"key\":\"leave_period\",\"label\":\"Leave Period\",\"type\":\"DATE_RANGE\",\"required\":true},"
+                + "{\"key\":\"deputy\",\"label\":\"Deputy\",\"type\":\"USER_PICKER\",\"required\":false}"
+                + "]";
+
+        // 1a. Guardrail: ACTIVATE_DELEGATION cannot be placed at Step 1 (no prior APPROVE/VALIDATE)
+        String badStep1Json = "["
+                + "{\"type\":\"ACTIVATE_DELEGATION\",\"name\":\"Auto Del\",\"target\":{\"type\":\"INITIATOR\",\"name\":\"INITIATOR\"},"
+                + "\"delegation_config\":{\"date_range_field\":\"leave_period\"},\"transitions\":[{\"name\":\"ACTIVATED\",\"actions\":[]}]}"
+                + "]";
+        Response bad1 = target().path("/routemodel").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form()
+                        .param("name", "Bad Step1 AutoDel")
+                        .param("form_fields", dateFormFieldsJson)
+                        .param("steps", badStep1Json)));
+        Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(bad1.getStatus()));
+        Assert.assertEquals("ValidationError", bad1.readEntity(JsonObject.class).getString("type"));
+
+        // 1b. Guardrail: ACTIVATE_DELEGATION requires a valid DATE_RANGE/DATETIME_RANGE field
+        String badNoFieldJson = "["
+                + "{\"type\":\"APPROVE\",\"name\":\"Mgr Approve\",\"allow_reject\":true,\"target\":{\"type\":\"USER\",\"name\":\"autodel_mgr\"},"
+                + "\"transitions\":[{\"name\":\"APPROVED\",\"actions\":[]},{\"name\":\"REJECTED\",\"actions\":[]}]},"
+                + "{\"type\":\"ACTIVATE_DELEGATION\",\"name\":\"Auto Del\",\"target\":{\"type\":\"INITIATOR\",\"name\":\"INITIATOR\"},"
+                + "\"delegation_config\":{\"date_range_field\":\"non_existent\"},\"transitions\":[{\"name\":\"ACTIVATED\",\"actions\":[]}]}"
+                + "]";
+        Response bad2 = target().path("/routemodel").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form()
+                        .param("name", "Bad Field AutoDel")
+                        .param("form_fields", dateFormFieldsJson)
+                        .param("steps", badNoFieldJson)));
+        Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(bad2.getStatus()));
+        Assert.assertEquals("ValidationError", bad2.readEntity(JsonObject.class).getString("type"));
+
+        // 2. All-delegates mode + DATE_RANGE (00:00:00 ~ 23:59:59) + subsequent NOTIFY step
+        String allModeStepsJson = "["
+                + "{\"type\":\"APPROVE\",\"name\":\"Mgr Approve\",\"allow_reject\":true,\"target\":{\"type\":\"USER\",\"name\":\"autodel_mgr\"},"
+                + "\"transitions\":[{\"name\":\"APPROVED\",\"actions\":[]},{\"name\":\"REJECTED\",\"actions\":[]}]},"
+                + "{\"type\":\"ACTIVATE_DELEGATION\",\"name\":\"Auto Activate All\",\"target\":{\"type\":\"INITIATOR\",\"name\":\"INITIATOR\"},"
+                + "\"delegation_config\":{\"date_range_field\":\"leave_period\"},\"transitions\":[{\"name\":\"ACTIVATED\",\"actions\":[]}]},"
+                + "{\"type\":\"NOTIFY\",\"name\":\"Notify Deputy\",\"target\":{\"type\":\"USER\",\"name\":\"autodel_dep1\"},"
+                + "\"transitions\":[{\"name\":\"NOTIFIED\",\"actions\":[]}]}"
+                + "]";
+        JsonObject allModel = target().path("/routemodel").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form()
+                        .param("name", "Leave AutoDel All")
+                        .param("form_fields", dateFormFieldsJson)
+                        .param("steps", allModeStepsJson)), JsonObject.class);
+        String allModelId = allModel.getString("id");
+
+        // Grant READ ACL on allModelId to emp1 & emp2
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("source", allModelId).param("perm", "READ").param("target", "autodel_emp1").param("type", "USER")), JsonObject.class);
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("source", allModelId).param("perm", "READ").param("target", "autodel_emp2").param("type", "USER")), JsonObject.class);
+
+        // emp1 submits leave request (2027-01-10 ~ 2027-01-12)
+        JsonObject startAll = target().path("/route/quick_start").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, emp1Token)
+                .post(Entity.form(new Form()
+                        .param("routeModelId", allModelId)
+                        .param("title", "Emp1 Annual Leave")
+                        .param("formData", "{\"leave_period\":{\"start\":\"2027-01-10\",\"end\":\"2027-01-12\"}}")), JsonObject.class);
+        String doc1Id = startAll.getString("document_id");
+
+        // Manager approves Step 1 -> Step 2 (ACTIVATE_DELEGATION) auto-runs -> Step 3 (NOTIFY) auto-runs -> COMPLETED
+        target().path("/route/validate").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken)
+                .post(Entity.form(new Form()
+                        .param("documentId", doc1Id)
+                        .param("transition", "APPROVED")
+                        .param("comment", "Have a good vacation")), JsonObject.class);
+
+        String route1Id = target().path("/route").queryParam("documentId", doc1Id).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class).getJsonArray("routes").getJsonObject(0).getString("id");
+        JsonObject detail1 = target().path("/route/" + route1Id + "/detail").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals("COMPLETED", detail1.getString("status"));
+        JsonArray steps1 = detail1.getJsonArray("steps");
+        Assert.assertEquals(3, steps1.size());
+        Assert.assertEquals("ACTIVATED", steps1.getJsonObject(1).getString("transition"));
+        String comment1 = steps1.getJsonObject(1).getString("comment");
+        Assert.assertTrue("Expected structured activated comment, got: " + comment1,
+                comment1.startsWith("AUTO_DELEGATION_ACTIVATED|") && comment1.contains("2027-01-10 00:00 ~ 2027-01-12 23:59"));
+        Assert.assertEquals("NOTIFIED", steps1.getJsonObject(2).getString("transition"));
+
+        // Verify BOTH autodel_dep1 (previously disabled) and autodel_dep2 (previously permanent) now have enabled=true and overwritten start/end dates
+        JsonObject emp1Dels = target().path("/delegation/user/autodel_emp1").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        JsonArray emp1DelArr = emp1Dels.getJsonArray("delegations");
+        Assert.assertEquals(2, emp1DelArr.size());
+        for (int i = 0; i < emp1DelArr.size(); i++) {
+            JsonObject d = emp1DelArr.getJsonObject(i);
+            Assert.assertTrue("Delegate should be enabled", d.getBoolean("enabled"));
+            Assert.assertFalse("start_date should be set", d.isNull("start_date"));
+            Assert.assertFalse("end_date should be set", d.isNull("end_date"));
+            Assert.assertTrue(d.getJsonNumber("end_date").longValue() > d.getJsonNumber("start_date").longValue());
+        }
+
+        // 3. Zero-delegate initiator (autodel_emp2) -> Step 2 auto-SKIPPED with AUTO_DELEGATION_SKIPPED_NO_DELEGATE & workflow completes
+        JsonObject startNoDel = target().path("/route/quick_start").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, emp2Token)
+                .post(Entity.form(new Form()
+                        .param("routeModelId", allModelId)
+                        .param("title", "Emp2 Leave Without Delegate")
+                        .param("formData", "{\"leave_period\":{\"start\":\"2027-02-01\",\"end\":\"2027-02-02\"}}")), JsonObject.class);
+        target().path("/route/validate").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken)
+                .post(Entity.form(new Form()
+                        .param("documentId", startNoDel.getString("document_id"))
+                        .param("transition", "APPROVED")
+                        .param("comment", "OK")), JsonObject.class);
+        String noDelRouteId = target().path("/route").queryParam("documentId", startNoDel.getString("document_id")).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class).getJsonArray("routes").getJsonObject(0).getString("id");
+        JsonObject detailNoDel = target().path("/route/" + noDelRouteId + "/detail").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals("COMPLETED", detailNoDel.getString("status"));
+        Assert.assertEquals("SKIPPED", detailNoDel.getJsonArray("steps").getJsonObject(1).getString("transition"));
+        Assert.assertEquals("AUTO_DELEGATION_SKIPPED_NO_DELEGATE",
+                detailNoDel.getJsonArray("steps").getJsonObject(1).getString("comment"));
+
+        // 4. Optional USER_PICKER mode + DATETIME_RANGE:
+        //    (a) Picked user IS in pre-configured delegates -> ONLY that user updated
+        //    (b) Picked user is NOT in pre-configured delegates -> SKIPPED (AUTO_DELEGATION_SKIPPED_NOT_LISTED|autodel_stranger) and NO row created
+        String dtFormFieldsJson = "["
+                + "{\"key\":\"leave_period\",\"label\":\"Leave Period\",\"type\":\"DATETIME_RANGE\",\"required\":true},"
+                + "{\"key\":\"deputy\",\"label\":\"Deputy\",\"type\":\"USER_PICKER\",\"required\":false}"
+                + "]";
+        String pickerStepsJson = "["
+                + "{\"type\":\"APPROVE\",\"name\":\"Mgr Approve\",\"allow_reject\":true,\"target\":{\"type\":\"USER\",\"name\":\"autodel_mgr\"},"
+                + "\"transitions\":[{\"name\":\"APPROVED\",\"actions\":[]},{\"name\":\"REJECTED\",\"actions\":[]}]},"
+                + "{\"type\":\"ACTIVATE_DELEGATION\",\"name\":\"Auto Activate Picked\",\"target\":{\"type\":\"INITIATOR\",\"name\":\"INITIATOR\"},"
+                + "\"delegation_config\":{\"date_range_field\":\"leave_period\",\"delegate_user_field\":\"deputy\"},"
+                + "\"transitions\":[{\"name\":\"ACTIVATED\",\"actions\":[]}]}"
+                + "]";
+        JsonObject pickerModel = target().path("/routemodel").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form()
+                        .param("name", "Leave AutoDel Picker")
+                        .param("form_fields", dtFormFieldsJson)
+                        .param("steps", pickerStepsJson)), JsonObject.class);
+        String pickerModelId = pickerModel.getString("id");
+        target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("source", pickerModelId).param("perm", "READ").param("target", "autodel_emp1").param("type", "USER")), JsonObject.class);
+
+        // 4a. Pick autodel_dep1 only
+        JsonObject startHit = target().path("/route/quick_start").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, emp1Token)
+                .post(Entity.form(new Form()
+                        .param("routeModelId", pickerModelId)
+                        .param("title", "Emp1 Half-Day Leave Picked Dep1")
+                        .param("formData", "{\"leave_period\":{\"start\":\"2027-03-15T09:00\",\"end\":\"2027-03-15T13:30\"},\"deputy\":\"autodel_dep1\"}")), JsonObject.class);
+        target().path("/route/validate").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken)
+                .post(Entity.form(new Form()
+                        .param("documentId", startHit.getString("document_id"))
+                        .param("transition", "APPROVED")
+                        .param("comment", "Approved")), JsonObject.class);
+        String hitRouteId = target().path("/route").queryParam("documentId", startHit.getString("document_id")).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class).getJsonArray("routes").getJsonObject(0).getString("id");
+        JsonObject detailHit = target().path("/route/" + hitRouteId + "/detail").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals("COMPLETED", detailHit.getString("status"));
+        Assert.assertEquals("ACTIVATED", detailHit.getJsonArray("steps").getJsonObject(1).getString("transition"));
+        Assert.assertEquals("AUTO_DELEGATION_ACTIVATED|autodel_dep1|2027-03-15 09:00 ~ 2027-03-15 13:30",
+                detailHit.getJsonArray("steps").getJsonObject(1).getString("comment"));
+
+        // 4b. Pick autodel_stranger (NOT pre-configured) -> SKIPPED, never auto-created
+        JsonObject startMiss = target().path("/route/quick_start").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, emp1Token)
+                .post(Entity.form(new Form()
+                        .param("routeModelId", pickerModelId)
+                        .param("title", "Emp1 Leave Picked Unlisted")
+                        .param("formData", "{\"leave_period\":{\"start\":\"2027-04-01T08:30\",\"end\":\"2027-04-01T17:30\"},\"deputy\":\"autodel_stranger\"}")), JsonObject.class);
+        target().path("/route/validate").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken)
+                .post(Entity.form(new Form()
+                        .param("documentId", startMiss.getString("document_id"))
+                        .param("transition", "APPROVED")
+                        .param("comment", "Approved")), JsonObject.class);
+        String missRouteId = target().path("/route").queryParam("documentId", startMiss.getString("document_id")).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class).getJsonArray("routes").getJsonObject(0).getString("id");
+        JsonObject detailMiss = target().path("/route/" + missRouteId + "/detail").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals("COMPLETED", detailMiss.getString("status"));
+        Assert.assertEquals("SKIPPED", detailMiss.getJsonArray("steps").getJsonObject(1).getString("transition"));
+        Assert.assertEquals("AUTO_DELEGATION_SKIPPED_NOT_LISTED|autodel_stranger",
+                detailMiss.getJsonArray("steps").getJsonObject(1).getString("comment"));
+
+        // Confirm autodel_emp1 STILL has only 2 delegates (stranger was NOT created)
+        JsonObject emp1DelsAfter = target().path("/delegation/user/autodel_emp1").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals(2, emp1DelsAfter.getJsonArray("delegations").size());
+
+        // 5. Built-in leave-request (zh_TW) template loads via /routemodel/builtin/preview and includes ACTIVATE_DELEGATION step
+        JsonObject builtinPreview = target().path("/routemodel/builtin/preview").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form()
+                        .param("folder", "leave-request")
+                        .param("locale", "zh_TW")), JsonObject.class);
+        JsonObject wfObj = builtinPreview.getJsonObject("workflow");
+        JsonArray tplSteps = wfObj.getJsonArray("steps");
+        boolean foundAutoDel = false;
+        for (int i = 0; i < tplSteps.size(); i++) {
+            JsonObject st = tplSteps.getJsonObject(i);
+            if ("ACTIVATE_DELEGATION".equals(st.getString("type"))) {
+                foundAutoDel = true;
+                Assert.assertTrue("ACTIVATE_DELEGATION must not be at index 0", i > 0);
+                JsonObject cfg = st.getJsonObject("delegation_config");
+                Assert.assertEquals("leave_period", cfg.getString("date_range_field"));
+                Assert.assertEquals("deputy", cfg.getString("delegate_user_field"));
+            }
+        }
+        Assert.assertTrue("Built-in leave-request zh_TW template must showcase ACTIVATE_DELEGATION step", foundAutoDel);
+
+        // Ensure HR group referenced by leave-request template exists in test DB (ignore if already seeded)
+        target().path("/group").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("name", "HR")));
+
+        // Save built-in template directly into RouteModelResource to confirm it passes full backend validation
+        JsonObject savedBuiltin = target().path("/routemodel").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form()
+                        .param("name", wfObj.getString("name") + " TestImport")
+                        .param("category", wfObj.getString("category", ""))
+                        .param("form_fields", wfObj.getJsonArray("form_fields").toString())
+                        .param("steps", tplSteps.toString())), JsonObject.class);
+        Assert.assertNotNull(savedBuiltin.getString("id"));
+    }
 }

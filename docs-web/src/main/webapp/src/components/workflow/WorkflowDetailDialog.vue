@@ -87,7 +87,7 @@ const shareUrl = computed(() =>
 )
 
 function statusSeverity(status?: string): 'success' | 'danger' | 'secondary' | 'info' | 'warn' {
-  if (status === 'COMPLETED' || status === 'APPROVED' || status === 'VALIDATED') return 'success'
+  if (status === 'COMPLETED' || status === 'APPROVED' || status === 'VALIDATED' || status === 'ACTIVATED') return 'success'
   if (status === 'NOTIFIED') return 'info'
   if (status === 'REJECTED') return 'danger'
   if (status === 'CANCELLED' || status === 'SKIPPED') return 'secondary'
@@ -401,7 +401,12 @@ watch(
                 <span class="dt-muted"> ({{ t(`workflow_type.${s.type}`) }})</span>
               </td>
               <td>
-                <template v-if="s.target?.type === 'USER'">
+                <template v-if="s.type === 'ACTIVATE_DELEGATION' || s.target?.type === 'INITIATOR'">
+                  <span class="dt-muted">
+                    <i class="pi pi-bolt dt-ico" /> {{ t('workflow_flow.system_auto_delegation') }}
+                  </span>
+                </template>
+                <template v-else-if="s.target?.type === 'USER'">
                   <span v-tooltip.top="directory.getUserTooltip(s.target.name)">
                     <i class="pi pi-user dt-ico" /> {{ directory.formatUserDisplay(s.target.name) }}
                   </span>
