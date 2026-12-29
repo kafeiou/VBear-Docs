@@ -9,6 +9,10 @@
 ## [v4.0.0-SNAPSHOT]
 
 ### 新增與優化 (Added & Improved)
+- **使用者職務代理與明確切換代理身分（`dbupdate-071-0.sql`、`UserDelegation*.java`、`DelegationResource.java`、`TokenBasedSecurityFilter.java`、`AuditLogUtil.java`、`RouteResource.java`、`WorkflowPdfExportService.java`、`WorkflowDocxTemplateService.java`、`SettingsDelegationView.vue`、`SettingsUserEditView.vue`、`AppLayout.vue`、`TestDelegationResource.java`、`UserDelegationDaoTest.java`、16 國語系）**：
+  - **多對多代理與選填時段排程（DB v71，`T_USER_DELEGATION`）**：一般使用者可於「設定 → 代理人設定」（及 `ADMIN` 於「設定 → 使用者管理」）為單一被代理人設定最多 10 位代理人，支援總開關與選填精確至分鐘的起訖時間（留空即開關開啟便持續生效）；允許雙向互設（`A ↔ B`），嚴格排除 `ADMIN` 與 `guest` 參與代理、禁止自我代理與轉代理套娃（`A → B → C`），代理期間被代理人本人仍可正常登入操作，且不發送多餘站內通知。
+  - **明確切換代理 Session 與即時撤銷（`T_AUTHENTICATION_TOKEN.AUT_DELEGATEID_C`）**：代理人於頂部導覽列可直接查看並一鍵切換生效中的可代理對象，進入獨立代理 Session 並顯示與管理者變身視覺區隔的常駐代理橫幅與 `[切回自己]` 按鈕；每次請求皆即時檢核授權狀態，一旦關閉開關、刪除、到期或任一方帳號停用即立刻清除 Token 並回傳 `401 DelegationExpired` 導回登入頁；代理期間開放完整業務權限（標籤、文件、OnlyOffice 編輯、歷史版本與 Diff、分享連結、工作流程），並嚴格封鎖高敏設定（修改密碼／Email／名稱、2FA、API Key、Session 管理、代理人設定、刪除帳號與系統維護，一律回 `403 DelegationActionForbidden`）。
+  - **工作流程雙軌簽核落款與全域稽核軌跡（`T_ROUTE_STEP.RTP_IDDELEGATEDFOR_C`）**：代理期間執行簽核時自動寫入真實簽核人（`B`）與結構化被代理人欄位（`A`），不汙染簽核留言且不觸發 `skip_if_same_as_previous` 誤略過，並於前端簽核歷程、PDF 匯出與 DOCX 範本清楚呈現；`AuditLogUtil` 自動於代理期間所有稽核日誌附註 `[Delegate: B -> A]`。
 - **Vue 3 前端架構全面現代化改版（Phase 0～6，全面取代舊版 AngularJS 1.8 / Grunt / Bootstrap 3）**：
   - **現代化前端技術棧（`docs-web/src/main/webapp/`）**：全面遷移至 **Vue 3.5 + PrimeVue 4 + Vite 7 + Pinia 3 + TypeScript 5.9 + vue-i18n 11**，全程離線零外部 CDN 相依，內建全站淺色／深色雙主題（`html.dark-mode`）、導覽列字型縮放（`A- / 100% / A+`）、16 國語系完整性檢核（`npm run i18n:check`，1,532 鍵 × 16 語系）與 Vitest 單元測試（36/36 全數通過）。
   - **文件搜尋、預覽與公開分享**：重構文件搜尋（`#/document`）、文件檢視頁、PDF.js 浮水印預覽與純文字檢視、檔案歷史版本、回收桶（`#/settings/trash`）與免登入唯讀公開分享頁（`#/share/:docId/:shareId`）；文件搜尋徹底與工作流程脫鉤，並於搜尋結果直接呈現 Lucene 粗體命中相連片段（`<strong>`）。

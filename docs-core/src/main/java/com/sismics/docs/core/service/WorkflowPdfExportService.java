@@ -292,9 +292,7 @@ public class WorkflowPdfExportService {
                     targetDisplay = Strings.nullToEmpty(step.getTargetName());
                 }
                 addCell(stepsTable, targetDisplay, tdFont, Element.ALIGN_LEFT);
-                String validatorDisplay = Strings.isNullOrEmpty(step.getValidatorUserName())
-                        ? "-"
-                        : formatUserWithTitle(null, step.getValidatorUserName(), userDao, userJobTitleCache);
+                String validatorDisplay = formatValidatorWithDelegation(step, l, userDao, userJobTitleCache);
                 addCell(stepsTable, validatorDisplay, tdFont, Element.ALIGN_LEFT);
                 String resText = Strings.isNullOrEmpty(step.getTransition())
                         ? l.get("status_pending")
@@ -534,9 +532,7 @@ public class WorkflowPdfExportService {
                 targetDisplay = Strings.nullToEmpty(step.getTargetName());
             }
             addCell(stepsTable, targetDisplay, tdFont, Element.ALIGN_LEFT);
-            String validatorDisplay = Strings.isNullOrEmpty(step.getValidatorUserName())
-                    ? "-"
-                    : formatUserWithTitle(null, step.getValidatorUserName(), userDao, userJobTitleCache);
+            String validatorDisplay = formatValidatorWithDelegation(step, l, userDao, userJobTitleCache);
             addCell(stepsTable, validatorDisplay, tdFont, Element.ALIGN_LEFT);
             String resText = Strings.isNullOrEmpty(step.getTransition())
                     ? l.get("status_pending")
@@ -978,7 +974,7 @@ public class WorkflowPdfExportService {
                     String actor = st.getType() == RouteStepType.NOTIFY
                             ? formatNotifyReadSummary(st.getId(), l)
                             : (!Strings.isNullOrEmpty(st.getValidatorUserName())
-                                    ? formatUserWithTitle(null, st.getValidatorUserName(), userDao, userJobTitleCache)
+                                    ? formatValidatorWithDelegation(st, l, userDao, userJobTitleCache)
                                     : ("GROUP".equalsIgnoreCase(st.getTargetType())
                                             ? resolveLocalizedGroupName(st.getTargetName(), lang, groupDao, localizedGroupCache)
                                             : formatUserWithTitle(null, st.getTargetName(), userDao, userJobTitleCache)));
@@ -1124,6 +1120,7 @@ public class WorkflowPdfExportService {
             m.put("department", "申请部门");
             m.put("unassigned", "待指派");
             m.put("proxy_label", "代签");
+            m.put("delegated_for_prefix", "代理 ");
             m.put("auto_skipped_note", "系统自动略过（与前一关签核人相同）");
             m.put("auto_skipped_no_target", "系统自动略过（查无符合条件之签核主管）");
             m.put("auto_skipped_condition", "系统自动略过（不符合关卡条件）");
@@ -1164,6 +1161,7 @@ public class WorkflowPdfExportService {
             m.put("department", "申請部門");
             m.put("unassigned", "待指派");
             m.put("proxy_label", "代簽");
+            m.put("delegated_for_prefix", "代理 ");
             m.put("auto_skipped_note", "系統自動略過（與前一關簽核人相同）");
             m.put("auto_skipped_no_target", "系統自動略過（查無符合條件之簽核主管）");
             m.put("auto_skipped_condition", "系統自動略過（不符合關卡條件）");
@@ -1203,6 +1201,7 @@ public class WorkflowPdfExportService {
             m.put("department", "申請部署");
             m.put("unassigned", "未割当");
             m.put("proxy_label", "代理承認");
+            m.put("delegated_for_prefix", "代理: ");
             m.put("auto_skipped_note", "自動スキップ（前ステップと同じ承認者）");
             m.put("auto_skipped_no_target", "自動スキップ（該当する承認者なし）");
             m.put("auto_skipped_condition", "自動スキップ（ステップ条件不一致）");
@@ -1243,6 +1242,7 @@ public class WorkflowPdfExportService {
             m.put("department", "Department");
             m.put("unassigned", "Unassigned");
             m.put("proxy_label", "Proxy");
+            m.put("delegated_for_prefix", "Delegate for ");
             m.put("auto_skipped_note", "Auto-skipped (same reviewer as previous step)");
             m.put("auto_skipped_no_target", "Auto-skipped (no matching manager found)");
             m.put("auto_skipped_condition", "Auto-skipped (step condition not matched)");
@@ -1253,6 +1253,23 @@ public class WorkflowPdfExportService {
             m.put("status_cancelled", "Cancelled");
         }
         return m;
+    }
+
+    private static String formatValidatorWithDelegation(RouteStepDto step, Map<String, String> l,
+                                                        com.sismics.docs.core.dao.UserDao userDao,
+                                                        Map<String, String> userJobTitleCache) {
+        if (Strings.isNullOrEmpty(step.getValidatorUserName())) {
+            return "-";
+        }
+        String base = formatUserWithTitle(null, step.getValidatorUserName(), userDao, userJobTitleCache);
+        if (!Strings.isNullOrEmpty(step.getDelegatedForUserName())) {
+            String principalDisplay = !Strings.isNullOrEmpty(step.getDelegatedForName())
+                    ? step.getDelegatedForName()
+                    : step.getDelegatedForUserName();
+            String prefix = l.getOrDefault("delegated_for_prefix", "Delegate for ");
+            return base + " (" + prefix + principalDisplay + ")";
+        }
+        return base;
     }
 
     private static String formatLocalizedStepComment(String rawComment, Map<String, String> l, String lang,

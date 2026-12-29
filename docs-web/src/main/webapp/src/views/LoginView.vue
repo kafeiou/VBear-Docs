@@ -76,6 +76,20 @@ watch(
 )
 
 onMounted(async () => {
+  try {
+    if (sessionStorage.getItem('vbear_delegation_expired') === '1') {
+      sessionStorage.removeItem('vbear_delegation_expired')
+      errorMsg.value = t('delegation.expired_notice')
+      toast.add({
+        severity: 'warn',
+        summary: t('delegation.expired_title'),
+        detail: t('delegation.expired_notice'),
+        life: 6000,
+      })
+    }
+  } catch {
+    // ignore storage errors
+  }
   await appStore.refresh()
   await loadPublicAnnouncements()
 })

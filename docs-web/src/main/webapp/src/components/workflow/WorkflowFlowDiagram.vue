@@ -16,6 +16,8 @@ export interface FlowDiagramStep {
   target?: { type?: string; name?: string } | null
   validator_username?: string
   validator_name?: string
+  delegated_for_username?: string
+  delegated_for_name?: string
   transition?: string
   comment?: string
   end_date?: number | null
@@ -131,7 +133,12 @@ function actorLabel(s: FlowDiagramStep): string {
     return targetLabel(s)
   }
   if (s.validator_username) {
-    return directory.formatUserDisplay(s.validator_username, s.validator_name)
+    const base = directory.formatUserDisplay(s.validator_username, s.validator_name)
+    if (s.delegated_for_username) {
+      const pName = s.delegated_for_name || directory.formatUserDisplay(s.delegated_for_username)
+      return `${base} (${t('delegation.workflow_badge', { principal: pName })})`
+    }
+    return base
   }
   return targetLabel(s)
 }
@@ -213,9 +220,9 @@ function renderComment(comment?: string): string {
               <span class="fd-node-type">{{ t(`workflow_type.${s.type}`) }}</span>
             </div>
             <div class="fd-node-name">{{ s.name }}</div>
-            <div class="fd-node-actor">
+            <div class="fd-node-actor" :title="actorLabel(s)">
               <i :class="s.type === 'NOTIFY' ? 'pi pi-eye' : (s.target?.type === 'GROUP' && !s.validator_username ? 'pi pi-users' : 'pi pi-user')" />
-              <span>{{ actorLabel(s) }}</span>
+              <span class="fd-node-actor-text">{{ actorLabel(s) }}</span>
             </div>
             <div v-if="mode === 'runtime'" class="fd-node-foot">
               <Tag
@@ -262,6 +269,12 @@ function renderComment(comment?: string): string {
             {{ selectedStep.validator_username
               ? directory.formatUserDisplay(selectedStep.validator_username, selectedStep.validator_name)
               : '-' }}
+            <Tag
+              v-if="selectedStep.delegated_for_username"
+              :value="t('delegation.workflow_badge', { principal: selectedStep.delegated_for_name || directory.formatUserDisplay(selectedStep.delegated_for_username) })"
+              severity="info"
+              style="margin-left: 4px; font-size: 0.72rem;"
+            />
           </span>
         </div>
         <div class="fd-detail-row">
@@ -448,13 +461,25 @@ function renderComment(comment?: string): string {
 
 .fd-node-actor {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
   font-size: 0.75rem;
+  line-height: 1.25;
   color: var(--p-text-muted-color, #475569);
-  white-space: nowrap;
+}
+
+.fd-node-actor i {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.fd-node-actor-text {
+  min-width: 0;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .fd-node-foot {

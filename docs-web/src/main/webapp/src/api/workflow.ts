@@ -267,6 +267,8 @@ export interface RouteStepDetail {
     name: string
   }
   validator_username?: string
+  delegated_for_username?: string
+  delegated_for_name?: string
   transition?: 'APPROVED' | 'VALIDATED' | 'REJECTED' | 'CANCELLED' | 'SKIPPED' | string
   comment?: string
   end_date?: number
@@ -402,6 +404,8 @@ export interface RouteMaintainSnapshot {
     name: string
     transition: string
     validator_username?: string
+  delegated_for_username?: string
+  delegated_for_name?: string
     end_date: number | null
     comment?: string
     form_fields?: WorkflowFormField[]

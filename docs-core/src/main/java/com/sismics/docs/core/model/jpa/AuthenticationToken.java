@@ -66,6 +66,12 @@ public class AuthenticationToken {
     @Column(name = "AUT_IMPERSONATORID_C", nullable = true, length = 36)
     private String impersonatorUserId;
 
+    /**
+     * Real delegate actor user ID when acting on behalf of {@link #userId} (null for normal sessions).
+     */
+    @Column(name = "AUT_DELEGATEID_C", nullable = true, length = 36)
+    private String delegateUserId;
+
     public String getId() {
         return id;
     }
@@ -135,6 +141,15 @@ public class AuthenticationToken {
 
     public AuthenticationToken setImpersonatorUserId(String impersonatorUserId) {
         this.impersonatorUserId = impersonatorUserId;
+        return this;
+    }
+
+    public String getDelegateUserId() {
+        return delegateUserId;
+    }
+
+    public AuthenticationToken setDelegateUserId(String delegateUserId) {
+        this.delegateUserId = delegateUserId;
         return this;
     }
 

@@ -92,10 +92,11 @@ public class RouteStepDao {
         Map<String, Object> parameterMap = new HashMap<>();
         List<String> criteriaList = new ArrayList<>();
 
-        StringBuilder sb = new StringBuilder("select rs.RTP_ID_C, rs.RTP_NAME_C c0, rs.RTP_TYPE_C c1, rs.RTP_TRANSITION_C c2, rs.RTP_COMMENT_C c3, rs.RTP_IDTARGET_C c4, u.USE_USERNAME_C as targetUsername, g.GRP_NAME_C, rs.RTP_ENDDATE_D c5, uv.USE_USERNAME_C as validatorUsername, rs.RTP_IDROUTE_C, rs.RTP_TRANSITIONS_C, rs.RTP_ORDER_N c6, rs.RTP_ALLOWUPLOAD_B, rs.RTP_REQUIREUPLOAD_B, rs.RTP_FORMFIELDS_C, rs.RTP_FORMDATA_C, rs.RTP_REASSIGNLOG_C, rs.RTP_SKIPIFSAME_B, rs.RTP_ALLOWREJECT_B, rs.RTP_ALLOWREASSIGN_B, rs.RTP_PARALLELGROUP_C, rs.RTP_PARALLELMODE_C, rs.RTP_ROUTINGRULES_C")
+        StringBuilder sb = new StringBuilder("select rs.RTP_ID_C, rs.RTP_NAME_C c0, rs.RTP_TYPE_C c1, rs.RTP_TRANSITION_C c2, rs.RTP_COMMENT_C c3, rs.RTP_IDTARGET_C c4, u.USE_USERNAME_C as targetUsername, g.GRP_NAME_C, rs.RTP_ENDDATE_D c5, uv.USE_USERNAME_C as validatorUsername, rs.RTP_IDROUTE_C, rs.RTP_TRANSITIONS_C, rs.RTP_ORDER_N c6, rs.RTP_ALLOWUPLOAD_B, rs.RTP_REQUIREUPLOAD_B, rs.RTP_FORMFIELDS_C, rs.RTP_FORMDATA_C, rs.RTP_REASSIGNLOG_C, rs.RTP_SKIPIFSAME_B, rs.RTP_ALLOWREJECT_B, rs.RTP_ALLOWREASSIGN_B, rs.RTP_PARALLELGROUP_C, rs.RTP_PARALLELMODE_C, rs.RTP_ROUTINGRULES_C, udf.USE_USERNAME_C as delegatedForUsername, udf.USE_NAME_C as delegatedForName")
             .append(" from T_ROUTE_STEP rs ")
             .append(" join T_ROUTE r on r.RTE_ID_C = rs.RTP_IDROUTE_C ")
             .append(" left join T_USER uv on uv.USE_ID_C = rs.RTP_IDVALIDATORUSER_C ")
+            .append(" left join T_USER udf on udf.USE_ID_C = rs.RTP_IDDELEGATEDFOR_C ")
             .append(" left join T_USER u on u.USE_ID_C = rs.RTP_IDTARGET_C ")
             .append(" left join T_SHARE s on s.SHA_ID_C = rs.RTP_IDTARGET_C ")
             .append(" left join T_GROUP g on g.GRP_ID_C = rs.RTP_IDTARGET_C ");
@@ -163,7 +164,9 @@ public class RouteStepDao {
             dto.setAllowReassign(Boolean.TRUE.equals(o[i++]));
             dto.setParallelGroup((String) o[i++]);
             dto.setParallelMode((String) o[i++]);
-            dto.setRoutingRules((String) o[i]);
+            dto.setRoutingRules((String) o[i++]);
+            dto.setDelegatedForUserName((String) o[i++]);
+            dto.setDelegatedForName((String) o[i]);
             dtoList.add(dto);
         }
         return dtoList;
@@ -178,15 +181,24 @@ public class RouteStepDao {
      * @param validatorUserId Validator user ID
      */
     public void endRouteStep(String id, RouteStepTransition transition, String comment, String validatorUserId) {
-        endRouteStep(id, transition, comment, validatorUserId, null);
+        endRouteStep(id, transition, comment, validatorUserId, null, null);
     }
 
     /**
      * End a route step with optional submitted step form data JSON.
      */
     public void endRouteStep(String id, RouteStepTransition transition, String comment, String validatorUserId, String formData) {
+        endRouteStep(id, transition, comment, validatorUserId, formData, null);
+    }
+
+    /**
+     * End a route step with optional submitted step form data JSON and optional delegated principal user ID.
+     */
+    public void endRouteStep(String id, RouteStepTransition transition, String comment, String validatorUserId,
+                             String formData, String delegatedForUserId) {
         StringBuilder sb = new StringBuilder("update T_ROUTE_STEP r ");
-        sb.append(" set RTP_ENDDATE_D = :endDate, RTP_TRANSITION_C = :transition, RTP_COMMENT_C = :comment, RTP_IDVALIDATORUSER_C = :validatorUserId, RTP_FORMDATA_C = :formData ");
+        sb.append(" set RTP_ENDDATE_D = :endDate, RTP_TRANSITION_C = :transition, RTP_COMMENT_C = :comment, ");
+        sb.append(" RTP_IDVALIDATORUSER_C = :validatorUserId, RTP_FORMDATA_C = :formData, RTP_IDDELEGATEDFOR_C = :delegatedForUserId ");
         sb.append(" where r.RTP_ID_C = :id");
 
         EntityManager em = ThreadLocalContext.get().getEntityManager();
@@ -196,6 +208,7 @@ public class RouteStepDao {
         q.setParameter("comment", comment);
         q.setParameter("validatorUserId", validatorUserId);
         q.setParameter("formData", formData);
+        q.setParameter("delegatedForUserId", delegatedForUserId);
         q.setParameter("id", id);
         q.executeUpdate();
     }

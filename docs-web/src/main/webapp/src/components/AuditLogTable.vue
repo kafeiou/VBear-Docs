@@ -103,19 +103,33 @@ function actionLabel(type: string): string {
 }
 
 const UUID_PREFIX_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+const DELEGATE_PREFIX_RE = /^\[Delegate:\s*([^\]]+)\]\s*/
+
+function extractDelegateTag(message?: string): string {
+  if (!message) return ''
+  const m = message.match(DELEGATE_PREFIX_RE)
+  return m && m[1] ? m[1].trim() : ''
+}
+
+function stripDelegatePrefix(message?: string): string {
+  if (!message) return ''
+  return message.replace(DELEGATE_PREFIX_RE, '').trim()
+}
 
 function parseFileDocId(message?: string): string {
-  if (!message || message.length < 36) return ''
-  const head = message.substring(0, 36)
+  const clean = stripDelegatePrefix(message)
+  if (!clean || clean.length < 36) return ''
+  const head = clean.substring(0, 36)
   return UUID_PREFIX_RE.test(head) ? head : ''
 }
 
 function parseFileName(message?: string): string {
-  if (!message) return t('open')
-  if (message.length >= 36 && UUID_PREFIX_RE.test(message.substring(0, 36))) {
-    return message.substring(36).trim() || t('open')
+  const clean = stripDelegatePrefix(message)
+  if (!clean) return t('open')
+  if (clean.length >= 36 && UUID_PREFIX_RE.test(clean.substring(0, 36))) {
+    return clean.substring(36).trim() || t('open')
   }
-  return message.trim() || t('open')
+  return clean || t('open')
 }
 
 watch(() => props.documentId, () => {
@@ -196,10 +210,18 @@ defineExpose({ reload: () => load(1) })
               </span>
             </td>
             <td class="col-detail">
-              <Tag :value="`${classLabel(log.class)} ${actionLabel(log.type)}`" :severity="typeSeverity(log.type)" style="margin-right: 8px;" />
+              <Tag :value="`${classLabel(log.class)} ${actionLabel(log.type)}`" :severity="typeSeverity(log.type)" style="margin-right: 6px;" />
+              <Tag
+                v-if="extractDelegateTag(log.message)"
+                icon="pi pi-user-edit"
+                :value="extractDelegateTag(log.message)"
+                severity="secondary"
+                style="margin-right: 8px; font-size: 0.74rem;"
+                data-testid="audit-delegate-badge"
+              />
 
               <RouterLink v-if="log.class === 'Document'" :to="`/document/view/${log.target}`" class="audit-link">
-                {{ log.message || log.target }}
+                {{ stripDelegatePrefix(log.message) || log.target }}
               </RouterLink>
               <RouterLink
                 v-else-if="log.class === 'File' && parseFileDocId(log.message)"
@@ -208,19 +230,19 @@ defineExpose({ reload: () => load(1) })
               >
                 {{ parseFileName(log.message) }}
               </RouterLink>
-              <RouterLink v-else-if="log.class === 'Comment' && log.message" :to="`/document/view/${log.message}`" class="audit-link">
+              <RouterLink v-else-if="log.class === 'Comment' && stripDelegatePrefix(log.message)" :to="`/document/view/${stripDelegatePrefix(log.message)}`" class="audit-link">
                 {{ t('see') }}
               </RouterLink>
-              <RouterLink v-else-if="log.class === 'Route' && log.message" :to="`/document/view/${log.message}/workflow`" class="audit-link">
+              <RouterLink v-else-if="log.class === 'Route' && stripDelegatePrefix(log.message)" :to="`/document/view/${stripDelegatePrefix(log.message)}/workflow`" class="audit-link">
                 {{ t('open') }}
               </RouterLink>
               <RouterLink v-else-if="log.class === 'RouteModel'" :to="`/workflow/manage`" class="audit-link">
-                {{ log.message || log.target }}
+                {{ stripDelegatePrefix(log.message) || log.target }}
               </RouterLink>
               <RouterLink v-else-if="log.class === 'Tag'" to="/tagadmin" class="audit-link">
-                {{ log.message || log.target }}
+                {{ stripDelegatePrefix(log.message) || log.target }}
               </RouterLink>
-              <span v-else>{{ log.message || log.target }}</span>
+              <span v-else>{{ stripDelegatePrefix(log.message) || log.target }}</span>
             </td>
           </tr>
           <tr v-if="!loading && logs.length === 0">

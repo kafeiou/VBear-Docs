@@ -1,16 +1,27 @@
 package com.sismics.util.filter;
 
+import com.sismics.docs.core.constant.Constants;
 import com.sismics.docs.core.dao.ApiKeyDao;
 import com.sismics.docs.core.dao.AuthenticationTokenDao;
+import com.sismics.docs.core.dao.GroupDao;
+import com.sismics.docs.core.dao.RoleBaseFunctionDao;
 import com.sismics.docs.core.dao.UserDao;
+import com.sismics.docs.core.dao.UserDelegationDao;
+import com.sismics.docs.core.dao.criteria.GroupCriteria;
+import com.sismics.docs.core.dao.dto.GroupDto;
 import com.sismics.docs.core.model.jpa.ApiKey;
 import com.sismics.docs.core.model.jpa.AuthenticationToken;
 import com.sismics.docs.core.model.jpa.User;
+import com.sismics.docs.core.model.jpa.UserDelegation;
+import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.text.MessageFormat;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * This filter is used to authenticate the user having an active session via an authentication token stored in database.
@@ -138,8 +149,70 @@ public class TokenBasedSecurityFilter extends SecurityFilter {
         User user = new UserDao().getById(authToken.getUserId());
         if (user == null || user.getDeleteDate() != null || user.getDisableDate() != null) {
             handleExpiredToken(authTokenDao, authTokenId);
+            if (authToken.getDelegateUserId() != null && !authToken.getDelegateUserId().isEmpty()) {
+                request.setAttribute(DELEGATION_EXPIRED_ATTRIBUTE, Boolean.TRUE);
+            }
             return null;
         }
+
+        // Validate active user delegation on every request when token is a delegation session
+        if (authToken.getDelegateUserId() != null && !authToken.getDelegateUserId().isEmpty()) {
+            if (AuthenticationTokenDao.REVOKED_DELEGATION_MARKER.equals(authToken.getDelegateUserId())) {
+                handleExpiredToken(authTokenDao, authTokenId);
+                request.setAttribute(DELEGATION_EXPIRED_ATTRIBUTE, Boolean.TRUE);
+                return null;
+            }
+            UserDao userDao = new UserDao();
+            User delegateActor = userDao.getById(authToken.getDelegateUserId());
+            UserDelegation delegation = delegateActor != null
+                    ? new UserDelegationDao().findByPair(user.getId(), delegateActor.getId())
+                    : null;
+            Date now = new Date();
+            boolean valid = delegateActor != null
+                    && delegateActor.getDeleteDate() == null
+                    && delegateActor.getDisableDate() == null
+                    && !Constants.GUEST_USER_ID.equals(user.getId())
+                    && !Constants.GUEST_USER_ID.equals(delegateActor.getId())
+                    && !isUserAdmin(user)
+                    && !isUserAdmin(delegateActor)
+                    && delegation != null
+                    && delegation.isEffectiveAt(now);
+            if (!valid) {
+                handleExpiredToken(authTokenDao, authTokenId);
+                request.setAttribute(DELEGATION_EXPIRED_ATTRIBUTE, Boolean.TRUE);
+                return null;
+            }
+            request.setAttribute(DELEGATE_ACTOR_ID_ATTRIBUTE, delegateActor.getId());
+            request.setAttribute(DELEGATE_ACTOR_USERNAME_ATTRIBUTE, delegateActor.getUsername());
+            if (delegateActor.getName() != null) {
+                request.setAttribute(DELEGATE_ACTOR_NAME_ATTRIBUTE, delegateActor.getName());
+            }
+            if (delegation.getEndDate() != null) {
+                request.setAttribute(DELEGATION_END_DATE_ATTRIBUTE, delegation.getEndDate().getTime());
+            }
+            ThreadLocalContext.get().setDelegateContext(
+                    delegateActor.getId(), delegateActor.getUsername(), user.getUsername());
+        }
+
         return user;
+    }
+
+    private boolean isUserAdmin(User user) {
+        if (user == null) {
+            return false;
+        }
+        Set<String> roleIds = new HashSet<>();
+        if (user.getRoleId() != null) {
+            roleIds.add(user.getRoleId());
+        }
+        List<GroupDto> groups = new GroupDao().findByCriteria(
+                new GroupCriteria().setUserId(user.getId()).setRecursive(true), null);
+        for (GroupDto g : groups) {
+            if (g.getRoleId() != null) {
+                roleIds.add(g.getRoleId());
+            }
+        }
+        Set<String> baseFunctions = new RoleBaseFunctionDao().findByRoleId(roleIds);
+        return baseFunctions != null && baseFunctions.contains("ADMIN");
     }
 }

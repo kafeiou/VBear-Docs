@@ -43,6 +43,15 @@ public abstract class SecurityFilter implements Filter {
     public static final String API_KEY_AUTH_ATTRIBUTE = "apiKeyAuth";
 
     /**
+     * Request attributes for active user delegation sessions.
+     */
+    public static final String DELEGATE_ACTOR_ID_ATTRIBUTE = "delegateActorId";
+    public static final String DELEGATE_ACTOR_USERNAME_ATTRIBUTE = "delegateActorUsername";
+    public static final String DELEGATE_ACTOR_NAME_ATTRIBUTE = "delegateActorName";
+    public static final String DELEGATION_END_DATE_ATTRIBUTE = "delegationEndDate";
+    public static final String DELEGATION_EXPIRED_ATTRIBUTE = "delegationExpired";
+
+    /**
      * Logger.
      */
     static final Logger LOG = LoggerFactory.getLogger(SecurityFilter.class);
@@ -108,6 +117,24 @@ public abstract class SecurityFilter implements Filter {
         // Mark API key authentication if flagged by filter
         userPrincipal.setApiKeyAuth(Boolean.TRUE.equals(request.getAttribute(API_KEY_AUTH_ATTRIBUTE)));
 
+        // Copy active user delegation context if present
+        Object delId = request.getAttribute(DELEGATE_ACTOR_ID_ATTRIBUTE);
+        if (delId instanceof String && !((String) delId).isEmpty()) {
+            userPrincipal.setDelegateActorId((String) delId);
+            Object delUser = request.getAttribute(DELEGATE_ACTOR_USERNAME_ATTRIBUTE);
+            if (delUser instanceof String) {
+                userPrincipal.setDelegateActorUsername((String) delUser);
+            }
+            Object delName = request.getAttribute(DELEGATE_ACTOR_NAME_ATTRIBUTE);
+            if (delName instanceof String) {
+                userPrincipal.setDelegateActorName((String) delName);
+            }
+            Object delEnd = request.getAttribute(DELEGATION_END_DATE_ATTRIBUTE);
+            if (delEnd instanceof Long) {
+                userPrincipal.setDelegationEndDate((Long) delEnd);
+            }
+        }
+
         request.setAttribute(PRINCIPAL_ATTRIBUTE, userPrincipal);
     }
 
@@ -147,6 +174,20 @@ public abstract class SecurityFilter implements Filter {
 
         if (!hasIdentifiedUser(request)) {
             User user = authenticate(request);
+            if (Boolean.TRUE.equals(request.getAttribute(DELEGATION_EXPIRED_ATTRIBUTE))) {
+                if (response instanceof HttpServletResponse) {
+                    HttpServletResponse httpResp = (HttpServletResponse) response;
+                    Cookie expiredCookie = new Cookie(TokenBasedSecurityFilter.COOKIE_NAME, "");
+                    expiredCookie.setPath("/");
+                    expiredCookie.setMaxAge(0);
+                    httpResp.addCookie(expiredCookie);
+                    httpResp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    httpResp.setContentType("application/json; charset=UTF-8");
+                    httpResp.getWriter().write("{\"type\":\"DelegationExpired\",\"message\":\"Delegation session has expired or been revoked. Please sign in again.\"}");
+                    httpResp.getWriter().flush();
+                    return;
+                }
+            }
             injectUser(request, user);
         }
 

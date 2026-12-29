@@ -63,6 +63,16 @@ public class RouteStepDto {
     private String validatorUserName;
 
     /**
+     * Principal username on whose behalf this step was signed via user delegation (nullable).
+     */
+    private String delegatedForUserName;
+
+    /**
+     * Principal display name on whose behalf this step was signed via user delegation (nullable).
+     */
+    private String delegatedForName;
+
+    /**
      * Transitions data.
      */
     private String transitions;
@@ -210,6 +220,24 @@ public class RouteStepDto {
         return this;
     }
 
+    public String getDelegatedForUserName() {
+        return delegatedForUserName;
+    }
+
+    public RouteStepDto setDelegatedForUserName(String delegatedForUserName) {
+        this.delegatedForUserName = delegatedForUserName;
+        return this;
+    }
+
+    public String getDelegatedForName() {
+        return delegatedForName;
+    }
+
+    public RouteStepDto setDelegatedForName(String delegatedForName) {
+        this.delegatedForName = delegatedForName;
+        return this;
+    }
+
     public String getRouteId() {
         return routeId;
     }
@@ -349,6 +377,8 @@ public class RouteStepDto {
                 .add("comment", JsonUtil.nullable(getComment()))
                 .add("end_date", JsonUtil.nullable(getEndDateTimestamp()))
                 .add("validator_username", JsonUtil.nullable(getValidatorUserName()))
+                .add("delegated_for_username", JsonUtil.nullable(getDelegatedForUserName()))
+                .add("delegated_for_name", JsonUtil.nullable(getDelegatedForName()))
                 .add("target", Json.createObjectBuilder()
                         .add("id", JsonUtil.nullable(getTargetId()))
                         .add("name", JsonUtil.nullable(getTargetName()))

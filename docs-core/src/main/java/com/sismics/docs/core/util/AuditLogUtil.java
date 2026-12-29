@@ -41,6 +41,22 @@ public class AuditLogUtil {
         // Get the entity ID
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         String entityId = (String) em.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(loggable);
+
+        // Automatically annotate audit logs created during an active user delegation session
+        String effectiveMessage = message;
+        String delegateActor = ThreadLocalContext.get().getDelegateActorUsername();
+        String delegatePrincipal = ThreadLocalContext.get().getDelegatePrincipalUsername();
+        if (delegateActor != null && !delegateActor.isEmpty()) {
+            String prefix = "[Delegate: " + delegateActor + " -> " + (delegatePrincipal != null ? delegatePrincipal : userId) + "] ";
+            if (effectiveMessage == null || effectiveMessage.isEmpty()) {
+                effectiveMessage = prefix.trim();
+            } else if (!effectiveMessage.startsWith("[Delegate: ")) {
+                effectiveMessage = prefix + effectiveMessage;
+            }
+            if (effectiveMessage.length() > 1000) {
+                effectiveMessage = effectiveMessage.substring(0, 1000);
+            }
+        }
         
         // Create the audit log
         AuditLogDao auditLogDao = new AuditLogDao();
@@ -49,7 +65,7 @@ public class AuditLogUtil {
         auditLog.setEntityId(entityId);
         auditLog.setEntityClass(loggable.getClass().getSimpleName());
         auditLog.setType(type);
-        auditLog.setMessage(message);
+        auditLog.setMessage(effectiveMessage);
         auditLogDao.create(auditLog);
     }
 }

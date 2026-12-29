@@ -73,6 +73,12 @@ public class RouteStep {
     private String validatorUserId;
 
     /**
+     * Principal user ID on whose behalf the validator signed via user delegation (nullable).
+     */
+    @Column(name = "RTP_IDDELEGATEDFOR_C", length = 36)
+    private String delegatedForUserId;
+
+    /**
      * Order.
      */
     @Column(name = "RTP_ORDER_N", nullable = false)
@@ -240,6 +246,15 @@ public class RouteStep {
 
     public RouteStep setValidatorUserId(String validatorUserId) {
         this.validatorUserId = validatorUserId;
+        return this;
+    }
+
+    public String getDelegatedForUserId() {
+        return delegatedForUserId;
+    }
+
+    public RouteStep setDelegatedForUserId(String delegatedForUserId) {
+        this.delegatedForUserId = delegatedForUserId;
         return this;
     }
 

@@ -9,6 +9,7 @@ const authStore = useAuthStore()
 
 const personalLinks = [
   { to: '/settings/account', labelKey: 'settings.menu_user_account', icon: 'pi pi-user' },
+  { to: '/settings/delegation', labelKey: 'settings.menu_delegation', icon: 'pi pi-user-edit' },
   { to: '/settings/security', labelKey: 'settings.menu_two_factor_auth', icon: 'pi pi-shield' },
   { to: '/settings/session', labelKey: 'settings.menu_opened_sessions', icon: 'pi pi-desktop' },
   { to: '/settings/share', labelKey: 'settings.menu_shares', icon: 'pi pi-share-alt' },

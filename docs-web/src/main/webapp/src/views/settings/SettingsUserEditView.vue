@@ -12,6 +12,16 @@ import Select from 'primevue/select'
 import Checkbox from 'primevue/checkbox'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
+import Dialog from 'primevue/dialog'
+import ToggleSwitch from 'primevue/toggleswitch'
+import {
+  createDelegation,
+  deleteDelegation,
+  listUserDelegationsForAdmin,
+  updateDelegation,
+  type DelegationStatus,
+  type UserDelegationItem,
+} from '@/api/delegation'
 import {
   createUser,
   deleteUser,
@@ -62,10 +72,35 @@ const detail = ref<UserDetail | null>(null)
 const lastAutoFilledTitle = ref('')
 const managerTarget = ref<SelectedTarget | null>(null)
 
-// Asset transfer & API keys
+// Asset transfer, API keys & Admin delegation management
 const transferTargetUsername = ref('')
 const transferring = ref(false)
 const userApiKeys = ref<UserApiKeyItem[]>([])
+const userDelegations = ref<UserDelegationItem[]>([])
+const delegationMaxDelegates = ref(10)
+const delDialogVisible = ref(false)
+const delEditingItem = ref<UserDelegationItem | null>(null)
+const delPickedUser = ref<SelectedTarget | null>(null)
+const delSaving = ref(false)
+const delForm = reactive({
+  enabled: true,
+  start_local: '',
+  end_local: '',
+  note: '',
+})
+
+const canManageUserDelegations = computed(
+  () => isEdit.value && Boolean(detail.value) && !detail.value?.is_admin && !isGuestTarget.value && authStore.isAdmin && !authStore.isImpersonating,
+)
+
+const delExcludeUsernames = computed(() => {
+  const set = new Set<string>(['admin', 'guest'])
+  if (routeUsername.value) set.add(routeUsername.value)
+  for (const item of userDelegations.value) {
+    set.add(item.delegate_username)
+  }
+  return Array.from(set)
+})
 
 const form = reactive({
   username: '',
@@ -206,6 +241,143 @@ function onManagerChange(val: SelectedTarget | null) {
   form.manager_username = val?.name || ''
 }
 
+async function loadUserDelegations() {
+  if (!canManageUserDelegations.value) {
+    userDelegations.value = []
+    return
+  }
+  try {
+    const res = await listUserDelegationsForAdmin(routeUsername.value)
+    delegationMaxDelegates.value = res.max_delegates || 10
+    userDelegations.value = res.delegations ?? []
+  } catch {
+    userDelegations.value = []
+  }
+}
+
+function toDelLocalInput(ts: number | null | undefined): string {
+  if (!ts) return ''
+  const d = new Date(ts)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function fromDelLocalInput(val: string): number | null {
+  if (!val || !val.trim()) return null
+  const ms = new Date(val).getTime()
+  return Number.isNaN(ms) ? null : ms
+}
+
+function delStatusSeverity(status: DelegationStatus): 'success' | 'info' | 'secondary' | 'warn' {
+  if (status === 'ACTIVE') return 'success'
+  if (status === 'SCHEDULED') return 'info'
+  if (status === 'DISABLED') return 'warn'
+  return 'secondary'
+}
+
+function formatDelWindow(item: UserDelegationItem): string {
+  if (!item.start_date && !item.end_date) return t('delegation.window_always')
+  if (item.start_date && item.end_date) return `${formatDateTime(item.start_date)} ~ ${formatDateTime(item.end_date)}`
+  if (item.start_date) return t('delegation.window_from', { date: formatDateTime(item.start_date) })
+  return t('delegation.window_until', { date: formatDateTime(item.end_date!) })
+}
+
+function openCreateUserDelegation() {
+  delEditingItem.value = null
+  delPickedUser.value = null
+  delForm.enabled = true
+  delForm.start_local = ''
+  delForm.end_local = ''
+  delForm.note = ''
+  delDialogVisible.value = true
+}
+
+function openEditUserDelegation(item: UserDelegationItem) {
+  delEditingItem.value = item
+  delPickedUser.value = {
+    type: 'USER',
+    name: item.delegate_username,
+    label: item.delegate_name ? `${item.delegate_name} (${item.delegate_username})` : item.delegate_username,
+  }
+  delForm.enabled = item.enabled
+  delForm.start_local = toDelLocalInput(item.start_date)
+  delForm.end_local = toDelLocalInput(item.end_date)
+  delForm.note = item.note || ''
+  delDialogVisible.value = true
+}
+
+async function saveUserDelegation() {
+  if (delSaving.value) return
+  const startMs = fromDelLocalInput(delForm.start_local)
+  const endMs = fromDelLocalInput(delForm.end_local)
+  if (startMs !== null && endMs !== null && startMs >= endMs) {
+    toast.add({ severity: 'warn', summary: t('delegation.title'), detail: t('delegation.invalid_date_range'), life: 4000 })
+    return
+  }
+  delSaving.value = true
+  try {
+    if (delEditingItem.value) {
+      await updateDelegation(delEditingItem.value.id, {
+        enabled: delForm.enabled,
+        start_date: startMs,
+        end_date: endMs,
+        note: delForm.note.trim(),
+      })
+    } else {
+      if (!delPickedUser.value?.name) {
+        toast.add({ severity: 'warn', summary: t('delegation.title'), detail: t('delegation.select_delegate_required'), life: 4000 })
+        return
+      }
+      await createDelegation({
+        principal_username: routeUsername.value,
+        delegate_username: delPickedUser.value.name,
+        enabled: delForm.enabled,
+        start_date: startMs,
+        end_date: endMs,
+        note: delForm.note.trim(),
+      })
+    }
+    delDialogVisible.value = false
+    toast.add({ severity: 'success', summary: t('delegation.title'), detail: t('delegation.saved_success'), life: 3000 })
+    await loadUserDelegations()
+  } catch (err) {
+    toast.add({ severity: 'error', summary: t('delegation.title'), detail: extractApiError(err).message, life: 5000 })
+  } finally {
+    delSaving.value = false
+  }
+}
+
+async function toggleUserDelegation(item: UserDelegationItem, nextVal: boolean) {
+  const prev = item.enabled
+  item.enabled = nextVal
+  try {
+    await updateDelegation(item.id, { enabled: nextVal })
+    await loadUserDelegations()
+  } catch (err) {
+    item.enabled = prev
+    toast.add({ severity: 'error', summary: t('delegation.title'), detail: extractApiError(err).message, life: 4000 })
+  }
+}
+
+function removeUserDelegation(item: UserDelegationItem) {
+  confirm.require({
+    header: t('delegation.delete_confirm_title'),
+    message: t('delegation.delete_confirm_message', { delegate: item.delegate_name || item.delegate_username }),
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { severity: 'danger', label: t('delete') },
+    rejectProps: { severity: 'secondary', outlined: true, label: t('cancel') },
+    accept: async () => {
+      try {
+        await deleteDelegation(item.id)
+        toast.add({ severity: 'success', summary: t('delegation.title'), detail: t('delegation.deleted_success'), life: 3000 })
+        await loadUserDelegations()
+      } catch (err) {
+        toast.add({ severity: 'error', summary: t('delegation.title'), detail: extractApiError(err).message, life: 4000 })
+      }
+    },
+  })
+}
+
 async function loadApiKeys() {
   if (!isEdit.value || !routeUsername.value || routeUsername.value === 'guest' || authStore.isImpersonating) {
     userApiKeys.value = []
@@ -240,6 +412,7 @@ async function loadUserDetail() {
     lastAutoFilledTitle.value = ''
     syncManagerTarget('')
     userApiKeys.value = []
+    userDelegations.value = []
     return
   }
 
@@ -262,7 +435,7 @@ async function loadUserDetail() {
       ? getJobRankDefaultTitle(form.job_rank, appStore.info, t)
       : ''
     syncManagerTarget(form.manager_username)
-    await loadApiKeys()
+    await Promise.all([loadApiKeys(), loadUserDelegations()])
   } catch (err) {
     toast.add({
       severity: 'error',
@@ -909,6 +1082,122 @@ onMounted(() => {
           </table>
         </div>
       </div>
+
+      <!-- Admin User Delegation Panel (Hidden for ADMIN and guest) -->
+      <div v-if="canManageUserDelegations" class="sub-panel" data-testid="admin-user-delegation-panel">
+        <div class="sub-panel-header" style="justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <i class="pi pi-user-edit" />
+            <span>{{ t('delegation.admin_panel_title') }}</span>
+            <Tag :value="`${userDelegations.length} / ${delegationMaxDelegates}`" severity="secondary" />
+          </div>
+          <Button
+            type="button"
+            icon="pi pi-plus"
+            size="small"
+            :label="t('delegation.add_btn')"
+            :disabled="userDelegations.length >= delegationMaxDelegates"
+            data-testid="admin-delegation-add-btn"
+            @click="openCreateUserDelegation"
+          />
+        </div>
+        <div class="sub-panel-body">
+          <div v-if="userDelegations.length === 0" class="help-text">
+            {{ t('delegation.outgoing_empty') }}
+          </div>
+          <table v-else class="apikey-table">
+            <thead>
+              <tr>
+                <th>{{ t('delegation.col_delegate') }}</th>
+                <th>{{ t('delegation.col_status') }}</th>
+                <th>{{ t('delegation.col_window') }}</th>
+                <th>{{ t('delegation.col_enabled') }}</th>
+                <th class="col-right">{{ t('trash.col_actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="d in userDelegations" :key="d.id">
+                <td>
+                  <strong>{{ d.delegate_name || d.delegate_username }}</strong>
+                  <div class="muted">{{ d.delegate_username }}</div>
+                </td>
+                <td>
+                  <Tag :value="t(`delegation.status_${d.status.toLowerCase()}`)" :severity="delStatusSeverity(d.status)" />
+                </td>
+                <td class="muted">{{ formatDelWindow(d) }}</td>
+                <td>
+                  <ToggleSwitch
+                    :model-value="d.enabled"
+                    @update:model-value="(v) => toggleUserDelegation(d, Boolean(v))"
+                  />
+                </td>
+                <td class="col-right">
+                  <Button
+                    type="button"
+                    icon="pi pi-pencil"
+                    size="small"
+                    severity="secondary"
+                    text
+                    @click="openEditUserDelegation(d)"
+                  />
+                  <Button
+                    type="button"
+                    icon="pi pi-trash"
+                    size="small"
+                    severity="danger"
+                    text
+                    @click="removeUserDelegation(d)"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <Dialog
+        v-model:visible="delDialogVisible"
+        modal
+        :header="delEditingItem ? t('delegation.edit_dialog_title') : t('delegation.add_dialog_title')"
+        :style="{ width: '460px', maxWidth: '94vw' }"
+      >
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.col_delegate') }}</label>
+            <UserTargetPicker
+              v-if="!delEditingItem"
+              v-model="delPickedUser"
+              mode="user"
+              :exclude-names="delExcludeUsernames"
+              :placeholder="t('delegation.delegate_placeholder')"
+            />
+            <div v-else>
+              <strong>{{ delEditingItem.delegate_name || delEditingItem.delegate_username }}</strong>
+              <span class="muted"> ({{ delEditingItem.delegate_username }})</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.col_enabled') }}</label>
+            <ToggleSwitch v-model="delForm.enabled" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.start_date') }}</label>
+            <input v-model="delForm.start_local" type="datetime-local" style="padding: 8px; border: 1px solid var(--fbv-border); border-radius: 6px; background: var(--fbv-surface); color: var(--fbv-text);" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.end_date') }}</label>
+            <input v-model="delForm.end_local" type="datetime-local" style="padding: 8px; border: 1px solid var(--fbv-border); border-radius: 6px; background: var(--fbv-surface); color: var(--fbv-text);" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.col_note') }}</label>
+            <InputText v-model="delForm.note" maxlength="200" fluid :placeholder="t('delegation.note_placeholder')" />
+          </div>
+        </div>
+        <template #footer>
+          <Button :label="t('cancel')" severity="secondary" outlined @click="delDialogVisible = false" />
+          <Button :label="t('save')" icon="pi pi-check" :loading="delSaving" @click="saveUserDelegation" />
+        </template>
+      </Dialog>
     </template>
   </div>
 </template>

@@ -479,6 +479,12 @@ watch(
                   v-tooltip.top="directory.getUserTooltip(s.validator_username)"
                 >
                   {{ directory.formatUserDisplay(s.validator_username) }}
+                  <Tag
+                    v-if="s.delegated_for_username"
+                    :value="t('delegation.workflow_badge', { principal: s.delegated_for_name || directory.formatUserDisplay(s.delegated_for_username) })"
+                    severity="info"
+                    style="margin-left: 4px; font-size: 0.72rem;"
+                  />
                 </span>
                 <span v-else>-</span>
               </td>

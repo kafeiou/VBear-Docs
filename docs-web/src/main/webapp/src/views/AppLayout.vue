@@ -43,6 +43,9 @@ const workspaceStore = useWorkspaceStore()
 
 const activeLocale = ref(getActiveLocale())
 const revertingImpersonation = ref(false)
+const switchingDelegation = ref(false)
+const revertingDelegation = ref(false)
+const delegationPopover = ref<InstanceType<typeof Popover> | null>(null)
 const setupCompletedThisSession = ref(false)
 const setupReloadKey = ref(0)
 
@@ -104,6 +107,7 @@ watch(
   () => {
     bannerDetailVisible.value = false
     bellPopover.value?.hide()
+    delegationPopover.value?.hide()
   },
 )
 
@@ -227,6 +231,93 @@ const impersonatorDisplay = computed(() => {
   return imp.name && imp.name.trim() ? `${imp.name.trim()} (${imp.username})` : imp.username
 })
 
+const delegateActorDisplay = computed(() => {
+  const actor = authStore.delegateActor
+  if (!actor) return ''
+  return actor.name && actor.name.trim()
+    ? `${actor.name.trim()} (${actor.username || ''})`
+    : (actor.username || '')
+})
+
+function onDelegationExpired() {
+  toast.add({
+    severity: 'warn',
+    summary: t('delegation.expired_title'),
+    detail: t('delegation.expired_notice'),
+    life: 6000,
+  })
+}
+
+function toggleDelegationPopover(event: Event) {
+  delegationPopover.value?.toggle(event)
+  void authStore.loadAvailableDelegations()
+}
+
+async function handleSwitchDelegation(principalUsername: string) {
+  if (switchingDelegation.value) return
+  switchingDelegation.value = true
+  delegationPopover.value?.hide()
+  try {
+    if (route.name !== 'tagadmin') {
+      await router.replace({ name: 'tagadmin' })
+    }
+    await authStore.switchDelegation(principalUsername)
+    await Promise.allSettled([
+      workspaceStore.refreshWorkflowBadge(),
+      workspaceStore.refreshNotificationsAndAnnouncements(),
+      workspaceStore.refreshEnabledPlugins(),
+    ])
+    setupReloadKey.value += 1
+    toast.add({
+      severity: 'info',
+      summary: t('delegation.switched_title'),
+      detail: t('delegation.switched_detail', { principal: authStore.displayName }),
+      life: 4000,
+    })
+  } catch (err) {
+    toast.add({
+      severity: 'error',
+      summary: t('delegation.switch_error_title'),
+      detail: extractApiError(err).message,
+      life: 5000,
+    })
+  } finally {
+    switchingDelegation.value = false
+  }
+}
+
+async function handleRevertDelegation() {
+  if (revertingDelegation.value) return
+  revertingDelegation.value = true
+  try {
+    if (route.name !== 'tagadmin') {
+      await router.replace({ name: 'tagadmin' })
+    }
+    await authStore.revertDelegation()
+    await Promise.allSettled([
+      workspaceStore.refreshWorkflowBadge(),
+      workspaceStore.refreshNotificationsAndAnnouncements(),
+      workspaceStore.refreshEnabledPlugins(),
+    ])
+    setupReloadKey.value += 1
+    toast.add({
+      severity: 'success',
+      summary: t('delegation.reverted_title'),
+      detail: t('delegation.reverted_detail', { user: authStore.displayName }),
+      life: 4000,
+    })
+  } catch (err) {
+    toast.add({
+      severity: 'error',
+      summary: t('delegation.revert_error_title'),
+      detail: extractApiError(err).message,
+      life: 5000,
+    })
+  } finally {
+    revertingDelegation.value = false
+  }
+}
+
 const showInitialSetup = computed(
   () =>
     !setupCompletedThisSession.value
@@ -256,12 +347,14 @@ onMounted(async () => {
   })
   window.addEventListener('vbear:backing-up', onBackupHeaderDetected)
   window.addEventListener('vbear:backup-readonly', onBackupReadOnlyBlocked)
+  window.addEventListener('vbear:delegation-expired', onDelegationExpired)
   await appStore.refresh()
   if (authStore.isAuthenticated) {
     await Promise.all([
       workspaceStore.refreshWorkflowBadge(),
       workspaceStore.refreshNotificationsAndAnnouncements(),
       workspaceStore.refreshEnabledPlugins(),
+      authStore.loadAvailableDelegations(),
     ])
     workspaceStore.startPolling()
   }
@@ -271,6 +364,7 @@ onUnmounted(() => {
   if (unbindLocale) unbindLocale()
   window.removeEventListener('vbear:backing-up', onBackupHeaderDetected)
   window.removeEventListener('vbear:backup-readonly', onBackupReadOnlyBlocked)
+  window.removeEventListener('vbear:delegation-expired', onDelegationExpired)
   workspaceStore.reset()
 })
 
@@ -410,6 +504,24 @@ async function handleRevertImpersonation() {
           </button>
         </div>
 
+        <!-- Delegation Switcher (Visible only when user has active incoming delegations) -->
+        <button
+          v-if="!authStore.isDelegating && !authStore.isImpersonating && !authStore.isAdmin && authStore.availableDelegations.length > 0"
+          type="button"
+          class="nav-item nav-btn delegation-trigger"
+          :title="t('delegation.nav_switch_tooltip')"
+          data-testid="nav-delegation-switcher"
+          @click="toggleDelegationPopover"
+        >
+          <i class="pi pi-user-edit" />
+          <span class="nav-label-desktop">{{ t('delegation.nav_switch_label') }}</span>
+          <Badge
+            :value="authStore.availableDelegations.length"
+            severity="info"
+            size="small"
+          />
+        </button>
+
         <!-- Notification Bell (Personal In-App Notifications) -->
         <button
           type="button"
@@ -464,6 +576,31 @@ async function handleRevertImpersonation() {
         </button>
       </div>
     </header>
+
+    <!-- User Delegation Banner (Visually distinct from Admin Impersonation) -->
+    <div v-if="authStore.isDelegating" class="fbv-delegation-banner" data-testid="delegation-banner">
+      <div class="delegation-banner-left">
+        <i class="pi pi-user-edit" />
+        <span>
+          {{ t('delegation.banner_text', {
+            principal: authStore.displayName,
+            actor: delegateActorDisplay,
+          }) }}
+        </span>
+        <span v-if="authStore.delegationEndDate" class="delegation-banner-until">
+          · {{ t('delegation.banner_until', { date: formatDateTime(authStore.delegationEndDate) }) }}
+        </span>
+      </div>
+      <Button
+        :label="t('delegation.revert_btn')"
+        icon="pi pi-replay"
+        size="small"
+        severity="contrast"
+        :loading="revertingDelegation"
+        data-testid="delegation-revert-btn"
+        @click="handleRevertDelegation"
+      />
+    </div>
 
     <!-- Admin Impersonation Banner -->
     <div v-if="authStore.isImpersonating" class="fbv-impersonation-banner" data-testid="impersonation-banner">
@@ -555,6 +692,45 @@ async function handleRevertImpersonation() {
         </button>
       </div>
     </div>
+
+    <!-- Delegation Switcher Popover -->
+    <Popover ref="delegationPopover">
+      <div class="delegation-popover" data-testid="delegation-popover">
+        <div class="delegation-popover-head">
+          <strong>{{ t('delegation.nav_popover_title') }}</strong>
+        </div>
+        <div v-if="authStore.availableDelegations.length === 0" class="delegation-popover-empty">
+          {{ t('delegation.no_available') }}
+        </div>
+        <div v-else class="delegation-popover-list">
+          <div
+            v-for="item in authStore.availableDelegations"
+            :key="item.id"
+            class="delegation-popover-item"
+            :data-testid="`delegation-switch-item-${item.principal_username}`"
+          >
+            <div class="delegation-popover-info">
+              <div class="delegation-popover-name">
+                {{ item.principal_name || item.principal_username }}
+                <small class="muted">({{ item.principal_username }})</small>
+              </div>
+              <div v-if="item.end_date" class="delegation-popover-meta">
+                {{ t('delegation.banner_until', { date: formatDateTime(item.end_date) }) }}
+              </div>
+              <div v-if="item.note" class="delegation-popover-note">{{ item.note }}</div>
+            </div>
+            <Button
+              size="small"
+              icon="pi pi-sign-in"
+              :label="t('delegation.switch_btn')"
+              :loading="switchingDelegation"
+              :data-testid="`delegation-switch-btn-${item.principal_username}`"
+              @click="handleSwitchDelegation(item.principal_username)"
+            />
+          </div>
+        </div>
+      </div>
+    </Popover>
 
     <!-- Notification Bell Popover (Latest 10 Personal Notifications) -->
     <Popover ref="bellPopover">
@@ -963,6 +1139,88 @@ async function handleRevertImpersonation() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.fbv-delegation-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, #1e40af 0%, #0f766e 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  flex-wrap: wrap;
+}
+
+.delegation-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.delegation-banner-until {
+  opacity: 0.9;
+  font-size: 0.84rem;
+}
+
+.delegation-popover {
+  width: 340px;
+  max-width: 90vw;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delegation-popover-head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--fbv-border);
+  font-size: 0.92rem;
+}
+
+.delegation-popover-empty {
+  font-size: 0.86rem;
+  color: var(--fbv-text-muted);
+  padding: 8px 0;
+}
+
+.delegation-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.delegation-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--fbv-border);
+  border-radius: 8px;
+  background: var(--fbv-surface-alt);
+}
+
+.delegation-popover-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.delegation-popover-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.delegation-popover-meta,
+.delegation-popover-note {
+  font-size: 0.78rem;
+  color: var(--fbv-text-muted);
+  margin-top: 2px;
 }
 
 .bell-pop-header {

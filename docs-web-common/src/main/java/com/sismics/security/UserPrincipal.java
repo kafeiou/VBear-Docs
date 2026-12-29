@@ -45,6 +45,14 @@ public class UserPrincipal implements IPrincipal {
      * Whether this request was authenticated via a standalone API key (fbv_...).
      */
     private boolean apiKeyAuth;
+
+    /**
+     * Real delegate actor user ID when acting on behalf of {@link #id} (null for normal sessions).
+     */
+    private String delegateActorId;
+    private String delegateActorUsername;
+    private String delegateActorName;
+    private Long delegationEndDate;
     
     /**
      * Constructor of UserPrincipal.
@@ -126,5 +134,41 @@ public class UserPrincipal implements IPrincipal {
 
     public void setApiKeyAuth(boolean apiKeyAuth) {
         this.apiKeyAuth = apiKeyAuth;
+    }
+
+    public boolean isDelegating() {
+        return delegateActorId != null && !delegateActorId.isEmpty();
+    }
+
+    public String getDelegateActorId() {
+        return delegateActorId;
+    }
+
+    public void setDelegateActorId(String delegateActorId) {
+        this.delegateActorId = delegateActorId;
+    }
+
+    public String getDelegateActorUsername() {
+        return delegateActorUsername;
+    }
+
+    public void setDelegateActorUsername(String delegateActorUsername) {
+        this.delegateActorUsername = delegateActorUsername;
+    }
+
+    public String getDelegateActorName() {
+        return delegateActorName;
+    }
+
+    public void setDelegateActorName(String delegateActorName) {
+        this.delegateActorName = delegateActorName;
+    }
+
+    public Long getDelegationEndDate() {
+        return delegationEndDate;
+    }
+
+    public void setDelegationEndDate(Long delegationEndDate) {
+        this.delegationEndDate = delegationEndDate;
     }
 }

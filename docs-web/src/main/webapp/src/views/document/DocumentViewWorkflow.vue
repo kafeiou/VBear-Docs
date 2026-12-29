@@ -773,6 +773,12 @@ onMounted(async () => {
                     >
                       {{ directory.formatUserDisplay(step.validator_username) }}
                     </RouterLink>
+                    <Tag
+                      v-if="step.delegated_for_username"
+                      :value="t('delegation.workflow_badge', { principal: step.delegated_for_name || directory.formatUserDisplay(step.delegated_for_username) })"
+                      severity="info"
+                      style="margin-left: 4px; font-size: 0.72rem;"
+                    />
                   </div>
                   <div v-if="step.comment" class="doc-wf-comment wf-step-comment-text">{{ renderComment(step.comment) }}</div>
                   <WorkflowFormRenderer

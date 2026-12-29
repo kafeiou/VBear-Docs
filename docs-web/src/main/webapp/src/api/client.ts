@@ -62,6 +62,8 @@ function notifyIfBackingUp(headers?: Record<string, unknown>) {
   }
 }
 
+let delegationRedirectInFlight = false
+
 api.interceptors.response.use(
   (response) => {
     notifyIfBackingUp(response.headers as Record<string, unknown> | undefined)
@@ -86,6 +88,20 @@ api.interceptors.response.use(
     if (status === 401 && typeof window !== 'undefined') {
       const hash = window.location.hash || ''
       const isPublic = hash.startsWith('#/login') || hash.startsWith('#/share/') || hash.startsWith('#/password-reset/')
+      if (errType === 'DelegationExpired') {
+        try {
+          sessionStorage.setItem('vbear_delegation_expired', '1')
+        } catch {
+          // ignore storage error
+        }
+        window.dispatchEvent(new CustomEvent('vbear:delegation-expired'))
+        if (!delegationRedirectInFlight) {
+          delegationRedirectInFlight = true
+          window.location.hash = '#/login'
+          window.location.reload()
+        }
+        return Promise.reject(error)
+      }
       if (!isPublic) {
         window.location.hash = '#/login'
       }
