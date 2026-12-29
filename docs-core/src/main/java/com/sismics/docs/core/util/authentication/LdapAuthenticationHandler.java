@@ -229,8 +229,9 @@ public class LdapAuthenticationHandler implements AuthenticationHandler {
             return null;
         }
 
-        // Resolve display name from LDAP entry: configured attribute (default 'cn') -> 'displayName' -> 'cn'
+        // Resolve display name and email from LDAP entry
         String ldapDisplayName = resolveLdapDisplayName(matchedEntry, matchedConfig.getDefaultNameAttribute());
+        String ldapEmail = resolveLdapEmail(matchedEntry);
 
         UserDao userDao = new UserDao();
         User user = userDao.getActiveByUsername(username);
@@ -244,13 +245,11 @@ public class LdapAuthenticationHandler implements AuthenticationHandler {
             user.setName(!Strings.isNullOrEmpty(ldapDisplayName) ? ldapDisplayName : username);
             user.setAuthSource("LDAP");
             user.setPassword(UUID.randomUUID().toString()); // No authentication using the internal database
-            Attribute mailAttribute = matchedEntry.get("mail");
-            if (mailAttribute == null || mailAttribute.get() == null || Strings.isNullOrEmpty(mailAttribute.get().getString())) {
+            if (Strings.isNullOrEmpty(ldapEmail)) {
                 String fallbackEmail = Strings.nullToEmpty(matchedConfig.getDefaultEmail()).trim();
                 user.setEmail(fallbackEmail.isEmpty() ? (username + "@ldap.local") : fallbackEmail);
             } else {
-                Value value = mailAttribute.get();
-                user.setEmail(value.getString());
+                user.setEmail(ldapEmail);
             }
             user.setStorageQuota(matchedConfig.getDefaultStorage());
             try {
@@ -279,22 +278,11 @@ public class LdapAuthenticationHandler implements AuthenticationHandler {
                 return null;
             }
             // Existing user authenticated via LDAP
-            boolean needsUpdate = false;
-            if (Strings.isNullOrEmpty(user.getName()) && !Strings.isNullOrEmpty(ldapDisplayName)) {
-                user.setName(ldapDisplayName);
-                needsUpdate = true;
+            ExistingUserSyncResult syncResult = applyExistingUserLdapSync(user, username, ldapDisplayName, ldapEmail);
+            if (syncResult.passwordReset) {
+                userDao.updatePassword(user, "admin");
             }
-            // Never convert the built-in admin account to LDAP to preserve break-glass emergency access
-            if (!Constants.ADMIN_USER_ID.equals(user.getId()) && !"admin".equalsIgnoreCase(username)) {
-                if (!"LDAP".equals(user.getAuthSource())) {
-                    log.info("Migrating user \"" + username + "\" auth_source to LDAP and resetting local password");
-                    user.setAuthSource("LDAP");
-                    user.setPassword(UUID.randomUUID().toString());
-                    userDao.updatePassword(user, "admin");
-                    needsUpdate = true;
-                }
-            }
-            if (needsUpdate) {
+            if (syncResult.needsUpdate) {
                 userDao.update(user, "admin");
             }
             if (!Strings.isNullOrEmpty(matchedConfig.getDefaultGroupMembership())) {
@@ -417,10 +405,83 @@ public class LdapAuthenticationHandler implements AuthenticationHandler {
     }
 
     /**
+     * Result of applying LDAP profile/migration rules to an existing user account.
+     */
+    static final class ExistingUserSyncResult {
+        final boolean needsUpdate;
+        final boolean passwordReset;
+
+        ExistingUserSyncResult(boolean needsUpdate, boolean passwordReset) {
+            this.needsUpdate = needsUpdate;
+            this.passwordReset = passwordReset;
+        }
+    }
+
+    /**
+     * Applies LDAP migration and profile sync rules to an existing user account.
+     * - Built-in admin account is never converted to LDAP or overwritten (break-glass protection).
+     * - On first-time migration from local (INTERNAL -> LDAP): switches auth_source to LDAP,
+     *   resets local password to a random UUID, and forcefully overwrites display name and email
+     *   when LDAP provides non-empty values (preserving existing values if LDAP attribute is blank).
+     * - On subsequent LDAP logins (already LDAP): preserves existing profile values, only filling
+     *   in an empty display name if LDAP provides one.
+     */
+    static ExistingUserSyncResult applyExistingUserLdapSync(
+            User user, String username, String ldapDisplayName, String ldapEmail) {
+        if (Constants.ADMIN_USER_ID.equals(user.getId()) || "admin".equalsIgnoreCase(username)) {
+            return new ExistingUserSyncResult(false, false);
+        }
+
+        boolean needsUpdate = false;
+        boolean passwordReset = false;
+        if (!"LDAP".equals(user.getAuthSource())) {
+            log.info("Migrating user \"" + username + "\" auth_source to LDAP and resetting local password");
+            user.setAuthSource("LDAP");
+            user.setPassword(UUID.randomUUID().toString());
+            passwordReset = true;
+            needsUpdate = true;
+            if (!Strings.isNullOrEmpty(ldapDisplayName)) {
+                user.setName(ldapDisplayName);
+            }
+            if (!Strings.isNullOrEmpty(ldapEmail)) {
+                user.setEmail(ldapEmail);
+            }
+        } else if (Strings.isNullOrEmpty(user.getName()) && !Strings.isNullOrEmpty(ldapDisplayName)) {
+            user.setName(ldapDisplayName);
+            needsUpdate = true;
+        }
+        return new ExistingUserSyncResult(needsUpdate, passwordReset);
+    }
+
+    /**
+     * Resolve user email from LDAP 'mail' attribute, trimmed and truncated to 100 characters.
+     */
+    static String resolveLdapEmail(Entry entry) {
+        if (entry == null) {
+            return null;
+        }
+        try {
+            Attribute mailAttr = entry.get("mail");
+            if (mailAttr != null && mailAttr.get() != null) {
+                String val = mailAttr.getString();
+                if (val != null) {
+                    val = val.trim();
+                    if (!val.isEmpty()) {
+                        return val.length() > 100 ? val.substring(0, 100) : val;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Ignore non-string mail attribute
+        }
+        return null;
+    }
+
+    /**
      * Resolve user display name from LDAP entry using configured attribute (default 'cn'),
      * falling back to 'displayName' and then 'cn', truncated to 100 characters.
      */
-    private static String resolveLdapDisplayName(Entry entry, String configuredAttr) {
+    static String resolveLdapDisplayName(Entry entry, String configuredAttr) {
         if (entry == null) {
             return null;
         }
