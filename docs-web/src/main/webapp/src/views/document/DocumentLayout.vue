@@ -44,6 +44,12 @@ const loading = ref(false)
 const documents = ref<DocumentListItem[]>([])
 const totalDocuments = ref(0)
 const allTags = ref<TagItem[]>([])
+const tagFilterOptions = computed(() =>
+  allTags.value.map((tg) => ({
+    ...tg,
+    displayName: tg.personal_root ? t('tag.personal_space.name') : tg.name,
+  })),
+)
 const thumbErrors = ref<Set<string>>(new Set())
 
 function markThumbError(fileId?: string) {
@@ -250,8 +256,8 @@ onMounted(async () => {
           />
           <Select
             v-model="adv.tagName"
-            :options="allTags"
-            option-label="name"
+            :options="tagFilterOptions"
+            option-label="displayName"
             option-value="name"
             filter
             show-clear

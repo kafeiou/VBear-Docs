@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Déplacer la hiérarchie de l'étiquette",
       "btn_add_tag": "Ajouter cette étiquette",
       "confirm_doc_move_or_add": "Le document « {doc} » a été glissé de « {from} » vers « {to} ». Voulez-vous le déplacer (retirer l'ancienne étiquette) ou ajouter aussi cette étiquette ?",
-      "btn_move_tag": "Déplacer vers cette étiquette"
+      "btn_move_tag": "Déplacer vers cette étiquette",
+      "confirm_doc_public_to_personal": "Le document « {doc} » a été déplacé depuis l’étiquette partagée « {from} » vers « {to} ». Afin de ne pas retirer l’accès aux collègues, il sera uniquement ajouté à votre Espace personnel tout en conservant « {from} »."
     },
     "no_matching_tags": "Aucun tag correspondant trouvé.",
     "expand_branch": "Déplier cette branche",

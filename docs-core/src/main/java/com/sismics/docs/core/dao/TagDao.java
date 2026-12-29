@@ -173,6 +173,55 @@ public class TagDao {
     }
 
     /**
+     * Builds a pure ANSI SQL predicate evaluating to true when a document belongs purely to
+     * another user's personal tag space (at least one tag in {@code :otherPersonalTagParamName},
+     * zero active tags outside it, and zero active direct READ/WRITE ACLs granted to any
+     * internal user or group other than the document owner). Anonymous share links (T_SHARE)
+     * do not break personal privacy.
+     *
+     * @param docIdExpr SQL expression for the document ID (e.g. "d.DOC_ID_C")
+     * @param docOwnerExpr SQL expression for the document owner ID (e.g. "d.DOC_IDUSER_C"),
+     *                     or null to resolve via a subquery on T_DOCUMENT
+     * @param otherPersonalTagParamName Named query parameter holding other users' personal tag IDs
+     * @param activeTagsOnly Whether the presence check requires DOT_DELETEDATE_D is null
+     */
+    public static String buildPureOtherPersonalDocPredicateSql(
+            String docIdExpr,
+            String docOwnerExpr,
+            String otherPersonalTagParamName,
+            boolean activeTagsOnly) {
+        String dtpActive = activeTagsOnly ? " and dtp.DOT_DELETEDATE_D is null" : "";
+        String noOtherInternalAclClause;
+        if (docOwnerExpr != null) {
+            noOtherInternalAclClause = "not exists ("
+                    + "select 1 from T_ACL ap where ap.ACL_SOURCEID_C = " + docIdExpr
+                    + " and ap.ACL_DELETEDATE_D is null and ap.ACL_PERM_C in ('READ', 'WRITE') "
+                    + " and ap.ACL_TARGETID_C <> " + docOwnerExpr
+                    + " and (exists (select 1 from T_USER u2 where u2.USE_ID_C = ap.ACL_TARGETID_C) "
+                    + "      or exists (select 1 from T_GROUP g2 where g2.GRP_ID_C = ap.ACL_TARGETID_C))"
+                    + ")";
+        } else {
+            noOtherInternalAclClause = "exists ("
+                    + "select 1 from T_DOCUMENT pd where pd.DOC_ID_C = " + docIdExpr
+                    + " and not exists ("
+                    + "   select 1 from T_ACL ap where ap.ACL_SOURCEID_C = pd.DOC_ID_C "
+                    + "   and ap.ACL_DELETEDATE_D is null and ap.ACL_PERM_C in ('READ', 'WRITE') "
+                    + "   and ap.ACL_TARGETID_C <> pd.DOC_IDUSER_C "
+                    + "   and (exists (select 1 from T_USER u2 where u2.USE_ID_C = ap.ACL_TARGETID_C) "
+                    + "        or exists (select 1 from T_GROUP g2 where g2.GRP_ID_C = ap.ACL_TARGETID_C))"
+                    + " )"
+                    + ")";
+        }
+        return "("
+                + "exists (select 1 from T_DOCUMENT_TAG dtp where dtp.DOT_IDDOCUMENT_C = " + docIdExpr
+                + dtpActive + " and dtp.DOT_IDTAG_C in (:" + otherPersonalTagParamName + ")) "
+                + "and not exists (select 1 from T_DOCUMENT_TAG dtn where dtn.DOT_IDDOCUMENT_C = " + docIdExpr
+                + " and dtn.DOT_DELETEDATE_D is null and dtn.DOT_IDTAG_C not in (:" + otherPersonalTagParamName + ")) "
+                + "and " + noOtherInternalAclClause
+                + ")";
+    }
+
+    /**
      * Computes 1-based depth of a tag (1 for a root tag, 2 for its child, etc.).
      */
     public int getDepth(String tagId) {
@@ -1089,24 +1138,47 @@ public class TagDao {
     }
 
     /**
-     * Returns paginated readable documents that have no active tags attached.
+     * Returns paginated readable documents that have no active tags visible to the caller.
+     * <p>
+     * For regular users, a directly readable document remains in "Untagged documents" when it only
+     * has tags the caller cannot read (e.g., another user's private personal space tag), preventing
+     * shared documents from vanishing when a colleague files them into their personal space.
+     * For administrators, other users' purely private personal-space documents remain hidden, while
+     * shared documents with no public/own tags remain visible in "Untagged documents".
      */
     @SuppressWarnings("unchecked")
     public TreeDocumentPage findUntaggedDocuments(List<String> targetIdList, int offset, int limit) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         boolean checkAcl = targetIdList != null && !SecurityUtil.skipAclCheck(targetIdList);
+        Set<String> readableTagIds = checkAcl ? getReadableTagIds(targetIdList) : Collections.emptySet();
+        Set<String> otherPersonalTagIds = checkAcl ? Collections.emptySet() : getOtherUsersPersonalTagIds(targetIdList);
 
         StringBuilder where = new StringBuilder(" from T_DOCUMENT d ");
         where.append(" left join T_USER u on u.USE_ID_C = d.DOC_IDUSER_C ");
         where.append(" where d.DOC_DELETEDATE_D is null and d.DOC_WORKFLOWONLY_B = false ");
-        where.append(" and not exists (select 1 from T_DOCUMENT_TAG dt join T_TAG t on t.TAG_ID_C = dt.DOT_IDTAG_C and t.TAG_DELETEDATE_D is null where dt.DOT_IDDOCUMENT_C = d.DOC_ID_C and dt.DOT_DELETEDATE_D is null) ");
         if (checkAcl) {
-            where.append(" and exists (select 1 from T_ACL a where a.ACL_SOURCEID_C = d.DOC_ID_C and a.ACL_TARGETID_C in (:targetIdList) and a.ACL_PERM_C = 'READ' and a.ACL_DELETEDATE_D is null) ");
+            if (targetIdList.isEmpty()) {
+                return new TreeDocumentPage(0, Collections.emptyList());
+            }
+            where.append(" and exists (select 1 from T_ACL a where a.ACL_SOURCEID_C = d.DOC_ID_C and a.ACL_TARGETID_C in (:targetIdList) and a.ACL_PERM_C in ('READ', 'WRITE') and a.ACL_DELETEDATE_D is null) ");
+            if (!readableTagIds.isEmpty()) {
+                where.append(" and not exists (select 1 from T_DOCUMENT_TAG dt where dt.DOT_IDDOCUMENT_C = d.DOC_ID_C and dt.DOT_DELETEDATE_D is null and dt.DOT_IDTAG_C in (:readableTagIds)) ");
+            }
+        } else if (otherPersonalTagIds.isEmpty()) {
+            where.append(" and not exists (select 1 from T_DOCUMENT_TAG dt join T_TAG t on t.TAG_ID_C = dt.DOT_IDTAG_C and t.TAG_DELETEDATE_D is null where dt.DOT_IDDOCUMENT_C = d.DOC_ID_C and dt.DOT_DELETEDATE_D is null) ");
+        } else {
+            where.append(" and not exists (select 1 from T_DOCUMENT_TAG dt join T_TAG t on t.TAG_ID_C = dt.DOT_IDTAG_C and t.TAG_DELETEDATE_D is null where dt.DOT_IDDOCUMENT_C = d.DOC_ID_C and dt.DOT_DELETEDATE_D is null and dt.DOT_IDTAG_C not in (:otherPersonalTagIds)) ");
+            where.append(" and not ").append(buildPureOtherPersonalDocPredicateSql("d.DOC_ID_C", "d.DOC_IDUSER_C", "otherPersonalTagIds", true)).append(" ");
         }
 
         Query countQ = em.createNativeQuery("select count(distinct d.DOC_ID_C) " + where);
         if (checkAcl) {
             countQ.setParameter("targetIdList", targetIdList);
+            if (!readableTagIds.isEmpty()) {
+                countQ.setParameter("readableTagIds", readableTagIds);
+            }
+        } else if (!otherPersonalTagIds.isEmpty()) {
+            countQ.setParameter("otherPersonalTagIds", otherPersonalTagIds);
         }
         long total = ((Number) countQ.getSingleResult()).longValue();
         if (total == 0) {
@@ -1119,6 +1191,11 @@ public class TagDao {
                         + where + " order by d.DOC_CREATEDATE_D desc");
         if (checkAcl) {
             listQ.setParameter("targetIdList", targetIdList);
+            if (!readableTagIds.isEmpty()) {
+                listQ.setParameter("readableTagIds", readableTagIds);
+            }
+        } else if (!otherPersonalTagIds.isEmpty()) {
+            listQ.setParameter("otherPersonalTagIds", otherPersonalTagIds);
         }
         listQ.setFirstResult(Math.max(0, offset));
         listQ.setMaxResults(Math.max(1, Math.min(100, limit)));

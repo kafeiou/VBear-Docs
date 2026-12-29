@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "變更標籤階層確認",
       "btn_add_tag": "加掛此標籤",
       "confirm_doc_move_or_add": "已將文件「{doc}」從「{from}」拖曳至「{to}」。請問要將文件搬移至此標籤（移除原標籤），還是保留原標籤並同時加掛此標籤？",
-      "btn_move_tag": "搬移至此標籤"
+      "btn_move_tag": "搬移至此標籤",
+      "confirm_doc_public_to_personal": "已將公共文件「{doc}」從「{from}」拖曳至「{to}」。為避免同事失去存取權限，僅會將此文件加掛至個人空間並保留原公共標籤「{from}」。"
     },
     "no_matching_tags": "找不到符合的標籤。",
     "expand_branch": "展開此標籤",

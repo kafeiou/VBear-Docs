@@ -30,6 +30,7 @@ const props = defineProps<{
   tag: TagItem
   tags: TagItem[]
   canManageTags: boolean
+  canDragDocs: boolean
   showTreeDocuments: boolean
   activeTagId: string | null
   activeDocId: string | null
@@ -95,7 +96,7 @@ const isTagDraggable = computed(
 )
 
 const canDragDocsHere = computed(
-  () => props.canManageTags || Boolean(props.tag.is_personal),
+  () => props.canDragDocs,
 )
 
 const isTagActive = computed(
@@ -290,6 +291,7 @@ function onDocRowDrop(doc: TreeDocumentItem, ev: DragEvent) {
         :tag="child"
         :tags="tags"
         :can-manage-tags="canManageTags"
+        :can-drag-docs="canDragDocs"
         :show-tree-documents="showTreeDocuments"
         :active-tag-id="activeTagId"
         :active-doc-id="activeDocId"

@@ -80,6 +80,10 @@ const visibleRootTags = computed(() => {
   return rootTags.value.filter((item) => searchResult.value.visibleIds!.has(item.id))
 })
 
+const canDragAnyDoc = computed(
+  () => !props.isGuest && props.tags.some((item) => !item.is_container && item.writable !== false),
+)
+
 const dndState = reactive<TagDndState>({
   draggingType: null,
   draggedTag: null,
@@ -165,9 +169,7 @@ function onTagDragStart(tag: TagItem, ev: DragEvent) {
 }
 
 function onDocDragStart(doc: TreeDocumentItem, sourceTagId: string, ev: DragEvent) {
-  const sourceTag = props.tags.find((item) => item.id === sourceTagId)
-  const canDragDoc = props.canManageTags || Boolean(sourceTag?.is_personal)
-  if (!canDragDoc || !doc.writable) {
+  if (!canDragAnyDoc.value || !doc.writable) {
     ev.preventDefault()
     return
   }
@@ -200,6 +202,7 @@ function canDropOnTag(targetTag: TagItem, position: 'before' | 'inside' | 'after
   }
   if (dndState.draggingType === 'doc') {
     if (position !== 'inside') return false
+    if (targetTag.writable === false) return false
     return targetTag.id !== dndState.draggedDocSourceTagId
   }
   return false
@@ -290,6 +293,7 @@ function onTagDrop(targetTag: TagItem) {
     emit('dropTagOnTag', draggedTag, targetTag, pos)
   } else if (type === 'doc' && draggedDoc) {
     if (targetTag.id === sourceTagId) return
+    if (targetTag.writable === false) return
     emit('dropDocOnTag', draggedDoc, sourceTagId, targetTag)
   }
 }
@@ -408,6 +412,7 @@ function getDocTooltip(doc: TreeDocumentItem): string {
           :tag="tag"
           :tags="tags"
           :can-manage-tags="canManageTags"
+          :can-drag-docs="canDragAnyDoc"
           :show-tree-documents="showTreeDocuments"
           :active-tag-id="activeTagId"
           :active-doc-id="activeDocId"
@@ -469,10 +474,10 @@ function getDocTooltip(doc: TreeDocumentItem): string {
             >
               <div
                 class="untagged-doc-row"
-                :draggable="canManageTags && doc.writable"
+                :draggable="canDragAnyDoc && doc.writable"
                 :class="{
                   'is-active': activeDocId === doc.id,
-                  'tag-dnd-draggable': canManageTags && doc.writable,
+                  'tag-dnd-draggable': canDragAnyDoc && doc.writable,
                   'tag-dnd-dragging': dndState.draggingType === 'doc' && dndState.draggedDoc?.id === doc.id && !dndState.draggedDocSourceTagId,
                 }"
                 @dragstart.stop="onDocDragStart(doc, '', $event)"

@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Mover jerarquía de etiqueta",
       "btn_add_tag": "Agregar esta etiqueta",
       "confirm_doc_move_or_add": "Se arrastró el documento \"{doc}\" de \"{from}\" a \"{to}\". ¿Desea moverlo (quitar la etiqueta anterior) o agregar también esta etiqueta?",
-      "btn_move_tag": "Mover a esta etiqueta"
+      "btn_move_tag": "Mover a esta etiqueta",
+      "confirm_doc_public_to_personal": "El documento \"{doc}\" se arrastró desde la etiqueta compartida \"{from}\" a \"{to}\". Para evitar que otros usuarios pierdan el acceso, solo se agregará a su Espacio personal conservando \"{from}\"."
     },
     "no_matching_tags": "No se encontraron etiquetas coincidentes.",
     "expand_branch": "Expandir rama",

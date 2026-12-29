@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Zhvendos hierarkinë e etiketës",
       "btn_add_tag": "Shto këtë etiketë",
       "confirm_doc_move_or_add": "Dokumenti \"{doc}\" u tërhoq nga \"{from}\" te \"{to}\". Dëshironi ta zhvendosni (duke hequr etiketën e vjetër) apo ta shtoni edhe këtë etiketë?",
-      "btn_move_tag": "Zhvendos te kjo etiketë"
+      "btn_move_tag": "Zhvendos te kjo etiketë",
+      "confirm_doc_public_to_personal": "Dokumenti \"{doc}\" u tërhoq nga etiketa e përbashkët \"{from}\" te \"{to}\". Për të shmangur humbjen e qasjes nga kolegët, ai do të shtohet vetëm te Hapësira personale duke ruajtur \"{from}\"."
     },
     "no_matching_tags": "Nuk u gjetën etiketa që përputhen.",
     "expand_branch": "Zgjero degën",

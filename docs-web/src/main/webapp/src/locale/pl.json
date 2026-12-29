@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Przenieś hierarchię tagu",
       "btn_add_tag": "Dodaj ten tag",
       "confirm_doc_move_or_add": "Dokument \"{doc}\" przeciągnięto z \"{from}\" do \"{to}\". Przenieść go (usuwając stary tag) czy dodać również ten tag?",
-      "btn_move_tag": "Przenieś do tego tagu"
+      "btn_move_tag": "Przenieś do tego tagu",
+      "confirm_doc_public_to_personal": "Dokument „{doc}” został przeciągnięty ze wspólnej etykiety „{from}” do „{to}”. Aby współpracownicy nie utracili dostępu, zostanie tylko dodany do Przestrzeni osobistej z zachowaniem „{from}”."
     },
     "no_matching_tags": "Nie znaleziono pasujących tagów.",
     "expand_branch": "Rozwiń gałąź",

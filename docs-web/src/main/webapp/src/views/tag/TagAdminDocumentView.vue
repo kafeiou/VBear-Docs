@@ -254,8 +254,8 @@ onMounted(() => {
               :style="{ backgroundColor: tg.color || '#3a87ad' }"
             >
               <i v-if="tg.writable === false" class="pi pi-lock chip-lock" />
-              <i class="pi pi-tag" />
-              <span>{{ tg.name }}</span>
+              <i :class="tg.personal_root ? 'pi pi-home' : 'pi pi-tag'" />
+              <span>{{ tg.personal_root ? t('tag.personal_space.name') : tg.name }}</span>
               <button
                 v-if="doc.writable && tg.writable !== false"
                 type="button"

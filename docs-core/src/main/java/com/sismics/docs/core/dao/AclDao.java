@@ -169,14 +169,24 @@ public class AclDao {
                             }
                         }
                         if (allInOtherPersonal) {
-                            Query directAclQ = em.createNativeQuery(
-                                    "select a.ACL_ID_C from T_ACL a where a.ACL_SOURCEID_C = :docId " +
-                                            "and a.ACL_TARGETID_C in (:targetIdList) and a.ACL_PERM_C in ('READ', 'WRITE') " +
-                                            "and a.ACL_DELETEDATE_D is null");
-                            directAclQ.setParameter("docId", sourceId);
-                            directAclQ.setParameter("targetIdList", targetIdList);
-                            if (directAclQ.getResultList().isEmpty()) {
-                                return false;
+                            @SuppressWarnings("unchecked")
+                            List<String> owners = em.createNativeQuery(
+                                    "select d.DOC_IDUSER_C from T_DOCUMENT d where d.DOC_ID_C = :docId")
+                                    .setParameter("docId", sourceId)
+                                    .getResultList();
+                            if (!owners.isEmpty()) {
+                                String docOwner = owners.get(0);
+                                Query otherInternalAclQ = em.createNativeQuery(
+                                        "select a.ACL_ID_C from T_ACL a where a.ACL_SOURCEID_C = :docId " +
+                                                "and a.ACL_DELETEDATE_D is null and a.ACL_PERM_C in ('READ', 'WRITE') " +
+                                                "and a.ACL_TARGETID_C <> :docOwner " +
+                                                "and (exists (select 1 from T_USER u2 where u2.USE_ID_C = a.ACL_TARGETID_C) " +
+                                                "     or exists (select 1 from T_GROUP g2 where g2.GRP_ID_C = a.ACL_TARGETID_C))");
+                                otherInternalAclQ.setParameter("docId", sourceId);
+                                otherInternalAclQ.setParameter("docOwner", docOwner);
+                                if (otherInternalAclQ.getResultList().isEmpty()) {
+                                    return false;
+                                }
                             }
                         }
                     }

@@ -1123,24 +1123,53 @@ public class TestDocumentResource extends BaseJerseyTest {
             Assert.assertFalse(docDetails.getBoolean("can_download"));
             Assert.assertFalse(docDetails.getBoolean("can_change_allow_download"));
 
-            // (4b) Collaborator ensures personal space, creates a personal subtag, and binds it to document. Since collaborator has WRITE on bound tag, they can now toggle allow_download!
+            // (4b) Security guardrail: attaching collaborator's OWN personal tag MUST NOT escalate can_change_allow_download!
             String collabPersonalRootId = target().path("/tag/personal/ensure").request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
                     .post(Entity.form(new Form()), JsonObject.class)
                     .getString("tag_id");
-            JsonObject collabTagJson = target().path("/tag").request()
+            String collabPersonalTagId = target().path("/tag").request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
                     .put(Entity.form(new Form()
-                            .param("name", "CollabTag")
-                            .param("color", "#ff5500")
-                            .param("parent", collabPersonalRootId)), JsonObject.class);
-            String collabTagId = collabTagJson.getString("id");
-
-            // Attach tag to document
+                            .param("name", "CollabPersonalTag")
+                            .param("color", "#0f766e")
+                            .param("parent", collabPersonalRootId)), JsonObject.class)
+                    .getString("id");
             target().path("/document/" + docId).request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
                     .post(Entity.form(new Form()
-                            .param("title", "Doc With Collab Tag")
+                            .param("title", "Doc With Collab Personal Tag")
+                            .param("language", "eng")
+                            .param("tags", collabPersonalTagId)
+                            .param("allow_download", "true")));
+            docDetails = target().path("/document/" + docId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
+                    .get(JsonObject.class);
+            Assert.assertFalse("Personal tag MUST NOT unlock allow_download for non-creator",
+                    docDetails.getBoolean("allow_download"));
+            Assert.assertFalse("Personal tag MUST NOT escalate can_change_allow_download",
+                    docDetails.getBoolean("can_change_allow_download"));
+
+            // (4c) Admin creates a shared tag and grants WRITE to collaborator; binding this shared tag grants can_change_allow_download!
+            String collabTagId = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .put(Entity.form(new Form()
+                            .param("name", "CollabSharedTag")
+                            .param("color", "#ff5500")), JsonObject.class)
+                    .getString("id");
+            target().path("/acl").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .put(Entity.form(new Form()
+                            .param("source", collabTagId)
+                            .param("perm", "WRITE")
+                            .param("type", "USER")
+                            .param("target", "user_collab")), JsonObject.class);
+
+            // Attach shared tag to document
+            target().path("/document/" + docId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
+                    .post(Entity.form(new Form()
+                            .param("title", "Doc With Collab Shared Tag")
                             .param("language", "eng")
                             .param("tags", collabTagId)));
 
@@ -1148,7 +1177,6 @@ public class TestDocumentResource extends BaseJerseyTest {
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
                     .get(JsonObject.class);
             Assert.assertTrue(docDetails.getBoolean("can_change_allow_download"));
-            Assert.assertEquals("user_collab", docDetails.getJsonArray("tags").getJsonObject(0).getString("creator"));
 
             // Now collab modifies allow_download = true -> should succeed!
             target().path("/document/" + docId).request()

@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "Tag-Hierarchie ändern",
       "btn_add_tag": "Tag hinzufügen",
       "confirm_doc_move_or_add": "Dokument \"{doc}\" wurde von \"{from}\" auf \"{to}\" gezogen. Möchten Sie es verschieben (altes Tag entfernen) oder das Tag zusätzlich hinzufügen?",
-      "btn_move_tag": "In dieses Tag verschieben"
+      "btn_move_tag": "In dieses Tag verschieben",
+      "confirm_doc_public_to_personal": "Das Dokument „{doc}“ wurde vom gemeinsamen Tag „{from}“ nach „{to}“ gezogen. Damit Kollegen den Zugriff nicht verlieren, wird es nur zu Ihrem persönlichen Bereich hinzugefügt und behält „{from}“."
     },
     "no_matching_tags": "Keine passenden Tags gefunden.",
     "expand_branch": "Zweig aufklappen",

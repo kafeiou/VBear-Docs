@@ -517,7 +517,8 @@
       "confirm_move_tag_title": "变更标签层级确认",
       "btn_add_tag": "添加此标签",
       "confirm_doc_move_or_add": "已将文档“{doc}”从“{from}”拖动至“{to}”。请问要移动到此标签（移除原标签），还是保留原标签并同时添加此标签？",
-      "btn_move_tag": "移动到此标签"
+      "btn_move_tag": "移动到此标签",
+      "confirm_doc_public_to_personal": "已将公共文档「{doc}」从「{from}」拖拽至「{to}」。为避免同事失去访问权限，仅会将此文档附加至个人空间并保留原公共标签「{from}」。"
     },
     "no_matching_tags": "未找到匹配的标签。",
     "expand_branch": "展开此标签",
