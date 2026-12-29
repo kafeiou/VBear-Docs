@@ -1016,15 +1016,18 @@ onMounted(async () => {
 
 .action-btn-flex {
   flex: 1;
+  white-space: nowrap;
 }
 
 .add-doc-split {
   flex: 1;
   display: flex;
+  min-width: 0;
 }
 
 .add-doc-main {
   flex: 1;
+  white-space: nowrap;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }

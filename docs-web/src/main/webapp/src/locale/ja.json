@@ -65,7 +65,7 @@
     "search_workflow": "自分に割り当てられたワークフロー",
     "search_clear": "クリア",
     "any_language": "すべての言語",
-    "add_document": "ドキュメントを追加",
+    "add_document": "文書追加",
     "import_eml": "メールからインポート (EML形式)",
     "tags": "タグ",
     "no_tags": "タグなし",
@@ -401,7 +401,7 @@
   },
   "tag": {
     "new_tag": "新規タグ",
-    "add_tag": "タグを追加",
+    "add_tag": "タグ追加",
     "root_tag_option": "親タグなし（ルートタグ）",
     "search": "検索",
     "expand_all": "すべて展開",

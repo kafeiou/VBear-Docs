@@ -16,15 +16,17 @@ import com.sismics.docs.core.util.PdfUtil;
 import com.sismics.util.mime.MimeType;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.poi.hssf.util.HSSFColor;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFColor;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,9 +39,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Format handler for modern Excel (.xlsx) files.
+ * Format handler for Excel (.xlsx and legacy .xls) files.
  * Converts sheets to landscape A4 PDF tables using Apache POI, OpenPDF, and the bundled Pan-CJK font.
- * Legacy .xls format is intentionally not supported.
  */
 public class XlsxFormatHandler implements FormatHandler {
     private static final Logger log = LoggerFactory.getLogger(XlsxFormatHandler.class);
@@ -53,7 +54,8 @@ public class XlsxFormatHandler implements FormatHandler {
 
     @Override
     public boolean accept(String mimeType) {
-        return MimeType.OFFICE_SHEET.equals(mimeType);
+        return MimeType.OFFICE_SHEET.equals(mimeType)
+                || MimeType.OFFICE_SHEET_LEGACY.equals(mimeType);
     }
 
     @Override
@@ -66,7 +68,7 @@ public class XlsxFormatHandler implements FormatHandler {
         StringBuilder sb = new StringBuilder();
         DataFormatter formatter = new DataFormatter();
         try (InputStream is = Files.newInputStream(file);
-             XSSFWorkbook wb = new XSSFWorkbook(is)) {
+             Workbook wb = WorkbookFactory.create(is)) {
             FormulaEvaluator evaluator = createSafeEvaluator(wb);
             int sheetCount = Math.min(wb.getNumberOfSheets(), MAX_SHEETS);
             for (int s = 0; s < sheetCount && sb.length() < MAX_EXTRACT_CHARS; s++) {
@@ -122,7 +124,7 @@ public class XlsxFormatHandler implements FormatHandler {
             temporaryPdfFile = AppContext.getInstance().getFileService().createTemporaryFile();
             try (InputStream is = Files.newInputStream(file);
                  OutputStream os = Files.newOutputStream(temporaryPdfFile);
-                 XSSFWorkbook wb = new XSSFWorkbook(is)) {
+                 Workbook wb = WorkbookFactory.create(is)) {
                 convertToPdf(wb, os);
             }
         }
@@ -130,9 +132,9 @@ public class XlsxFormatHandler implements FormatHandler {
     }
 
     /**
-     * Converts an XSSFWorkbook into a landscape A4 PDF using OpenPDF and the bundled Pan-CJK font.
+     * Converts a Workbook (.xlsx or .xls) into a landscape A4 PDF using OpenPDF and the bundled Pan-CJK font.
      */
-    public static void convertToPdf(XSSFWorkbook wb, OutputStream outputStream) throws Exception {
+    public static void convertToPdf(Workbook wb, OutputStream outputStream) throws Exception {
         Document pdfDoc = new Document(PageSize.A4.rotate(), 24, 24, 28, 28);
         PdfWriter.getInstance(pdfDoc, outputStream);
         pdfDoc.open();
@@ -277,11 +279,11 @@ public class XlsxFormatHandler implements FormatHandler {
         return null;
     }
 
-    private static FormulaEvaluator createSafeEvaluator(XSSFWorkbook wb) {
+    private static FormulaEvaluator createSafeEvaluator(Workbook wb) {
         try {
             return wb.getCreationHelper().createFormulaEvaluator();
         } catch (Exception e) {
-            log.warn("Unable to create XLSX formula evaluator", e);
+            log.warn("Unable to create Excel formula evaluator", e);
             return null;
         }
     }
@@ -321,6 +323,17 @@ public class XlsxFormatHandler implements FormatHandler {
                     int g = rgb[1] & 0xFF;
                     int b = rgb[2] & 0xFF;
                     if (r == 0 && g == 0 && b == 0) {
+                        return null;
+                    }
+                    return new Color(r, g, b);
+                }
+            } else if (style.getFillForegroundColorColor() instanceof HSSFColor hc) {
+                short[] triplet = hc.getTriplet();
+                if (triplet != null && triplet.length == 3) {
+                    int r = triplet[0] & 0xFF;
+                    int g = triplet[1] & 0xFF;
+                    int b = triplet[2] & 0xFF;
+                    if ((r == 0 && g == 0 && b == 0) || (r == 255 && g == 255 && b == 255)) {
                         return null;
                     }
                     return new Color(r, g, b);

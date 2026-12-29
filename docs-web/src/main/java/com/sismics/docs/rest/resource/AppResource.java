@@ -1709,7 +1709,9 @@ public class AppResource extends BaseResource {
         checkBaseFunction(BaseFunction.ADMIN);
 
         java.util.Set<String> types = com.sismics.docs.core.util.indexing.PreviewRebuildService.normalizeTypes(typesCsv);
-        boolean started = com.sismics.docs.core.util.indexing.PreviewRebuildService.tryStart(types);
+        ConfigUtil.OnlyOfficeConfig ooCfg = ConfigUtil.getOnlyOfficeConfig();
+        String ooCallbackBase = resolveOnlyOfficeCallbackBaseUrl(ooCfg);
+        boolean started = com.sismics.docs.core.util.indexing.PreviewRebuildService.tryStart(types, ooCallbackBase);
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("status", started ? "ok" : "already_running")
                 .add("progress", com.sismics.docs.core.util.indexing.PreviewRebuildService.toJson())

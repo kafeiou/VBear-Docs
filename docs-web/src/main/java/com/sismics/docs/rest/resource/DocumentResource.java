@@ -513,18 +513,31 @@ public class DocumentResource extends BaseResource {
         FileDao fileDao = new FileDao();
         UserDao userDao = new UserDao();
         final List<File> fileList = fileDao.getByDocumentId(null, documentId);
+        final java.util.Map<String, User> fileOwners = new java.util.HashMap<>();
         for (File file : fileList) {
             // A file is always encrypted by the creator of it
             // Store its private key to decrypt it
-            User user = userDao.getById(file.getUserId());
-            file.setPrivateKey(user.getPrivateKey());
-            AuditLogUtil.create(file, AuditLogType.DOWNLOAD, user.getId());
+            User user = fileOwners.computeIfAbsent(file.getUserId(), userDao::getById);
+            if (user != null) {
+                file.setPrivateKey(user.getPrivateKey());
+                AuditLogUtil.create(file, AuditLogType.DOWNLOAD, user.getId());
+            }
         }
+
+        // Capture OnlyOffice config & caller auth BEFORE StreamingOutput executes outside Hibernate session
+        final ConfigUtil.OnlyOfficeConfig ooCfg = ConfigUtil.getOnlyOfficeConfig();
+        final String ooCallbackBase = resolveOnlyOfficeCallbackBaseUrl(ooCfg);
+        final boolean allowOnlyOfficeConvert = principal != null
+                && !principal.isAnonymous()
+                && !principal.isGuest()
+                && !"guest".equalsIgnoreCase(principal.getName())
+                && StringUtils.isEmpty(shareId);
 
         // Convert to PDF
         StreamingOutput stream = outputStream -> {
             try {
-                PdfUtil.convertToPdf(documentDto, fileList, fitImageToPage, metadata, margin, outputStream);
+                PdfUtil.convertToPdf(documentDto, fileList, fitImageToPage, metadata, margin, outputStream,
+                        fileOwners, ooCfg, ooCallbackBase, allowOnlyOfficeConvert);
             } catch (Exception e) {
                 throw new IOException(e);
             }

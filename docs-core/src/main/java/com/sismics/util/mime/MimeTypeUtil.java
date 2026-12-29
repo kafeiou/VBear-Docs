@@ -34,6 +34,15 @@ public class MimeTypeUtil {
             if (lower.endsWith(".csv")) {
                 return MimeType.TEXT_CSV;
             }
+            if (lower.endsWith(".doc")) {
+                return MimeType.OFFICE_DOCUMENT_LEGACY;
+            }
+            if (lower.endsWith(".xls")) {
+                return MimeType.OFFICE_SHEET_LEGACY;
+            }
+            if (lower.endsWith(".ppt")) {
+                return MimeType.OFFICE_PRESENTATION_LEGACY;
+            }
         }
 
         String mimeType = Files.probeContentType(file);
@@ -71,6 +80,16 @@ public class MimeTypeUtil {
                 return "odt";
             case MimeType.OFFICE_DOCUMENT:
                 return "docx";
+            case MimeType.OFFICE_PRESENTATION:
+                return "pptx";
+            case MimeType.OFFICE_SHEET:
+                return "xlsx";
+            case MimeType.OFFICE_DOCUMENT_LEGACY:
+                return "doc";
+            case MimeType.OFFICE_PRESENTATION_LEGACY:
+                return "ppt";
+            case MimeType.OFFICE_SHEET_LEGACY:
+                return "xls";
             case MimeType.TEXT_PLAIN:
                 return "txt";
             case MimeType.TEXT_CSV:

@@ -10,9 +10,11 @@ import com.sismics.docs.core.constant.Constants;
 import com.sismics.docs.core.dao.dto.DocumentDto;
 import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.model.jpa.User;
+import com.sismics.docs.core.service.OnlyOfficeService;
 import com.sismics.util.mime.MimeType;
 import com.sismics.docs.core.util.format.FormatHandler;
 import com.sismics.docs.core.util.format.FormatHandlerUtil;
+import com.sismics.docs.core.util.format.PdfFormatHandler;
 import com.sismics.docs.core.util.pdf.PdfPage;
 import fr.opensagres.xdocreport.itext.extension.font.IFontProvider;
 import org.apache.pdfbox.io.MemoryUsageSetting;
@@ -33,9 +35,11 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 /**
  * PDF utilities.
@@ -71,6 +75,22 @@ public class PdfUtil {
     private static volatile boolean fontsRegistered = false;
 
     /**
+     * Fixed stripe locks for per-file PDF conversion deduplication without unbounded map growth.
+     */
+    private static final Object[] PDF_LOCK_STRIPES = new Object[256];
+
+    static {
+        for (int i = 0; i < PDF_LOCK_STRIPES.length; i++) {
+            PDF_LOCK_STRIPES[i] = new Object();
+        }
+    }
+
+    private static Object lockForFile(String fileId) {
+        int idx = fileId == null ? 0 : Math.floorMod(fileId.hashCode(), PDF_LOCK_STRIPES.length);
+        return PDF_LOCK_STRIPES[idx];
+    }
+
+    /**
      * Convert a document and its files to a merged PDF file.
      * 
      * @param documentDto Document DTO
@@ -82,6 +102,20 @@ public class PdfUtil {
      */
     public static void convertToPdf(DocumentDto documentDto, List<File> fileList,
             boolean fitImageToPage, boolean metadata, int margin, OutputStream outputStream) throws Exception {
+        convertToPdf(documentDto, fileList, fitImageToPage, metadata, margin, outputStream,
+                null, null, null, false);
+    }
+
+    /**
+     * Convert a document and its files to a merged PDF file, reusing cached {@code _pdf} conversions
+     * and optionally using OnlyOffice high-fidelity conversion / fallback for Office documents.
+     */
+    public static void convertToPdf(DocumentDto documentDto, List<File> fileList,
+            boolean fitImageToPage, boolean metadata, int margin, OutputStream outputStream,
+            Map<String, User> fileOwners,
+            ConfigUtil.OnlyOfficeConfig onlyOfficeCfg,
+            String onlyOfficeCallbackBaseUrl,
+            boolean allowOnlyOfficeConvert) throws Exception {
         // Setup PDFBox
         Closer closer = Closer.create();
         MemoryUsageSetting memUsageSettings = MemoryUsageSetting.setupMixed(1000000); // 1MB max memory usage
@@ -137,13 +171,44 @@ public class PdfUtil {
             
             // Add files
             for (File file : fileList) {
-                Path storedFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName());
+                try {
+                    Path storedFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName());
+                    if (!Files.exists(storedFile)) {
+                        continue;
+                    }
 
-                // Decrypt the file to a temporary file
-                Path unencryptedFile = EncryptionUtil.decryptFile(storedFile, file.getPrivateKey());
-                FormatHandler formatHandler = FormatHandlerUtil.find(file.getMimeType());
-                if (formatHandler != null) {
-                    formatHandler.appendToPdf(unencryptedFile, doc, fitImageToPage, margin, memUsageSettings, closer);
+                    // For Office files where OnlyOffice conversion or _pdf cache applies, reuse getOrCreatePdfFile
+                    if (OnlyOfficeService.supportsOnlyOfficePdf(file.getName())) {
+                        User owner = fileOwners != null ? fileOwners.get(file.getUserId()) : null;
+                        if (owner == null && file.getPrivateKey() != null) {
+                            owner = new User();
+                            owner.setId(file.getUserId());
+                            owner.setPrivateKey(file.getPrivateKey());
+                        }
+                        Path cachedPdf = getOrCreatePdfFile(file, owner, onlyOfficeCfg, onlyOfficeCallbackBaseUrl, allowOnlyOfficeConvert);
+                        if (cachedPdf != null && Files.exists(cachedPdf)) {
+                            Path unencryptedPdf = ConfigUtil.isFileEncrypt() && owner != null
+                                    ? EncryptionUtil.decryptFile(cachedPdf, owner.getPrivateKey())
+                                    : cachedPdf;
+                            if (unencryptedPdf != null && !unencryptedPdf.equals(cachedPdf)) {
+                                final Path toDelete = unencryptedPdf;
+                                // Register deletion BEFORE appendToPdf so Closer (LIFO) closes PDDocument before deleting
+                                closer.register(() -> Files.deleteIfExists(toDelete));
+                            }
+                            new PdfFormatHandler().appendToPdf(unencryptedPdf, doc, fitImageToPage, margin, memUsageSettings, closer);
+                        }
+                        continue;
+                    }
+
+                    // Decrypt the file to a temporary file
+                    Path unencryptedFile = EncryptionUtil.decryptFile(storedFile, file.getPrivateKey());
+                    FormatHandler formatHandler = FormatHandlerUtil.find(file.getMimeType());
+                    if (formatHandler != null) {
+                        formatHandler.appendToPdf(unencryptedFile, doc, fitImageToPage, margin, memUsageSettings, closer);
+                    }
+                } catch (Exception e) {
+                    log.warn("Skipping unconvertible file {} ({}) during document PDF export: {}",
+                            file.getId(), file.getName(), e.getMessage());
                 }
             }
             
@@ -262,31 +327,38 @@ public class PdfUtil {
     }
 
     /**
-     * Converts a single file (DOCX, PPTX, ODT) to a PDF file if needed and caches it.
-     *
-     * @param file File entity
-     * @param user Owner user (for private key decryption)
-     * @return Path to the stored or cached PDF file, or null if not convertible
-     * @throws Exception If an error occurs during conversion
+     * Converts a single file to a PDF file if needed and caches it (local FormatHandlers only).
      */
     public static Path getOrCreatePdfFile(File file, User user) throws Exception {
+        return getOrCreatePdfFile(file, user, null, null, false);
+    }
+
+    /**
+     * Dual-track single-file PDF conversion with disk caching ({@code <name>_pdf}) and per-file concurrency lock:
+     * - Legacy / OpenDocument formats without high-fidelity local layout (.doc/.xls/.ppt/.ods/.odp/.rtf):
+     *   prefers OnlyOffice ConvertService when operational & allowed, falling back cleanly to local FormatHandler.
+     * - Modern formats (.docx/.xlsx/.pptx/.odt):
+     *   uses local FormatHandler first and falls back to OnlyOffice ConvertService if local conversion throws.
+     *
+     * @return Path to the stored or cached PDF file, or {@code null} if not convertible
+     */
+    public static Path getOrCreatePdfFile(
+            File file,
+            User user,
+            ConfigUtil.OnlyOfficeConfig onlyOfficeCfg,
+            String onlyOfficeCallbackBaseUrl,
+            boolean allowOnlyOfficeConvert) throws Exception {
         Path storageDir = DirectoryUtil.getStorageDirectory(file);
-        
+
         // If it's already a native PDF, return the original stored file
         if (MimeType.APPLICATION_PDF.equals(file.getMimeType())) {
             return storageDir.resolve(file.getName());
         }
 
-        // Check if converted PDF cache already exists
+        // Fast-path check if converted PDF cache already exists
         Path cachedPdfFile = storageDir.resolve(file.getName() + "_pdf");
         if (Files.exists(cachedPdfFile)) {
             return cachedPdfFile;
-        }
-
-        // Find format handler
-        FormatHandler formatHandler = FormatHandlerUtil.find(file.getMimeType());
-        if (formatHandler == null) {
-            return null;
         }
 
         Path storedFile = storageDir.resolve(file.getName());
@@ -294,19 +366,104 @@ public class PdfUtil {
             return null;
         }
 
-        // Decrypt to temp file if encrypted
-        Path unencryptedFile = ConfigUtil.isFileEncrypt() ?
-                EncryptionUtil.decryptFile(storedFile, user.getPrivateKey()) : storedFile;
-
-        // Convert to PDF using mixed memory (50MB RAM + temporary disk scratch file)
-        Path tempPdf = Files.createTempFile("converted_", ".pdf");
-        MemoryUsageSetting memSetting = MemoryUsageSetting.setupMixed(50L * 1024L * 1024L);
-        try (PDDocument doc = new PDDocument(memSetting);
-             Closer closer = Closer.create()) {
-            formatHandler.appendToPdf(unencryptedFile, doc, false, 0, memSetting, closer);
-            try (OutputStream pdfOut = Files.newOutputStream(tempPdf)) {
-                doc.save(pdfOut);
+        synchronized (lockForFile(file.getId())) {
+            // Double-check after acquiring lock so concurrent requests convert only once
+            if (Files.exists(cachedPdfFile)) {
+                return cachedPdfFile;
             }
+
+            boolean canUseOnlyOffice = allowOnlyOfficeConvert
+                    && onlyOfficeCfg != null
+                    && onlyOfficeCfg.isOperational()
+                    && !Strings.isNullOrEmpty(onlyOfficeCallbackBaseUrl)
+                    && !Strings.isNullOrEmpty(file.getDocumentId())
+                    && OnlyOfficeService.supportsOnlyOfficePdf(file.getName());
+            boolean preferOnlyOffice = OnlyOfficeService.prefersOnlyOfficePdf(file.getName());
+            FormatHandler formatHandler = FormatHandlerUtil.find(file.getMimeType());
+
+            if (!canUseOnlyOffice && formatHandler == null) {
+                return null;
+            }
+
+            Path tempPdf = Files.createTempFile("converted_", ".pdf");
+            boolean converted = false;
+            try {
+                if (preferOnlyOffice) {
+                    // Track 1: Try OnlyOffice high-fidelity PDF first (for .doc/.xls/.ppt/.ods/.odp/.rtf)
+                    if (canUseOnlyOffice) {
+                        converted = OnlyOfficeService.convertFileToPdf(file, onlyOfficeCfg, onlyOfficeCallbackBaseUrl, tempPdf);
+                    }
+                    // Track 2: Seamless local Java FormatHandler fallback when OnlyOffice is disabled/unreachable/failed
+                    if (!converted && formatHandler != null) {
+                        converted = convertLocallyToPdf(formatHandler, storedFile, user, tempPdf);
+                    }
+                } else {
+                    // Modern formats (.docx/.xlsx/.pptx/.odt) & other local formats: local first
+                    if (formatHandler != null) {
+                        converted = convertLocallyToPdf(formatHandler, storedFile, user, tempPdf);
+                    }
+                    // Auto-rescue via OnlyOffice if local converter failed
+                    if (!converted && canUseOnlyOffice) {
+                        log.info("Local PDF conversion failed for {}; falling back to OnlyOffice ConvertService", file.getName());
+                        converted = OnlyOfficeService.convertFileToPdf(file, onlyOfficeCfg, onlyOfficeCallbackBaseUrl, tempPdf);
+                    }
+                }
+
+                if (!converted || !Files.exists(tempPdf) || Files.size(tempPdf) == 0L) {
+                    return null;
+                }
+
+                persistPdfCache(tempPdf, cachedPdfFile, user);
+                return cachedPdfFile;
+            } finally {
+                Files.deleteIfExists(tempPdf);
+            }
+        }
+    }
+
+    /**
+     * Atomically writes {@code plainPdf} into {@code cachedPdfFile}, encrypting when file encryption is active.
+     */
+    public static void persistPdfCache(Path plainPdf, Path cachedPdfFile, User user) throws Exception {
+        Path stagedCache = Files.createTempFile(cachedPdfFile.getParent(), ".pdfcache_", ".tmp");
+        try {
+            try (InputStream pdfIn = Files.newInputStream(plainPdf);
+                 OutputStream cachedOut = ConfigUtil.isFileEncrypt() && user != null
+                         ? EncryptionUtil.encryptOutputStream(Files.newOutputStream(stagedCache), user.getPrivateKey())
+                         : Files.newOutputStream(stagedCache)) {
+                ByteStreams.copy(pdfIn, cachedOut);
+            }
+            Files.move(stagedCache, cachedPdfFile, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(stagedCache);
+        }
+    }
+
+    private static boolean convertLocallyToPdf(FormatHandler formatHandler, Path storedFile, User user, Path tempPdf) {
+        Path unencryptedFile = null;
+        try {
+            unencryptedFile = ConfigUtil.isFileEncrypt() && user != null
+                    ? EncryptionUtil.decryptFile(storedFile, user.getPrivateKey())
+                    : storedFile;
+            MemoryUsageSetting memSetting = MemoryUsageSetting.setupMixed(50L * 1024L * 1024L);
+            try (PDDocument doc = new PDDocument(memSetting);
+                 Closer closer = Closer.create()) {
+                formatHandler.appendToPdf(unencryptedFile, doc, false, 0, memSetting, closer);
+                if (doc.getNumberOfPages() == 0) {
+                    return false;
+                }
+                try (OutputStream pdfOut = Files.newOutputStream(tempPdf)) {
+                    doc.save(pdfOut);
+                }
+            }
+            return Files.exists(tempPdf) && Files.size(tempPdf) > 0L;
+        } catch (Exception e) {
+            log.warn("Local FormatHandler PDF conversion failed for {}: {}", storedFile.getFileName(), e.getMessage());
+            try {
+                Files.deleteIfExists(tempPdf);
+            } catch (IOException ignored) {
+            }
+            return false;
         } finally {
             if (ConfigUtil.isFileEncrypt() && unencryptedFile != null && !unencryptedFile.equals(storedFile)) {
                 try {
@@ -315,20 +472,5 @@ public class PdfUtil {
                 }
             }
         }
-
-        // Save to cachedPdfFile (encrypting if file encryption is enabled)
-        try (InputStream pdfIn = Files.newInputStream(tempPdf);
-             OutputStream cachedOut = ConfigUtil.isFileEncrypt() ?
-                     EncryptionUtil.encryptOutputStream(Files.newOutputStream(cachedPdfFile), user.getPrivateKey()) :
-                     Files.newOutputStream(cachedPdfFile)) {
-            ByteStreams.copy(pdfIn, cachedOut);
-        } finally {
-            try {
-                Files.deleteIfExists(tempPdf);
-            } catch (Exception ignored) {
-            }
-        }
-
-        return cachedPdfFile;
     }
 }

@@ -74,14 +74,23 @@ describe('file type helpers & renderSafeMarkdown', () => {
   it('detects PDF & Office convertible documents and text reader files', () => {
     expect(isPdfConvertible('application/pdf', 'a.pdf')).toBe(true)
     expect(isPdfConvertible('application/msword', 'a.doc')).toBe(true)
+    expect(isPdfConvertible('application/vnd.ms-excel', 'a.xls')).toBe(true)
+    expect(isPdfConvertible('application/vnd.ms-powerpoint', 'a.ppt')).toBe(true)
+    expect(isPdfConvertible('application/vnd.oasis.opendocument.spreadsheet', 'a.ods', false)).toBe(false)
+    expect(isPdfConvertible('application/vnd.oasis.opendocument.spreadsheet', 'a.ods', true)).toBe(true)
+    expect(isPdfConvertible('application/rtf', 'a.rtf', false)).toBe(false)
+    expect(isPdfConvertible('application/rtf', 'a.rtf', true)).toBe(true)
     expect(isPdfConvertible('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'a.docx')).toBe(true)
     expect(isTextReaderFile('text/plain', 'notes.txt')).toBe(true)
     expect(isTextReaderFile('application/octet-stream', 'readme.md')).toBe(true)
   })
 
-  it('detects all 7 backend FormatHandler thumbnail MIME types', () => {
+  it('detects all backend FormatHandler thumbnail MIME types (including legacy Office)', () => {
     expect(hasNativeThumbnail('application/pdf')).toBe(true)
     expect(hasNativeThumbnail('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')).toBe(true)
+    expect(hasNativeThumbnail('application/msword')).toBe(true)
+    expect(hasNativeThumbnail('application/vnd.ms-excel')).toBe(true)
+    expect(hasNativeThumbnail('application/vnd.ms-powerpoint')).toBe(true)
     expect(hasNativeThumbnail('image/png')).toBe(true)
     expect(hasNativeThumbnail('video/mp4')).toBe(true)
     expect(hasNativeThumbnail('text/plain')).toBe(true)

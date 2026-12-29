@@ -484,6 +484,12 @@
       </dependency>
 
       <dependency>
+        <groupId>org.apache.poi</groupId>
+        <artifactId>poi-scratchpad</artifactId>
+        <version>${org.apache.poi.version}</version>
+      </dependency>
+
+      <dependency>
         <groupId>org.subethamail</groupId>
         <artifactId>subethasmtp-wiser</artifactId>
         <version>${org.subethamail.subethasmtp-wiser.version}</version>

@@ -897,7 +897,7 @@ async function handleRevertImpersonation() {
 }
 
 .nav-logo {
-  height: 32px;
+  height: 2rem;
   width: auto;
   object-fit: contain;
 }
@@ -957,8 +957,8 @@ async function handleRevertImpersonation() {
   background: var(--fbv-surface);
   color: var(--fbv-text);
   border: 0;
-  padding: 4px 8px;
-  font-size: 0.78rem;
+  padding: 5px 9px;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;

@@ -168,6 +168,11 @@
       <artifactId>poi-ooxml</artifactId>
     </dependency>
 
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-scratchpad</artifactId>
+    </dependency>
+
     <!-- ImageIO plugins -->
     <dependency>
       <groupId>com.twelvemonkeys.imageio</groupId>

@@ -1150,4 +1150,74 @@ public class TestFileResource extends BaseJerseyTest {
                 .get();
         Assert.assertEquals(Status.OK, Status.fromStatusCode(writerV1DataResp.getStatus()));
     }
+
+    /**
+     * Regression test for GET /file/{id}/pdf:
+     * 1) Legacy Office (.xls) converts locally offline to valid PDF (200 + %PDF- header).
+     * 2) Unconvertible binary file returns 404 Not Found and NEVER 500 Internal Server Error.
+     */
+    @Test
+    public void testFilePdfLegacyOfficeAndNotFoundStatus() throws Exception {
+        clientUtil.createUser("legacy_pdf_user");
+        String token = clientUtil.login("legacy_pdf_user");
+
+        JsonObject docJson = target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .put(Entity.form(new Form()
+                        .param("title", "Legacy Office PDF Test")
+                        .param("language", "eng")), JsonObject.class);
+        String docId = docJson.getString("id");
+
+        // 1. Upload a genuine legacy Excel 97-2003 (.xls) workbook
+        byte[] xlsBytes;
+        try (org.apache.poi.hssf.usermodel.HSSFWorkbook wb = new org.apache.poi.hssf.usermodel.HSSFWorkbook();
+             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream()) {
+            org.apache.poi.hssf.usermodel.HSSFSheet sheet = wb.createSheet("QC");
+            sheet.createRow(0).createCell(0).setCellValue("首件檢查紀錄");
+            sheet.createRow(1).createCell(0).setCellValue("PASS");
+            wb.write(baos);
+            xlsBytes = baos.toByteArray();
+        }
+        String xlsFileId;
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.field("id", docId);
+            mp.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream(xlsBytes),
+                    "QRS_check.xls"));
+            Response r = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .put(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(r.getStatus()));
+            xlsFileId = r.readEntity(JsonObject.class).getString("id");
+        }
+
+        Response xlsPdfResp = target().path("/file/" + xlsFileId + "/pdf").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(xlsPdfResp.getStatus()));
+        byte[] pdfBytes = xlsPdfResp.readEntity(byte[].class);
+        Assert.assertTrue("Generated PDF must start with %PDF-",
+                pdfBytes.length > 100 && new String(pdfBytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"));
+
+        // 2. Upload an unconvertible arbitrary binary file -> /pdf MUST return 404 (not 500)
+        byte[] rawBin = new byte[] { 0x00, 0x01, 0x02, 0x7F, (byte) 0xFE, (byte) 0xFF, 0x10, 0x20 };
+        String binFileId;
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.field("id", docId);
+            mp.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream(rawBin),
+                    "opaque_firmware.bin"));
+            Response r = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .put(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(r.getStatus()));
+            binFileId = r.readEntity(JsonObject.class).getString("id");
+        }
+
+        Response binPdfResp = target().path("/file/" + binFileId + "/pdf").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals("Unconvertible file /pdf must return 404 instead of 500",
+                Status.NOT_FOUND, Status.fromStatusCode(binPdfResp.getStatus()));
+    }
 }

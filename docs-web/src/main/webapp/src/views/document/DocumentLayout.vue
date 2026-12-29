@@ -44,6 +44,14 @@ const loading = ref(false)
 const documents = ref<DocumentListItem[]>([])
 const totalDocuments = ref(0)
 const allTags = ref<TagItem[]>([])
+const thumbErrors = ref<Set<string>>(new Set())
+
+function markThumbError(fileId?: string) {
+  if (!fileId) return
+  const next = new Set(thumbErrors.value)
+  next.add(fileId)
+  thumbErrors.value = next
+}
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -359,9 +367,10 @@ onMounted(async () => {
           >
             <div class="doc-grid-thumb">
               <img
-                v-if="doc.file_id && hasNativeThumbnail(doc.primary_file_mimetype)"
+                v-if="doc.file_id && hasNativeThumbnail(doc.primary_file_mimetype) && !thumbErrors.has(doc.file_id)"
                 :src="fileDataUrl(doc.file_id, { size: 'thumb' })"
                 :alt="doc.title"
+                @error="markThumbError(doc.file_id)"
               />
               <i
                 v-else

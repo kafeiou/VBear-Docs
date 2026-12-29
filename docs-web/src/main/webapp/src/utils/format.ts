@@ -45,19 +45,41 @@ export function isPdfMime(mime?: string | null): boolean {
   return (mime || '').toLowerCase() === 'application/pdf'
 }
 
-export function isPdfConvertible(mime?: string | null, name?: string | null): boolean {
+export function isPdfConvertible(
+  mime?: string | null,
+  name?: string | null,
+  onlyOfficeEnabled = false,
+): boolean {
   const m = (mime || '').toLowerCase()
   const n = (name || '').toLowerCase()
-  return (
+  if (
     m === 'application/pdf'
     || m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     || m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     || m === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     || m === 'application/vnd.oasis.opendocument.text'
     || m === 'application/msword'
+    || m === 'application/vnd.ms-excel'
     || m === 'application/vnd.ms-powerpoint'
     || n.endsWith('.pdf')
-  )
+    || n.endsWith('.doc')
+    || n.endsWith('.xls')
+    || n.endsWith('.ppt')
+  ) {
+    return true
+  }
+  if (onlyOfficeEnabled) {
+    return (
+      m === 'application/vnd.oasis.opendocument.spreadsheet'
+      || m === 'application/vnd.oasis.opendocument.presentation'
+      || m === 'application/rtf'
+      || m === 'text/rtf'
+      || n.endsWith('.ods')
+      || n.endsWith('.odp')
+      || n.endsWith('.rtf')
+    )
+  }
+  return false
 }
 
 export function isMarkdownFile(mime?: string | null, name?: string | null): boolean {
@@ -117,6 +139,9 @@ export function hasNativeThumbnail(mime?: string | null): boolean {
     || m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     || m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     || m === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    || m === 'application/msword'
+    || m === 'application/vnd.ms-excel'
+    || m === 'application/vnd.ms-powerpoint'
     || m === 'application/vnd.oasis.opendocument.text'
     || m === 'text/plain'
     || m === 'text/csv'
