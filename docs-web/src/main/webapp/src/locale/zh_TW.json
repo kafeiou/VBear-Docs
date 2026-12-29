@@ -102,6 +102,9 @@
       "delete_comment_message": "您是否確認刪除此留言?",
       "delete_document_title": "刪除文件",
       "delete_document_message": "您是否確認刪除此文件?",
+      "delete_document_single_tag_warning": "此文件目前關聯於以下標籤，刪除將會一併從該標籤中移除：",
+      "delete_document_multi_tag_warning": "此文件目前同時關聯於以下 {count} 個標籤，刪除將會一併從所有標籤中移除：",
+      "delete_document_tag_detach_tip": "若僅想將文件從特定標籤移出，請改至「{tab}」移除即可。",
       "shared_document_title": "分享文件",
       "shared_document_message": "您可以直接通過發送連結來分享文件. 注意：任何有連結的人員均可查看文件.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "未找到文件",
@@ -506,8 +509,8 @@
       "no_tags_selected": "尚未勾選任何標籤。",
       "assign_tags_title": "勾選此文件的標籤",
       "saved": "標籤已儲存",
-      "tab_tags": "標籤管理",
-      "tab_document": "文件檢視與檔案"
+      "tab_tags": "標籤設定",
+      "tab_document": "文件設定"
     },
     "dnd": {
       "confirm_doc_title": "移動或加掛文件標籤確認",

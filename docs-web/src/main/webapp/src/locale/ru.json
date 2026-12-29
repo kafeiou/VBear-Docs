@@ -102,6 +102,9 @@
       "delete_comment_message": "Вы действительно хотите удалить этот комментарий?",
       "delete_document_title": "Удалить документ",
       "delete_document_message": "Вы действительно хотите удалить этот документ?",
+      "delete_document_single_tag_warning": "Этот документ сейчас связан со следующим тегом. Удаление уберёт его и из этого тега:",
+      "delete_document_multi_tag_warning": "Этот документ сейчас связан со следующими {count} тегами. Удаление уберёт его из всех этих тегов:",
+      "delete_document_tag_detach_tip": "Если нужно лишь убрать документ из конкретного тега, перейдите в «{tab}».",
       "shared_document_title": "Общий документ",
       "shared_document_message": "Вы можете поделиться этим документом, указав эту ссылку. Обратите внимание: все, у кого есть эта ссылка, могут видеть документ.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Документ не найден",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Теги не выбраны.",
       "assign_tags_title": "Выберите теги для документа",
       "saved": "Теги сохранены",
-      "tab_tags": "Теги",
-      "tab_document": "Документ и файлы"
+      "tab_tags": "Настройки тегов",
+      "tab_document": "Настройки документа"
     },
     "dnd": {
       "confirm_doc_title": "Переместить или добавить тег документу",

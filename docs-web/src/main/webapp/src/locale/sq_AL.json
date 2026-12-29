@@ -102,6 +102,9 @@
       "delete_comment_message": "Dëshiron vërtet ta fshish këtë koment?",
       "delete_document_title": "Fshi dokumentin",
       "delete_document_message": "Dëshiron vërtet ta fshish këtë dokument?",
+      "delete_document_single_tag_warning": "Ky dokument është i lidhur aktualisht me etiketën e mëposhtme. Fshirja do ta heqë edhe nga kjo etiketë:",
+      "delete_document_multi_tag_warning": "Ky dokument është i lidhur aktualisht me {count} etiketat e mëposhtme. Fshirja do ta heqë nga të gjitha:",
+      "delete_document_tag_detach_tip": "Nëse dëshironi vetëm ta hiqni dokumentin nga një etiketë e caktuar, shkoni te \"{tab}\".",
       "shared_document_title": "Dokument i përbashkët",
       "shared_document_message": "Ju mund ta ndani këtë dokument duke dhënë këtë lidhje. <br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Dokumenti nuk u gjet",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Asnjë etiketë e zgjedhur.",
       "assign_tags_title": "Zgjidhni etiketat për këtë dokument",
       "saved": "Etiketat u ruajtën",
-      "tab_tags": "Etiketat",
-      "tab_document": "Dokumenti dhe skedarët"
+      "tab_tags": "Cilësimet e etiketave",
+      "tab_document": "Cilësimet e dokumentit"
     },
     "dnd": {
       "confirm_doc_title": "Zhvendos ose shto etiketë dokumenti",

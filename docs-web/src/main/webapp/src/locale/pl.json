@@ -102,6 +102,9 @@
       "delete_comment_message": "Naprawdę chcesz usunąć ten komentarz?",
       "delete_document_title": "Usuń dokument",
       "delete_document_message": "Naprawdę chcesz usunąć ten dokument?",
+      "delete_document_single_tag_warning": "Ten dokument jest obecnie powiązany z następującą etykietą. Jego usunięcie usunie go także z tej etykiety:",
+      "delete_document_multi_tag_warning": "Ten dokument jest obecnie powiązany z następującymi {count} etykietami. Jego usunięcie usunie go ze wszystkich:",
+      "delete_document_tag_detach_tip": "Jeśli chcesz jedynie odłączyć dokument od konkretnej etykiety, przejdź do „{tab}”.",
       "shared_document_title": "Udostępniony dokument",
       "shared_document_message": "Możesz udostępnić ten dokument, podając ten link. Pamiętaj, że każdy, kto ma ten link, może zobaczyć dokument.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Nie znaleziono dokumentu",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Nie wybrano żadnych etykiet.",
       "assign_tags_title": "Wybierz etykiety dla tego dokumentu",
       "saved": "Etykiety zapisane",
-      "tab_tags": "Etykiety",
-      "tab_document": "Dokument i pliki"
+      "tab_tags": "Ustawienia etykiet",
+      "tab_document": "Ustawienia dokumentu"
     },
     "dnd": {
       "confirm_doc_title": "Przenieś lub otaguj dokument",

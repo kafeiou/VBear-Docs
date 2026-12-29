@@ -102,6 +102,9 @@
       "delete_comment_message": "您是否确认删除此评论?",
       "delete_document_title": "删除文档",
       "delete_document_message": "您是否确认删除此文档?",
+      "delete_document_single_tag_warning": "此文档目前关联于以下标签，删除将会一并从该标签中移除：",
+      "delete_document_multi_tag_warning": "此文档目前同时关联于以下 {count} 个标签，删除将会一并从所有标签中移除：",
+      "delete_document_tag_detach_tip": "若仅想将文档从特定标签移出，请改至「{tab}」移除即可。",
       "shared_document_title": "已共享文档",
       "shared_document_message": "您可以直接通过发送该链接来分享该文档. 注意：任何有该链接的人员均可查看该文档.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "文档未找到",
@@ -506,8 +509,8 @@
       "no_tags_selected": "尚未勾选任何标签。",
       "assign_tags_title": "勾选此文档的标签",
       "saved": "标签已保存",
-      "tab_tags": "标签管理",
-      "tab_document": "文档查看与文件"
+      "tab_tags": "标签设置",
+      "tab_document": "文档设置"
     },
     "dnd": {
       "confirm_doc_title": "移动或添加文档标签确认",

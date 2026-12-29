@@ -102,6 +102,9 @@
       "delete_comment_message": "Etes-vous sûr de vouloir supprimer ce commentaire ?",
       "delete_document_title": "Supprimer un document",
       "delete_document_message": "Etes-vous sûr de vouloir supprimer ce document ?",
+      "delete_document_single_tag_warning": "Ce document est actuellement associé à l’étiquette suivante. Sa suppression le retirera de cette étiquette :",
+      "delete_document_multi_tag_warning": "Ce document est actuellement associé aux {count} étiquettes suivantes. Sa suppression le retirera de toutes ces étiquettes :",
+      "delete_document_tag_detach_tip": "Si vous souhaitez uniquement retirer ce document d’une étiquette précise, rendez-vous dans « {tab} ».",
       "shared_document_title": "Document partagé",
       "shared_document_message": "Vous pouvez partager ce document avec ce lien. Veuillez noter que toute personne ayant ce lien peut accéder au document.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Document introuvable",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Aucune étiquette sélectionnée.",
       "assign_tags_title": "Sélectionner les étiquettes de ce document",
       "saved": "Étiquettes enregistrées",
-      "tab_tags": "Étiquettes",
-      "tab_document": "Document et fichiers"
+      "tab_tags": "Paramètres des étiquettes",
+      "tab_document": "Paramètres du document"
     },
     "dnd": {
       "confirm_doc_title": "Déplacer ou étiqueter le document",
