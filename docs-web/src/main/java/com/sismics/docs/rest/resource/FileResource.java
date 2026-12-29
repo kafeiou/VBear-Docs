@@ -369,9 +369,22 @@ public class FileResource extends BaseResource {
                 throw new ForbiddenClientException();
             }
         }
-        if (!Strings.isNullOrEmpty(document_id) && !StringUtils.equals(document_id, file.getDocumentId())) {
-            if (new DocumentDao().getDocument(document_id, PermType.WRITE, getTargetIdList(null)) == null) {
-                throw new ForbiddenClientException();
+        String resolvedDocumentId = null;
+        boolean documentIdChanged = false;
+        if (document_id != null && !StringUtils.equals(document_id, file.getDocumentId())) {
+            if (document_id.isEmpty()) {
+                if (!Strings.isNullOrEmpty(file.getDocumentId())) {
+                    resolvedDocumentId = "";
+                    documentIdChanged = true;
+                }
+            } else {
+                com.sismics.docs.core.dao.dto.DocumentDto validatedDoc =
+                        new DocumentDao().getDocument(document_id, PermType.WRITE, getTargetIdList(null));
+                if (validatedDoc == null) {
+                    throw new ForbiddenClientException();
+                }
+                resolvedDocumentId = validatedDoc.getId();
+                documentIdChanged = true;
             }
         }
         // Validate input data
@@ -391,8 +404,7 @@ public class FileResource extends BaseResource {
         }
 
         FileDao fileDao = new FileDao();
-        boolean bNameNeedToUpdate = isNameChanged
-                || (document_id != null && !StringUtils.equals(document_id, file.getDocumentId()));
+        boolean bNameNeedToUpdate = isNameChanged || documentIdChanged;
 
         if (bNameNeedToUpdate && !ConfigUtil.canFileDuplicate() && !isDirectAdminMaintenanceEnabled() && file.isLatestVersion()) {
           List<File> aCheckFile = fileDao.getByUserIdFileName(file.getUserId(),StringUtils.abbreviate(name, 200));
@@ -416,19 +428,35 @@ public class FileResource extends BaseResource {
         }
 
         // file rename 
+        java.nio.file.Path storageRoot = DirectoryUtil.getStorageDirectory(null).toAbsolutePath().normalize();
         if (bNameNeedToUpdate && file.getName() != null) {
-            java.nio.file.Path storageDir = DirectoryUtil.getStorageDirectory(file);
-            java.nio.file.Path aOriFile = storageDir.resolve(file.getName());
-            java.nio.file.Path aOriWebFile = storageDir.resolve(file.getName()+"_web");
-            java.nio.file.Path aOriThumbFile = storageDir.resolve(file.getName()+"_thumb");
-            java.nio.file.Path aOriPdfFile = storageDir.resolve(file.getName()+"_pdf");
-            if( document_id!=null)
-              file.setDocumentId(document_id);
-            java.nio.file.Path destDir = DirectoryUtil.getStorageDirectory(file);
-            java.nio.file.Path aDestFile = destDir.resolve(name);
-            java.nio.file.Path aDestWebFile = destDir.resolve(name+"_web");
-            java.nio.file.Path aDestThumbFile = destDir.resolve(name+"_thumb");
-            java.nio.file.Path aDestPdfFile = destDir.resolve(name+"_pdf");
+            java.nio.file.Path storageDir = DirectoryUtil.getStorageDirectory(file).toAbsolutePath().normalize();
+            java.nio.file.Path aOriFile = storageDir.resolve(file.getName()).normalize();
+            java.nio.file.Path aOriWebFile = storageDir.resolve(file.getName() + "_web").normalize();
+            java.nio.file.Path aOriThumbFile = storageDir.resolve(file.getName() + "_thumb").normalize();
+            java.nio.file.Path aOriPdfFile = storageDir.resolve(file.getName() + "_pdf").normalize();
+            if (!storageDir.startsWith(storageRoot)
+                    || !aOriFile.startsWith(storageDir)
+                    || !aOriWebFile.startsWith(storageDir)
+                    || !aOriThumbFile.startsWith(storageDir)
+                    || !aOriPdfFile.startsWith(storageDir)) {
+                throw new ForbiddenClientException();
+            }
+            if (documentIdChanged) {
+                file.setDocumentId(resolvedDocumentId);
+            }
+            java.nio.file.Path destDir = DirectoryUtil.getStorageDirectory(file).toAbsolutePath().normalize();
+            java.nio.file.Path aDestFile = destDir.resolve(name).normalize();
+            java.nio.file.Path aDestWebFile = destDir.resolve(name + "_web").normalize();
+            java.nio.file.Path aDestThumbFile = destDir.resolve(name + "_thumb").normalize();
+            java.nio.file.Path aDestPdfFile = destDir.resolve(name + "_pdf").normalize();
+            if (!destDir.startsWith(storageRoot)
+                    || !aDestFile.startsWith(destDir)
+                    || !aDestWebFile.startsWith(destDir)
+                    || !aDestThumbFile.startsWith(destDir)
+                    || !aDestPdfFile.startsWith(destDir)) {
+                throw new ForbiddenClientException();
+            }
 
             aOriFile.toFile().renameTo(aDestFile.toFile());
             aOriWebFile.toFile().renameTo(aDestWebFile.toFile());
@@ -436,8 +464,8 @@ public class FileResource extends BaseResource {
             if (Files.exists(aOriPdfFile)) {
                 aOriPdfFile.toFile().renameTo(aDestPdfFile.toFile());
             }
-        } else if (document_id != null) {
-            file.setDocumentId(document_id);
+        } else if (documentIdChanged) {
+            file.setDocumentId(resolvedDocumentId);
         }
 
         // Update the file
@@ -451,8 +479,14 @@ public class FileResource extends BaseResource {
             try {
                 Document targetDoc = new DocumentDao().getById(file.getDocumentId());
                 User owner = new UserDao().getById(file.getUserId());
-                if (targetDoc != null && owner != null) {
-                    java.nio.file.Path storedFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName());
+                if (targetDoc != null && owner != null && !Strings.isNullOrEmpty(file.getName())) {
+                    java.nio.file.Path fileStorageDir = DirectoryUtil.getStorageDirectory(file).toAbsolutePath().normalize();
+                    java.nio.file.Path storedFile = fileStorageDir.resolve(file.getName()).normalize();
+                    if (!fileStorageDir.startsWith(storageRoot)
+                            || !storedFile.startsWith(fileStorageDir)
+                            || !storedFile.startsWith(storageRoot)) {
+                        throw new ForbiddenClientException();
+                    }
                     if (Files.exists(storedFile)) {
                         java.nio.file.Path unencryptedFile = EncryptionUtil.decryptFile(storedFile, owner.getPrivateKey());
                         FileUtil.startProcessingFile(file.getId());
@@ -470,6 +504,8 @@ public class FileResource extends BaseResource {
                         ThreadLocalContext.get().addAsyncEvent(documentUpdatedAsyncEvent);
                     }
                 }
+            } catch (jakarta.ws.rs.WebApplicationException e) {
+                throw e;
             } catch (Exception e) {
                 log.warn("Failed to schedule content extraction after attaching file {} via update", file.getId(), e);
             }

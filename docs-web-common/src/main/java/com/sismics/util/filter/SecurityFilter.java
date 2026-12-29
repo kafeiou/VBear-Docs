@@ -180,6 +180,8 @@ public abstract class SecurityFilter implements Filter {
                     Cookie expiredCookie = new Cookie(TokenBasedSecurityFilter.COOKIE_NAME, "");
                     expiredCookie.setPath("/");
                     expiredCookie.setMaxAge(0);
+                    expiredCookie.setHttpOnly(true);
+                    expiredCookie.setSecure(true);
                     httpResp.addCookie(expiredCookie);
                     httpResp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     httpResp.setContentType("application/json; charset=UTF-8");

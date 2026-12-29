@@ -1220,4 +1220,55 @@ public class TestFileResource extends BaseJerseyTest {
         Assert.assertEquals("Unconvertible file /pdf must return 404 instead of 500",
                 Status.NOT_FOUND, Status.fromStatusCode(binPdfResp.getStatus()));
     }
+
+    /**
+     * Regression test for CodeQL Alert #60 (CWE-22 path injection):
+     * POST /file/{id} must reject traversal payloads in name/document_id while allowing valid
+     * orphan-to-document attachment and safe rename.
+     */
+    @Test
+    public void testUpdateFilePathTraversalRejectedAndValidAttachAllowed() throws Exception {
+        clientUtil.createUser("path_guard_user");
+        String token = clientUtil.login("path_guard_user");
+        String docId = clientUtil.createDocument(token);
+
+        byte[] content = "safe-orphan-content-for-attach".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String orphanFileId;
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream(content),
+                    "orphan_original.txt"));
+            Response r = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .put(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(r.getStatus()));
+            orphanFileId = r.readEntity(JsonObject.class).getString("id");
+        }
+
+        // 1. Path traversal in name -> 400 Bad Request
+        Response badNameResp = target().path("/file/" + orphanFileId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form().param("name", "../escape.txt")));
+        Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(badNameResp.getStatus()));
+
+        // 2. Path traversal in document_id -> 403 Forbidden
+        Response badDocResp = target().path("/file/" + orphanFileId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form().param("document_id", "../../escape")));
+        Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(badDocResp.getStatus()));
+
+        // 3. Valid attach + safe rename -> 200 OK and file remains downloadable
+        Response okResp = target().path("/file/" + orphanFileId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form()
+                        .param("document_id", docId)
+                        .param("name", "orphan_renamed_safe.txt")));
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(okResp.getStatus()));
+
+        Response dlResp = target().path("/file/" + orphanFileId + "/data").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(dlResp.getStatus()));
+        Assert.assertArrayEquals(content, ByteStreams.toByteArray((InputStream) dlResp.getEntity()));
+    }
 }

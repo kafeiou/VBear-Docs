@@ -231,11 +231,24 @@ public class TestDelegationResource extends BaseJerseyTest {
         Assert.assertEquals("DISABLED", updated.getString("status"));
 
         // Next request with bobAsAliceToken2 must fail immediately with 401 DelegationExpired
+        // and emit a Secure + HttpOnly clearing cookie (CodeQL CWE-614)
         resp = target().path("/document/list").request()
                 .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobAsAliceToken2)
                 .get();
         Assert.assertEquals(Status.UNAUTHORIZED, Status.fromStatusCode(resp.getStatus()));
+        String setCookieHeader = resp.getHeaderString("Set-Cookie");
+        Assert.assertNotNull("Expected Set-Cookie header clearing auth_token", setCookieHeader);
+        Assert.assertTrue("Revocation cookie must set Secure flag", setCookieHeader.toLowerCase().contains("secure"));
+        Assert.assertTrue("Revocation cookie must set HttpOnly flag", setCookieHeader.toLowerCase().contains("httponly"));
         Assert.assertEquals("DelegationExpired", resp.readEntity(JsonObject.class).getString("type"));
+
+        // Subsequent request still carrying the revoked cookie (e.g. plain HTTP LAN where Secure cookie is ignored)
+        // must NOT loop on 401 DelegationExpired because the token row was already deleted from DB
+        Response afterRevokeUserResp = target().path("/user").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobAsAliceToken2)
+                .get();
+        Assert.assertEquals(Status.OK, Status.fromStatusCode(afterRevokeUserResp.getStatus()));
+        Assert.assertTrue(afterRevokeUserResp.readEntity(JsonObject.class).getBoolean("anonymous"));
 
         // Also test live time-expiry check in TokenBasedSecurityFilter (without explicit token deletion)
         // Re-enable Alice -> Bob with an end_date 2 seconds in the future, switch, wait for expiry, verify 401 DelegationExpired
