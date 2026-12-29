@@ -102,6 +102,9 @@
       "delete_comment_message": "Do you really want to delete this comment?",
       "delete_document_title": "Delete document",
       "delete_document_message": "Do you really want to delete this document?",
+      "delete_document_single_tag_warning": "This document is currently linked to the following tag. Deleting it will remove it from this tag:",
+      "delete_document_multi_tag_warning": "This document is currently linked to the following {count} tags. Deleting it will remove it from all of them:",
+      "delete_document_tag_detach_tip": "If you only want to remove this document from a specific tag, go to \"{tab}\" instead.",
       "shared_document_title": "Shared document",
       "shared_document_message": "You can share this document by giving this link. Note that everyone having this link can see the document.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Document not found",
@@ -506,8 +509,8 @@
       "no_tags_selected": "No tags selected.",
       "assign_tags_title": "Select tags for this document",
       "saved": "Tags saved",
-      "tab_tags": "Tags",
-      "tab_document": "Document & Files"
+      "tab_tags": "Tag Settings",
+      "tab_document": "Document Settings"
     },
     "dnd": {
       "confirm_doc_title": "Move or Tag Document",

@@ -102,6 +102,9 @@
       "delete_comment_message": "Möchten Sie diesen Kommentar wirklich löschen?",
       "delete_document_title": "Dokument löschen",
       "delete_document_message": "Möchten Sie dieses Dokument wirklich löschen?",
+      "delete_document_single_tag_warning": "Dieses Dokument ist derzeit mit folgendem Tag verknüpft. Beim Löschen wird es daraus entfernt:",
+      "delete_document_multi_tag_warning": "Dieses Dokument ist derzeit mit den folgenden {count} Tags verknüpft. Beim Löschen wird es aus allen entfernt:",
+      "delete_document_tag_detach_tip": "Wenn Sie das Dokument nur aus einem bestimmten Tag entfernen möchten, wechseln Sie stattdessen zu „{tab}“.",
       "shared_document_title": "Geteiltes Dokument",
       "shared_document_message": "Sie können dieses Dokument mit diesem Link freigeben. Beachten Sie, dass jeder, der diesen Link hat, das Dokument sehen kann.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Dokument nicht gefunden",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Keine Tags ausgewählt.",
       "assign_tags_title": "Tags für dieses Dokument auswählen",
       "saved": "Tags gespeichert",
-      "tab_tags": "Tags",
-      "tab_document": "Dokument & Dateien"
+      "tab_tags": "Tag-Einstellungen",
+      "tab_document": "Dokumenteinstellungen"
     },
     "dnd": {
       "confirm_doc_title": "Dokument verschieben oder zusätzlich taggen",

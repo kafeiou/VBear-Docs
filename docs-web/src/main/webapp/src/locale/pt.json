@@ -102,6 +102,9 @@
       "delete_comment_message": "Tem a certeza que pretende apagar este comentário?",
       "delete_document_title": "Apagar documento",
       "delete_document_message": "Tem a certeza que pretende apagar este documento?",
+      "delete_document_single_tag_warning": "Este documento está atualmente associado à seguinte etiqueta. Ao apagá-lo, será removido dessa etiqueta:",
+      "delete_document_multi_tag_warning": "Este documento está atualmente associado às seguintes {count} etiquetas. Ao apagá-lo, será removido de todas:",
+      "delete_document_tag_detach_tip": "Se pretende apenas remover este documento de uma etiqueta específica, aceda a \"{tab}\".",
       "shared_document_title": "Documento partilhado",
       "shared_document_message": "Pode partilhar este documento dando este link. Note que todas as pessoas que tiverem este link podem ver o documento.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Documento não encontrado",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Nenhuma etiqueta selecionada.",
       "assign_tags_title": "Selecionar etiquetas para este documento",
       "saved": "Etiquetas guardadas",
-      "tab_tags": "Etiquetas",
-      "tab_document": "Documento e ficheiros"
+      "tab_tags": "Definições de etiquetas",
+      "tab_document": "Definições do documento"
     },
     "dnd": {
       "confirm_doc_title": "Mover ou etiquetar documento",

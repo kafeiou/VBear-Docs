@@ -102,6 +102,9 @@
       "delete_comment_message": "このコメントを本当に削除しますか？",
       "delete_document_title": "ドキュメントの削除",
       "delete_document_message": "このドキュメントを本当に削除しますか？関連ファイルやタグの関連付けもすべて削除されます。",
+      "delete_document_single_tag_warning": "このドキュメントは以下のタグに関連付けられています。削除するとこのタグからも除外されます：",
+      "delete_document_multi_tag_warning": "このドキュメントは以下の {count} 個のタグに関連付けられています。削除するとすべてのタグから除外されます：",
+      "delete_document_tag_detach_tip": "特定のタグからのみ外したい場合は、「{tab}」から解除してください。",
       "shared_document_title": "ドキュメントの共有",
       "shared_document_message": "このリンクを送信してドキュメントを共有できます。リンクを知っている全員が閲覧できます。<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "ドキュメントが見つかりません",
@@ -506,8 +509,8 @@
       "no_tags_selected": "タグが選択されていません。",
       "assign_tags_title": "このドキュメントのタグを選択",
       "saved": "タグを保存しました",
-      "tab_tags": "タグ管理",
-      "tab_document": "ドキュメント表示・ファイル"
+      "tab_tags": "タグ設定",
+      "tab_document": "ドキュメント設定"
     },
     "dnd": {
       "confirm_doc_title": "ドキュメントのタグ移動／追加確認",

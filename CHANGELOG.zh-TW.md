@@ -9,6 +9,9 @@
 ## [v4.0.0-SNAPSHOT]
 
 ### 新增與優化 (Added & Improved)
+- **刪除文件關聯標籤提醒對話框與「標籤設定／文件設定」16 國語系分頁調整（`DocumentView.vue`、16 國語系）**：
+  - 將刪除文件確認升級為結構化防呆對話框：僅依後端權限過濾後的 `doc.tags` 顯示目前操作者自己可見的關聯標籤晶片（個人空間根標籤同步呈現屋子圖示與多語系「個人空間」，絕不外洩他人個人空間或無權限機密標籤），並依未貼標籤／單一標籤／多重標籤分級強化警示，提醒若僅想自特定標籤移出請改至「**標籤設定**」移除即可。
+  - 將標籤文件管理內之雙分頁名稱於全部 16 國語系調整為「**標籤設定**」（`Tag Settings`）與「**文件設定**」（`Document Settings`），讓標籤關聯與文件操作職責更直覺清晰。
 - **全寬桌機版面、多裝置響應式（桌機／平板／手機）零破版強化與工作流程「設計新流程」文案調整（`AppLayout.vue`、`TagAdminLayout.vue`、`TagEditView.vue`、`DocumentLayout.vue`、`DocumentView.vue`、`WorkflowCenterView.vue`、`WorkflowManageView.vue`、`SettingsLayout.vue`、`SettingsUsersView.vue`、`SettingsGroupsView.vue`、`SettingsConfigView.vue`、`AuditLogTable.vue`、`AppFooter.vue`、16 國語系）**：
   - **桌機全寬鋪滿與頁首主按鈕靠左對齊**：解除 `.app-main` 原 `1600px` 寬度限制以對齊頂部全寬導覽列，將 `TagAdminLayout` 與 `DocumentLayout` 左欄調整為自適應 `clamp(340px, 24vw, 440px)`，移除 `TagEditView` 卡片 `820px` 上限並修復 `.color-field` 內部撐寬問題；將工作流程中心、工作流程管理、使用者管理、群組管理頁首主要按鈕改為緊鄰標題左側（改善大螢幕動線），放寬頁尾語系選單寬度消除省略號截斷，並將 16 國語系建立流程範本按鈕／標題統一調整為「**設計新流程**」（英文 `Design Workflow`），與「發起工作流程」明確區隔。
   - **手機（`390×844`）與平板（`768×1024`）零溢位響應式全面修補**：根治手機版 `SettingsConfigView`（SMTP 選單 `+73px` → `0px`）與 `DocumentView`（`+24px` → `0px`）水平破版；於 `AppLayout` 加入手機／平板漢堡折疊導覽抽屜（頂欄高度由 `202px` 精簡至 `53px`）並於 `SettingsLayout` 加入可收合側邊選單（由 `820px` 精簡至 `43px`，首屏直接呈現設定內容）；於 `AuditLogTable` 手機版改採雙行堆疊排版避免檔名腰斬，並讓 `WorkflowCenterView` 流程分頁列於窄螢幕自動換行顯示全部 7 個分頁。

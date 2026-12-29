@@ -66,6 +66,11 @@ const comments = ref<CommentItem[]>([])
 const newCommentText = ref('')
 const sendingComment = ref(false)
 
+// Delete document dialog
+const deleteDialogOpen = ref(false)
+const deletingDoc = ref(false)
+const visibleDocTags = computed(() => doc.value?.tags ?? [])
+
 // Share dialog
 const shareDialogOpen = ref(false)
 const shareForm = reactive<ShareSettingsFormModel>(createEmptyShareForm())
@@ -185,35 +190,34 @@ function goEdit() {
 
 function confirmDelete() {
   if (!doc.value) return
-  confirm.require({
-    header: t('document.view.delete_document_title'),
-    message: t('document.view.delete_document_message'),
-    icon: 'pi pi-exclamation-triangle',
-    acceptLabel: t('delete'),
-    rejectLabel: t('cancel'),
-    acceptClass: 'p-button-danger',
-    accept: async () => {
-      try {
-        await deleteDocument(doc.value!.id)
-        refreshList?.()
-        await tagCtx?.notifyDocumentDeleted()
-        if (isTagAdminContext.value) {
-          router.push({ name: 'tagadmin', query: route.query })
-        } else if (isWorkflowContext.value) {
-          router.push({ name: 'workflow' })
-        } else {
-          router.push({ name: 'document-default' })
-        }
-      } catch (err) {
-        toast.add({
-          severity: 'error',
-          summary: t('delete'),
-          detail: extractApiError(err).message,
-          life: 4000,
-        })
-      }
-    },
-  })
+  deleteDialogOpen.value = true
+}
+
+async function executeDelete() {
+  if (!doc.value || deletingDoc.value) return
+  deletingDoc.value = true
+  try {
+    await deleteDocument(doc.value.id)
+    deleteDialogOpen.value = false
+    refreshList?.()
+    await tagCtx?.notifyDocumentDeleted()
+    if (isTagAdminContext.value) {
+      router.push({ name: 'tagadmin', query: route.query })
+    } else if (isWorkflowContext.value) {
+      router.push({ name: 'workflow' })
+    } else {
+      router.push({ name: 'document-default' })
+    }
+  } catch (err) {
+    toast.add({
+      severity: 'error',
+      summary: t('delete'),
+      detail: extractApiError(err).message,
+      life: 4000,
+    })
+  } finally {
+    deletingDoc.value = false
+  }
 }
 
 function openShareModal() {
@@ -706,6 +710,77 @@ function confirmDeleteComment(c: CommentItem) {
       </div>
     </Dialog>
 
+    <!-- Delete Document Confirmation Dialog -->
+    <Dialog
+      v-model:visible="deleteDialogOpen"
+      modal
+      :header="t('document.view.delete_document_title')"
+      :style="{ width: '32rem', maxWidth: '95vw' }"
+      :closable="!deletingDoc"
+      :dismissable-mask="!deletingDoc"
+      data-testid="doc-delete-dialog"
+    >
+      <div class="dialog-stack">
+        <div class="delete-confirm-lead">
+          <i class="pi pi-exclamation-triangle delete-confirm-icon" />
+          <div class="delete-confirm-copy">
+            <p class="delete-confirm-msg">{{ t('document.view.delete_document_message') }}</p>
+            <p v-if="doc?.title" class="delete-confirm-title">{{ doc.title }}</p>
+          </div>
+        </div>
+
+        <div
+          v-if="visibleDocTags.length > 0"
+          class="delete-tags-warning"
+          :class="{ 'is-multi': visibleDocTags.length >= 2 }"
+          data-testid="doc-delete-tags-warning"
+        >
+          <p class="delete-tags-heading">
+            <i :class="visibleDocTags.length >= 2 ? 'pi pi-exclamation-circle' : 'pi pi-tags'" />
+            <span>
+              {{
+                visibleDocTags.length >= 2
+                  ? t('document.view.delete_document_multi_tag_warning', { count: visibleDocTags.length })
+                  : t('document.view.delete_document_single_tag_warning')
+              }}
+            </span>
+          </p>
+          <div class="delete-tags-pills" data-testid="doc-delete-tag-pills">
+            <span
+              v-for="tg in visibleDocTags"
+              :key="tg.id"
+              class="tag-pill"
+              :style="{ backgroundColor: tg.color || '#64748b' }"
+            >
+              <i v-if="tg.personal_root" class="pi pi-home" style="margin-right: 4px" />{{ tg.personal_root ? t('tag.personal_space.name') : tg.name }}
+            </span>
+          </div>
+          <p class="delete-tags-tip" data-testid="doc-delete-tag-tip">
+            {{ t('document.view.delete_document_tag_detach_tip', { tab: t('tag.admin_doc.tab_tags') }) }}
+          </p>
+        </div>
+
+        <div class="dialog-footer">
+          <Button
+            :label="t('cancel')"
+            severity="secondary"
+            outlined
+            :disabled="deletingDoc"
+            data-testid="doc-delete-cancel-btn"
+            @click="deleteDialogOpen = false"
+          />
+          <Button
+            :label="t('delete')"
+            icon="pi pi-trash"
+            severity="danger"
+            :loading="deletingDoc"
+            data-testid="doc-delete-confirm-btn"
+            @click="executeDelete"
+          />
+        </div>
+      </div>
+    </Dialog>
+
     <EmailNotifyDialog
       v-if="doc"
       v-model:visible="notifyDialogOpen"
@@ -950,6 +1025,88 @@ function confirmDeleteComment(c: CommentItem) {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+}
+
+.delete-confirm-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.delete-confirm-icon {
+  font-size: 1.5rem;
+  color: #dc2626;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.delete-confirm-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.delete-confirm-msg {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.delete-confirm-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fbv-text-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.delete-tags-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #3b82f6 32%, var(--fbv-border-color));
+  background: color-mix(in srgb, #3b82f6 8%, var(--fbv-surface-subtle));
+}
+
+.delete-tags-warning.is-multi {
+  border-color: color-mix(in srgb, #d97706 55%, var(--fbv-border-color));
+  background: color-mix(in srgb, #f59e0b 12%, var(--fbv-surface-subtle));
+}
+
+.delete-tags-heading {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.delete-tags-warning.is-multi .delete-tags-heading i {
+  color: #d97706;
+  margin-top: 2px;
+}
+
+.delete-tags-warning:not(.is-multi) .delete-tags-heading i {
+  color: #2563eb;
+  margin-top: 2px;
+}
+
+.delete-tags-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.delete-tags-tip {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--fbv-text-muted);
+  line-height: 1.45;
 }
 
 @media (max-width: 1120px) {

@@ -102,6 +102,9 @@
       "delete_comment_message": "Vuoi veramente cancellare questo commento?",
       "delete_document_title": "Cancella documento",
       "delete_document_message": "Vuoi veramente cancellare questo documento?",
+      "delete_document_single_tag_warning": "Questo documento è attualmente associato al seguente tag. Eliminandolo verrà rimosso da questo tag:",
+      "delete_document_multi_tag_warning": "Questo documento è attualmente associato ai seguenti {count} tag. Eliminandolo verrà rimosso da tutti:",
+      "delete_document_tag_detach_tip": "Se desideri solo rimuovere il documento da un tag specifico, vai su \"{tab}\".",
       "shared_document_title": "Documento condiviso",
       "shared_document_message": "Puoi condividere il documento tramite questo link. Tieni a mente che chiunque in possesso di questo link potrà accedere al documento.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Documento non trovato",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Nessuna etichetta selezionata.",
       "assign_tags_title": "Seleziona le etichette per questo documento",
       "saved": "Etichette salvate",
-      "tab_tags": "Etichette",
-      "tab_document": "Documento e file"
+      "tab_tags": "Impostazioni tag",
+      "tab_document": "Impostazioni documento"
     },
     "dnd": {
       "confirm_doc_title": "Sposta o aggiungi tag al documento",

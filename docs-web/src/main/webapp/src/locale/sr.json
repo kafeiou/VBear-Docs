@@ -102,6 +102,9 @@
       "delete_comment_message": "Да ли заиста желите да обришете овај коментар?",
       "delete_document_title": "Обриши документ",
       "delete_document_message": "Да ли заиста желите да обришете овај документ?",
+      "delete_document_single_tag_warning": "Овај документ је тренутно повезан са следећом ознаком. Брисањем ће бити уклоњен и из те ознаке:",
+      "delete_document_multi_tag_warning": "Овај документ је тренутно повезан са следећих {count} ознака. Брисањем ће бити уклоњен из свих:",
+      "delete_document_tag_detach_tip": "Ако желите само да уклоните документ из одређене ознаке, идите на „{tab}“.",
       "shared_document_title": "Дељени документ",
       "shared_document_message": "Можете поделити овај документ путем следеће везе. Имајте на уму да свако ко има ову везу може видети документ.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Документ није пронађен",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Ниједна ознака није изабрана.",
       "assign_tags_title": "Изаберите ознаке за овај документ",
       "saved": "Ознаке сачуване",
-      "tab_tags": "Ознаке",
-      "tab_document": "Документ и датотеке"
+      "tab_tags": "Подешавања ознака",
+      "tab_document": "Подешавања документа"
     },
     "dnd": {
       "confirm_doc_title": "Премести или додај ознаку документу",

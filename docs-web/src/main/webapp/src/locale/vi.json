@@ -102,6 +102,9 @@
       "delete_comment_message": "Bạn có chắc chắn muốn xóa bình luận này?",
       "delete_document_title": "Xóa tài liệu",
       "delete_document_message": "Bạn có chắc chắn muốn xóa tài liệu này? Tất cả các tập tin và liên kết thẻ sẽ bị xóa.",
+      "delete_document_single_tag_warning": "Tài liệu này hiện đang gắn với thẻ sau. Xóa tài liệu sẽ gỡ khỏi thẻ này:",
+      "delete_document_multi_tag_warning": "Tài liệu này hiện đang gắn với {count} thẻ sau. Xóa tài liệu sẽ gỡ khỏi tất cả các thẻ này:",
+      "delete_document_tag_detach_tip": "Nếu chỉ muốn gỡ tài liệu khỏi một thẻ cụ thể, hãy vào \"{tab}\" để gỡ bỏ.",
       "shared_document_title": "Chia sẻ tài liệu",
       "shared_document_message": "Bạn có thể chia sẻ tài liệu bằng cách gửi liên kết này. Lưu ý bất kỳ ai có liên kết đều có thể xem tài liệu.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Không tìm thấy tài liệu",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Chưa chọn thẻ nào.",
       "assign_tags_title": "Chọn thẻ cho tài liệu này",
       "saved": "Đã lưu thẻ",
-      "tab_tags": "Quản lý thẻ",
-      "tab_document": "Tài liệu & Tệp"
+      "tab_tags": "Cài đặt thẻ",
+      "tab_document": "Cài đặt tài liệu"
     },
     "dnd": {
       "confirm_doc_title": "Xác nhận chuyển hoặc gắn thẻ tài liệu",

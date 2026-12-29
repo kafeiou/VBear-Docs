@@ -102,6 +102,9 @@
       "delete_comment_message": "Θέλεις πραγματικά να διαγράψεις αυτό το σχόλιο;",
       "delete_document_title": "Διαγραφή εγγράφου",
       "delete_document_message": "Θες πραγματικά να διαγράψεις αυτό το έγγραφο;",
+      "delete_document_single_tag_warning": "Αυτό το έγγραφο συνδέεται με την ακόλουθη ετικέτα. Η διαγραφή του θα το αφαιρέσει από αυτήν:",
+      "delete_document_multi_tag_warning": "Αυτό το έγγραφο συνδέεται ταυτόχρονα με τις ακόλουθες {count} ετικέτες. Η διαγραφή του θα το αφαιρέσει από όλες:",
+      "delete_document_tag_detach_tip": "Αν θέλετε απλώς να το αφαιρέσετε από μια συγκεκριμένη ετικέτα, μεταβείτε στις \"{tab}\".",
       "shared_document_title": "Κοινοποιημένο έγγραφο",
       "shared_document_message": "Μπορείτε να κοινοποιήσετε αυτό το έγγραφο δίνοντας αυτό το σύνδεσμο. Σημειώστε πως όλοι όσοι έχουν αυτό το σύνδεσμο μπορούν να δουν το έγγραφο.<br/><input class=\"form-control share-link\" type=\"text\" readonly=\"readonly\" value=\"{link}\" onclick=\"this.select(); document.execCommand('copy');\" />",
       "not_found": "Δεν βρέθηκε έγγραφο",
@@ -506,8 +509,8 @@
       "no_tags_selected": "Δεν επιλέχθηκαν ετικέτες.",
       "assign_tags_title": "Επιλέξτε ετικέτες για αυτό το έγγραφο",
       "saved": "Οι ετικέτες αποθηκεύτηκαν",
-      "tab_tags": "Ετικέτες",
-      "tab_document": "Έγγραφο & αρχεία"
+      "tab_tags": "Ρυθμίσεις ετικετών",
+      "tab_document": "Ρυθμίσεις εγγράφου"
     },
     "dnd": {
       "confirm_doc_title": "Μετακίνηση ή προσθήκη ετικέτας εγγράφου",
