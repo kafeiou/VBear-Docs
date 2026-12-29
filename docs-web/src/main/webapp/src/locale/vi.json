@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Không tìm thấy thẻ phù hợp.",
     "expand_branch": "Mở rộng nhánh này",
-    "collapse_branch": "Thu gọn nhánh này"
+    "collapse_branch": "Thu gọn nhánh này",
+    "personal_space": {
+      "name": "Không gian cá nhân",
+      "private_tooltip": "Không gian thẻ riêng tư chỉ hiển thị với bạn",
+      "root_banner": "Đây là thẻ gốc Không gian cá nhân của bạn (chỉ hiển thị với bạn). Không thể đổi tên, di chuyển, xóa hoặc chia sẻ quyền thẻ, nhưng bạn có thể đổi màu/mô tả, gắn tài liệu trực tiếp và tạo thẻ con cá nhân.",
+      "private_banner": "Thẻ này thuộc Không gian cá nhân (chỉ hiển thị với bạn). Không thể chia sẻ quyền thẻ cho người khác hoặc di chuyển ra ngoài Không gian cá nhân.",
+      "boundary_blocked": "Không thể di chuyển thẻ cá nhân ra khu vực thẻ chung và không thể di chuyển thẻ chung vào Không gian cá nhân."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "Người dùng tự quản lý ủy quyền đại diện",
       "message_delegation_self_manage": "Kiểm soát việc người dùng thường có được tự thêm, bật/tắt, sửa hoặc xóa người đại diện hay không. Khi tắt (mặc định), chỉ quản trị viên được cấu hình, các ủy quyền đang hiệu lực vẫn hoạt động bình thường.",
       "enable_delegation_self_manage": "Cho phép người dùng tự thiết lập",
-      "disable_delegation_self_manage": "Chỉ cho phép quản trị viên"
+      "disable_delegation_self_manage": "Chỉ cho phép quản trị viên",
+      "title_personal_tag_space": "Không gian thẻ cá nhân",
+      "message_personal_tag_space": "Khi bật, mọi tài khoản không phải khách sẽ tự động có thẻ gốc Không gian cá nhân riêng tư và được tạo thẻ con bên dưới. Khi tắt, thẻ và tài liệu cá nhân hiện có vẫn hiển thị nhưng không thể tạo mới.",
+      "enable_personal_tag_space": "Bật Không gian thẻ cá nhân",
+      "disable_personal_tag_space": "Tắt Không gian thẻ cá nhân"
     },
     "menu_personal_settings": "Cài đặt cá nhân",
     "menu_user_account": "Tài khoản người dùng",

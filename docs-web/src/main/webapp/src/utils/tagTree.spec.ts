@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest'
 import type { TagItem } from '@/api/tag'
 import {
   computeTagSearchFilter,
+  findPersonalRoot,
   flattenTagsWithOutline,
   getChildrenTags,
   getSubtreeHeight,
   getSubtreeTagIds,
   getTagBreadcrumb,
   getTagDepth,
+  getTagDisplayName,
+  isCrossPersonalBoundaryMove,
   isDescendantOf,
+  isPersonalTagItem,
   tagComparator,
   validateTagName,
   wouldExceedMaxDepth,
@@ -121,5 +125,44 @@ describe('tagTree utilities', () => {
       { id: 'b', name: 'B', parent: 'a' },
     ]
     expect(getSubtreeTagIds(cyclic, 'a')).toEqual(['a', 'b'])
+  })
+
+  it('pins personal root tag on top, localizes labels, and blocks cross-boundary moves', () => {
+    const mixed: TagItem[] = [
+      { id: 'pub1', name: 'Company', color: '#2563eb', order: 0, create_date: 100 },
+      { id: 'pub2', name: 'Dept', color: '#2563eb', parent: 'pub1', order: 0, create_date: 200 },
+      { id: 'pr', name: 'personal', color: '#0f766e', order: 99, create_date: 900, personal_root: true, is_personal: true },
+      { id: 'ps1', name: 'Notes', color: '#0f766e', parent: 'pr', order: 0, create_date: 950, is_personal: true },
+      { id: 'ps2', name: 'Drafts', color: '#0f766e', parent: 'ps1', order: 0, create_date: 960, is_personal: true },
+    ]
+
+    const roots = getChildrenTags(mixed, null)
+    expect(roots.map((t) => t.id)).toEqual(['pr', 'pub1'])
+    expect(findPersonalRoot(mixed)?.id).toBe('pr')
+    expect(isPersonalTagItem(mixed, 'pr')).toBe(true)
+    expect(isPersonalTagItem(mixed, 'ps2')).toBe(true)
+    expect(isPersonalTagItem(mixed, 'pub2')).toBe(false)
+
+    expect(getTagDisplayName(mixed[2], '個人空間')).toBe('個人空間')
+    expect(getTagDisplayName(mixed[0], '個人空間')).toBe('Company')
+    expect(getTagBreadcrumb(mixed, 'ps2', '個人空間')).toBe('個人空間 > Notes > Drafts')
+
+    const flat = flattenTagsWithOutline(mixed, '個人空間')
+    expect(flat[0]).toMatchObject({ id: 'pr', name: '個人空間', pathText: '個人空間' })
+    expect(flat[1]).toMatchObject({ id: 'ps1', pathText: '個人空間 > Notes' })
+
+    const searchRes = computeTagSearchFilter(mixed, '個人空間', '個人空間')
+    expect(searchRes.hasResults).toBe(true)
+    expect(searchRes.visibleIds?.has('pr')).toBe(true)
+    expect(searchRes.visibleIds?.has('ps2')).toBe(true)
+    expect(searchRes.visibleIds?.has('pub1')).toBe(false)
+
+    // Cross-boundary move checks
+    expect(isCrossPersonalBoundaryMove(mixed, 'pr', 'pub1')).toBe(true) // personal root cannot move
+    expect(isCrossPersonalBoundaryMove(mixed, 'ps1', null)).toBe(true) // personal subtag cannot move to root
+    expect(isCrossPersonalBoundaryMove(mixed, 'ps1', 'pub1')).toBe(true) // personal subtag cannot move to public
+    expect(isCrossPersonalBoundaryMove(mixed, 'pub2', 'pr')).toBe(true) // public tag cannot move into personal
+    expect(isCrossPersonalBoundaryMove(mixed, 'ps2', 'pr')).toBe(false) // move inside personal space OK
+    expect(isCrossPersonalBoundaryMove(mixed, 'pub2', null)).toBe(false) // move inside public space OK
   })
 })

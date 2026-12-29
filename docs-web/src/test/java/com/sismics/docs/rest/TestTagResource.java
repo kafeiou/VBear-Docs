@@ -23,7 +23,7 @@ public class TestTagResource extends BaseJerseyTest {
     @Test
     public void testTagResource() {
         // Login tag1
-        clientUtil.createUser("tag1");
+        clientUtil.createUser("tag1", "tag_editor");
         String tag1Token = clientUtil.login("tag1");
 
         // Create a tag with a wrong name
@@ -261,7 +261,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testTagReorder() {
-        clientUtil.createUser("reorder_user");
+        clientUtil.createUser("reorder_user", "tag_editor");
         String userToken = clientUtil.login("reorder_user");
 
         // Create 3 tags
@@ -332,7 +332,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testDocumentReorderInTag() {
-        clientUtil.createUser("doc_reorder_user");
+        clientUtil.createUser("doc_reorder_user", "tag_editor");
         String userToken = clientUtil.login("doc_reorder_user");
 
         // Create a tag
@@ -438,7 +438,7 @@ public class TestTagResource extends BaseJerseyTest {
     @Test
     public void testHierarchicalTagPermissions() {
         // Create test users
-        clientUtil.createUser("h_admin");
+        clientUtil.createUser("h_admin", "tag_editor");
         clientUtil.createUser("h_reader");
         clientUtil.createUser("h_writer");
         clientUtil.createUser("h_unauth");
@@ -815,7 +815,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testHiddenTag() {
-        clientUtil.createUser("hidden_tag_user");
+        clientUtil.createUser("hidden_tag_user", "tag_editor");
         String userToken = clientUtil.login("hidden_tag_user");
 
         JsonObject visibleJson = target().path("/tag").request()
@@ -869,7 +869,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testTagDescription() {
-        clientUtil.createUser("tag_desc_user");
+        clientUtil.createUser("tag_desc_user", "tag_editor");
         String userToken = clientUtil.login("tag_desc_user");
 
         // Reject description longer than 200 characters
@@ -953,7 +953,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testTagTreeDocumentsAndQuickTagging() {
-        clientUtil.createUser("tag_tree_doc_user");
+        clientUtil.createUser("tag_tree_doc_user", "tag_editor");
         String userToken = clientUtil.login("tag_tree_doc_user");
 
         // Create parent tag, child tag, and hidden tag
@@ -1049,7 +1049,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testReadOnlyTagCannotBeAttachedOrRemoved() {
-        clientUtil.createUser("dcc_owner");
+        clientUtil.createUser("dcc_owner", "tag_editor");
         clientUtil.createUser("dcc_reader");
         String ownerToken = clientUtil.login("dcc_owner");
         String readerToken = clientUtil.login("dcc_reader");
@@ -1152,7 +1152,7 @@ public class TestTagResource extends BaseJerseyTest {
      */
     @Test
     public void testTagHierarchyZipDownload() throws Exception {
-        clientUtil.createUser("zip_owner");
+        clientUtil.createUser("zip_owner", "tag_editor");
         clientUtil.createUser("zip_reader");
         String ownerToken = clientUtil.login("zip_owner");
         String readerToken = clientUtil.login("zip_reader");
@@ -1259,11 +1259,29 @@ public class TestTagResource extends BaseJerseyTest {
             Assert.assertTrue(manifest.contains("[O] ISO2026/Validation/AllowedDoc/public.txt"));
             Assert.assertTrue(manifest.contains("[X] ISO2026/Validation/DeniedDoc/restricted.txt"));
 
-            // Download ZIP with include_versions=true -> multi-version file gets (v1)/(v2), single-version stays plain
-            Response zipHistResp = target().path("/tag/" + parentId + "/zip")
+            // Download ZIP with include_versions=true as READ-only reader -> historical versions are restricted to WRITE users
+            Response zipHistReaderResp = target().path("/tag/" + parentId + "/zip")
                     .queryParam("include_versions", "true")
                     .request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, readerToken)
+                    .get();
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(zipHistReaderResp.getStatus()));
+            java.util.Map<String, String> readerHistEntries = new java.util.HashMap<>();
+            try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(
+                    new java.io.ByteArrayInputStream(zipHistReaderResp.readEntity(byte[].class)), java.nio.charset.StandardCharsets.UTF_8)) {
+                java.util.zip.ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    readerHistEntries.put(entry.getName(), new String(zis.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            Assert.assertNull("READ-only user must not receive historical v1", readerHistEntries.get("ISO2026/Validation/AllowedDoc/public_#1.txt"));
+            Assert.assertEquals("allowed-content-v2", readerHistEntries.get("ISO2026/Validation/AllowedDoc/public.txt"));
+
+            // Download ZIP with include_versions=true as WRITE owner -> multi-version file gets _#1 / _#2
+            Response zipHistResp = target().path("/tag/" + parentId + "/zip")
+                    .queryParam("include_versions", "true")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
                     .get();
             Assert.assertEquals(Status.OK, Status.fromStatusCode(zipHistResp.getStatus()));
             java.util.Map<String, String> histEntries = new java.util.HashMap<>();
@@ -1279,9 +1297,282 @@ public class TestTagResource extends BaseJerseyTest {
             String histManifest = histEntries.get("_manifest.txt");
             Assert.assertTrue(histManifest.contains("[O] ISO2026/Validation/AllowedDoc/public_#1.txt"));
             Assert.assertTrue(histManifest.contains("[O] ISO2026/Validation/AllowedDoc/public_#2.txt"));
-            Assert.assertTrue(histManifest.contains("[X] ISO2026/Validation/DeniedDoc/restricted.txt"));
         } finally {
             target().path("/app/file_download").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("enabled", "true")));
+        }
+    }
+
+    /**
+     * End-to-end positive and negative tests for Personal Tag Space:
+     * lazy idempotent provisioning, strict privacy isolation, non-tag-manager 403 boundary,
+     * 5-level depth cap, root protection, ACL block, cross-boundary move block, global toggle OFF
+     * preservation, and offboarding asset transfer unprotection + rename.
+     */
+    @Test
+    public void testPersonalTagSpaceLifecycleAndGuardrails() throws Exception {
+        clientUtil.createUser("ps_alice");
+        clientUtil.createUser("ps_bob");
+        clientUtil.createUser("ps_charlie");
+        String aliceToken = clientUtil.login("ps_alice");
+        String bobToken = clientUtil.login("ps_bob");
+        String charlieToken = clientUtil.login("ps_charlie");
+        String adminToken = clientUtil.login("admin", "superSecure", false);
+
+        try {
+            // 1. Default global toggle is enabled in GET /api/app
+            JsonObject appInfo = target().path("/app").request().get(JsonObject.class);
+            Assert.assertTrue("personal_tag_space_enabled must default to true",
+                    appInfo.getBoolean("personal_tag_space_enabled"));
+
+            // 2. Non-tag-manager CANNOT create shared root tag (403 TagManageForbidden)
+            Response rootDenied = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "UnauthorizedRoot").param("color", "#2563eb")));
+            Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(rootDenied.getStatus()));
+            Assert.assertEquals("TagManageForbidden", rootDenied.readEntity(JsonObject.class).getString("type"));
+
+            // 3. Lazy idempotent provisioning via POST /tag/personal/ensure
+            JsonObject ens1 = target().path("/tag/personal/ensure").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .post(Entity.form(new Form()), JsonObject.class);
+            Assert.assertTrue(ens1.getBoolean("enabled"));
+            String aliceRootId = ens1.getString("tag_id");
+            Assert.assertNotNull(aliceRootId);
+
+            JsonObject ens2 = target().path("/tag/personal/ensure").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .post(Entity.form(new Form()), JsonObject.class);
+            Assert.assertEquals("Repeated ensure must return the exact same personal root ID",
+                    aliceRootId, ens2.getString("tag_id"));
+
+            // 4. Privacy isolation: neither Bob nor ADMIN sees Alice's personal space
+            JsonArray bobTags = target().path("/tag/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobToken)
+                    .get(JsonObject.class).getJsonArray("tags");
+            for (int i = 0; i < bobTags.size(); i++) {
+                Assert.assertNotEquals(aliceRootId, bobTags.getJsonObject(i).getString("id"));
+            }
+            JsonArray adminTags = target().path("/tag/list").queryParam("include_hidden", true).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class).getJsonArray("tags");
+            for (int i = 0; i < adminTags.size(); i++) {
+                Assert.assertNotEquals(aliceRootId, adminTags.getJsonObject(i).getString("id"));
+            }
+            Response adminDirectGet = target().path("/tag/" + aliceRootId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get();
+            Assert.assertEquals("ADMIN must receive 404 on direct GET of another user's personal root",
+                    Status.NOT_FOUND, Status.fromStatusCode(adminDirectGet.getStatus()));
+
+            // 5. Regular user creates nested subtags under own personal root up to Level 5; Level 6 blocked
+            String l2Id = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "Notes_L2").param("color", "#0f766e")
+                            .param("parent", aliceRootId).param("hidden", "true")), JsonObject.class)
+                    .getString("id");
+            JsonObject l2Detail = target().path("/tag/" + l2Id).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get(JsonObject.class);
+            Assert.assertTrue(l2Detail.getBoolean("is_personal"));
+            Assert.assertFalse(l2Detail.getBoolean("personal_root"));
+            Assert.assertFalse("Personal subtags must force hidden=false", l2Detail.getBoolean("hidden"));
+            Assert.assertTrue("Personal subtags must force inherit_acl=true", l2Detail.getBoolean("inherit_acl"));
+
+            String l3Id = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "L3").param("color", "#0f766e").param("parent", l2Id)), JsonObject.class)
+                    .getString("id");
+            String l4Id = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "L4").param("color", "#0f766e").param("parent", l3Id)), JsonObject.class)
+                    .getString("id");
+            String l5Id = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "L5").param("color", "#0f766e").param("parent", l4Id)), JsonObject.class)
+                    .getString("id");
+            Assert.assertNotNull(l5Id);
+
+            Response l6Blocked = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "L6").param("color", "#0f766e").param("parent", l5Id)));
+            Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(l6Blocked.getStatus()));
+            Assert.assertEquals("TagDepthLimitExceeded", l6Blocked.readEntity(JsonObject.class).getString("type"));
+
+            // 5b. Document tagged exclusively inside Alice's personal space must be invisible to ADMIN too
+            String alicePrivateDocId = target().path("/document").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form()
+                            .param("title", "AlicePersonalSecretOnly")
+                            .param("language", "eng")
+                            .param("tags", l2Id)), JsonObject.class)
+                    .getString("id");
+            Response adminDocGet = target().path("/document/" + alicePrivateDocId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get();
+            Assert.assertEquals("ADMIN must get 404 on document exclusively in Alice's personal space",
+                    Status.NOT_FOUND, Status.fromStatusCode(adminDocGet.getStatus()));
+            JsonArray adminSearchDocs = target().path("/document/list")
+                    .queryParam("search", "AlicePersonalSecretOnly")
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class).getJsonArray("documents");
+            Assert.assertEquals("ADMIN search must not return Alice's purely-personal-space document",
+                    0, adminSearchDocs.size());
+
+            // 5c. ADMIN audit log must NOT leak Alice's personal tag names or purely-personal document title
+            JsonArray adminAuditLogs = target().path("/auditlog")
+                    .queryParam("limit", 100)
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .get(JsonObject.class).getJsonArray("logs");
+            for (int i = 0; i < adminAuditLogs.size(); i++) {
+                JsonObject logEntry = adminAuditLogs.getJsonObject(i);
+                String targetId = logEntry.isNull("target") ? "" : logEntry.getString("target");
+                String msg = logEntry.isNull("message") ? "" : logEntry.getString("message");
+                Assert.assertNotEquals("ADMIN audit log must not leak Alice personal root", aliceRootId, targetId);
+                Assert.assertNotEquals("ADMIN audit log must not leak Alice L2 personal subtag", l2Id, targetId);
+                Assert.assertNotEquals("ADMIN audit log must not leak Alice purely-personal doc", alicePrivateDocId, targetId);
+                Assert.assertFalse("ADMIN audit log must not leak Alice private doc title", msg.contains("AlicePersonalSecretOnly"));
+                Assert.assertFalse("ADMIN audit log must not leak Alice private subtag name", msg.contains("Notes_L2"));
+            }
+
+            // 6. Personal root protection: rename, reparent, delete blocked; color & description allowed
+            Response rootRename = target().path("/tag/" + aliceRootId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .post(Entity.form(new Form().param("name", "HackedName")));
+            Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(rootRename.getStatus()));
+            Assert.assertEquals("PersonalRootTagProtected", rootRename.readEntity(JsonObject.class).getString("type"));
+
+            Response rootDelete = target().path("/tag/" + aliceRootId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .delete();
+            Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(rootDelete.getStatus()));
+            Assert.assertEquals("PersonalRootTagProtected", rootDelete.readEntity(JsonObject.class).getString("type"));
+
+            Response rootStyleOk = target().path("/tag/" + aliceRootId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .post(Entity.form(new Form().param("color", "#1d4ed8").param("description", "Alice private workspace")));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(rootStyleOk.getStatus()));
+
+            // 7. Strict ACL lock on personal root & personal subtag (403 PersonalTagAclForbidden)
+            Response shareRootAcl = target().path("/acl").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form()
+                            .param("source", aliceRootId)
+                            .param("perm", "READ")
+                            .param("target", "ps_bob")
+                            .param("type", "USER")));
+            Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(shareRootAcl.getStatus()));
+            Assert.assertEquals("PersonalTagAclForbidden", shareRootAcl.readEntity(JsonObject.class).getString("type"));
+
+            Response shareSubAcl = target().path("/acl").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form()
+                            .param("source", l2Id)
+                            .param("perm", "READ")
+                            .param("target", "ps_bob")
+                            .param("type", "USER")));
+            Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(shareSubAcl.getStatus()));
+            Assert.assertEquals("PersonalTagAclForbidden", shareSubAcl.readEntity(JsonObject.class).getString("type"));
+
+            // 8. Cross-boundary move protection (personal -> root/public AND public -> personal)
+            String pubTagId = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .put(Entity.form(new Form().param("name", "PublicCorp").param("color", "#2563eb")), JsonObject.class)
+                    .getString("id");
+            JsonObject adminEns = target().path("/tag/personal/ensure").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form()), JsonObject.class);
+            String adminPersonalRootId = adminEns.getString("tag_id");
+
+            // Personal subtag -> root blocked
+            Response moveOut = target().path("/tag/" + l2Id).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .post(Entity.form(new Form().param("name", "Notes_L2").param("parent", "")));
+            Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(moveOut.getStatus()));
+            Assert.assertEquals("PersonalTagBoundaryViolation", moveOut.readEntity(JsonObject.class).getString("type"));
+
+            // Public tag -> personal root blocked (even for ADMIN)
+            Response moveIn = target().path("/tag/" + pubTagId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("name", "PublicCorp").param("parent", adminPersonalRootId)));
+            Assert.assertEquals(Status.BAD_REQUEST, Status.fromStatusCode(moveIn.getStatus()));
+            Assert.assertEquals("PersonalTagBoundaryViolation", moveIn.readEntity(JsonObject.class).getString("type"));
+
+            // 9. Global toggle OFF: preserves existing personal tags, stops new provisioning & new subtag creation
+            Response toggleOff = target().path("/app/personal_tag_space").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("enabled", "false")));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(toggleOff.getStatus()));
+
+            JsonObject charlieEnsOff = target().path("/tag/personal/ensure").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, charlieToken)
+                    .post(Entity.form(new Form()), JsonObject.class);
+            Assert.assertFalse(charlieEnsOff.getBoolean("enabled"));
+            Assert.assertTrue("New user must not get personal root while disabled",
+                    charlieEnsOff.isNull("tag_id"));
+
+            // Alice's existing personal root & subtags remain visible
+            JsonArray aliceTagsWhenOff = target().path("/tag/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .get(JsonObject.class).getJsonArray("tags");
+            boolean aliceStillSeesRoot = false;
+            for (int i = 0; i < aliceTagsWhenOff.size(); i++) {
+                if (aliceRootId.equals(aliceTagsWhenOff.getJsonObject(i).getString("id"))) {
+                    aliceStillSeesRoot = true;
+                }
+            }
+            Assert.assertTrue("Existing personal space must stay visible when toggle disabled", aliceStillSeesRoot);
+
+            // Creating a new personal subtag is blocked while disabled
+            Response blockedSubOff = target().path("/tag").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken)
+                    .put(Entity.form(new Form().param("name", "BlockedSub").param("color", "#0f766e").param("parent", aliceRootId)));
+            Assert.assertEquals(Status.FORBIDDEN, Status.fromStatusCode(blockedSubOff.getStatus()));
+            Assert.assertEquals("PersonalTagSpaceDisabled", blockedSubOff.readEntity(JsonObject.class).getString("type"));
+
+            // Re-enable toggle for offboarding transfer check
+            target().path("/app/personal_tag_space").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("enabled", "true")));
+
+            // 10. Offboarding transfer: Alice's personal root loses personal_root flag & renames to ps_alice_personal
+            String bobPersonalRootId = target().path("/tag/personal/ensure").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobToken)
+                    .post(Entity.form(new Form()), JsonObject.class)
+                    .getString("tag_id");
+
+            Response transferResp = target().path("/user/ps_alice/transfer").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                    .post(Entity.form(new Form().param("target_username", "ps_bob")));
+            Assert.assertEquals(Status.OK, Status.fromStatusCode(transferResp.getStatus()));
+
+            JsonObject transferredTag = target().path("/tag/" + aliceRootId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobToken)
+                    .get(JsonObject.class);
+            Assert.assertFalse("Transferred personal root must no longer be personal_root",
+                    transferredTag.getBoolean("personal_root"));
+            Assert.assertFalse("Transferred personal root must become normal manageable tag",
+                    transferredTag.getBoolean("is_personal"));
+            Assert.assertEquals("ps_alice_personal", transferredTag.getString("name"));
+
+            // Bob still has ONLY his own single personal_root tag
+            JsonArray bobTagsAfter = target().path("/tag/list").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, bobToken)
+                    .get(JsonObject.class).getJsonArray("tags");
+            int bobPersonalRoots = 0;
+            for (int i = 0; i < bobTagsAfter.size(); i++) {
+                JsonObject tObj = bobTagsAfter.getJsonObject(i);
+                if (tObj.getBoolean("personal_root", false)) {
+                    bobPersonalRoots++;
+                    Assert.assertEquals(bobPersonalRootId, tObj.getString("id"));
+                }
+            }
+            Assert.assertEquals(1, bobPersonalRoots);
+        } finally {
+            target().path("/app/personal_tag_space").request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                     .post(Entity.form(new Form().param("enabled", "true")));
         }

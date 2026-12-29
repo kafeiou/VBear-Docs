@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "未找到匹配的标签。",
     "expand_branch": "展开此标签",
-    "collapse_branch": "收合此标签"
+    "collapse_branch": "收合此标签",
+    "personal_space": {
+      "name": "个人空间",
+      "private_tooltip": "仅限本人可见的私人标签空间",
+      "root_banner": "这是您的个人空间根标签（仅限本人可见），不可重命名、移动、删除或授权给他人；但可修改颜色与说明、直接关联文档，并在其下创建个人子标签。",
+      "private_banner": "此标签位于个人空间内（仅限本人可见），不可授权给他人，也不可移动至公共标签区。",
+      "boundary_blocked": "个人空间标签不可移出至公共标签区，公共标签也不可移入个人空间。"
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "用户自行设置职务代理人",
       "message_delegation_self_manage": "控制普通（非管理员）用户是否可自行新增、开关、编辑或删除自己的代理人。关闭时（默认）仅限系统管理员统一设置，已生效的代理仍可正常切换使用。",
       "enable_delegation_self_manage": "开放用户自设代理人",
-      "disable_delegation_self_manage": "改为仅限管理员设置"
+      "disable_delegation_self_manage": "改为仅限管理员设置",
+      "title_personal_tag_space": "个人标签空间",
+      "message_personal_tag_space": "启用后，每位非访客账号都将自动拥有仅限本人可见的“个人空间”根标签并可在其下创建个人子标签。关闭后已有个人标签和文档仍保持可见，但不再为新账号自动创建，并禁止在个人空间下新建子标签。",
+      "enable_personal_tag_space": "启用个人标签空间",
+      "disable_personal_tag_space": "停用个人标签空间"
     },
     "menu_personal_settings": "个人设置",
     "menu_user_account": "用户帐号",

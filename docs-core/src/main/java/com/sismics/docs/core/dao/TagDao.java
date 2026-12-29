@@ -24,6 +24,206 @@ import java.util.*;
  * @author bgamard
  */
 public class TagDao {
+    public static final int MAX_TAG_DEPTH = 5;
+    public static final String PERSONAL_ROOT_DEFAULT_NAME = "personal";
+    public static final String PERSONAL_ROOT_DEFAULT_COLOR = "#0f766e";
+
+    private static final Object[] PERSONAL_ROOT_LOCKS = new Object[128];
+    static {
+        for (int i = 0; i < PERSONAL_ROOT_LOCKS.length; i++) {
+            PERSONAL_ROOT_LOCKS[i] = new Object();
+        }
+    }
+
+    private static Object lockForUser(String userId) {
+        int idx = (userId == null ? 0 : userId.hashCode()) & (PERSONAL_ROOT_LOCKS.length - 1);
+        return PERSONAL_ROOT_LOCKS[idx];
+    }
+
+    /**
+     * Finds the active personal space root tag owned by a user, if any.
+     */
+    @SuppressWarnings("unchecked")
+    public Tag findPersonalRootByUserId(String userId) {
+        if (userId == null) {
+            return null;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery(
+                "select t from Tag t where t.userId = :userId and t.personalRoot = true and t.deleteDate is null order by t.createDate asc");
+        q.setParameter("userId", userId);
+        q.setMaxResults(1);
+        List<Tag> list = q.getResultList();
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /**
+     * Lazily and idempotently ensures the given user has a single active personal space root tag
+     * with exclusive READ+WRITE ACLs for that user only.
+     */
+    public Tag ensurePersonalRoot(String userId, String actorUserId) {
+        if (userId == null || userId.isEmpty()) {
+            return null;
+        }
+        synchronized (lockForUser(userId)) {
+            Tag existing = findPersonalRootByUserId(userId);
+            if (existing != null) {
+                return existing;
+            }
+            Tag tag = new Tag();
+            tag.setName(PERSONAL_ROOT_DEFAULT_NAME);
+            tag.setColor(PERSONAL_ROOT_DEFAULT_COLOR);
+            tag.setUserId(userId);
+            tag.setParentId(null);
+            tag.setOrder(-1);
+            tag.setInheritAcl(true);
+            tag.setHidden(false);
+            tag.setPersonalRoot(true);
+            String actor = actorUserId != null ? actorUserId : userId;
+            String id = create(tag, actor);
+
+            AclDao aclDao = new AclDao();
+            aclDao.ensureDirectUserReadWriteAcl(id, userId, actor);
+            return tag;
+        }
+    }
+
+    /**
+     * Walks up the parent chain from tagId (cycle-safe) and returns the ancestor personal root tag,
+     * or null if this tag belongs to the shared public tag space.
+     */
+    public Tag getPersonalRootOf(String tagId) {
+        if (tagId == null) {
+            return null;
+        }
+        Set<String> visited = new HashSet<>();
+        String currentId = tagId;
+        while (currentId != null && visited.add(currentId)) {
+            Tag tag = getById(currentId);
+            if (tag == null || tag.getDeleteDate() != null) {
+                return null;
+            }
+            if (tag.isPersonalRoot()) {
+                return tag;
+            }
+            currentId = tag.getParentId();
+        }
+        return null;
+    }
+
+    /**
+     * Returns true if tagId is a personal root tag or a descendant of any personal root tag.
+     */
+    public boolean isPersonalTag(String tagId) {
+        return getPersonalRootOf(tagId) != null;
+    }
+
+    /**
+     * Returns the set of active tag IDs belonging to personal tag spaces whose owner is NOT
+     * present in {@code targetIdList}. Used so even administrators (who normally bypass ACL checks)
+     * never see or mutate other users' private personal tag spaces unless impersonating or delegated.
+     */
+    public Set<String> getOtherUsersPersonalTagIds(List<String> targetIdList) {
+        return getOtherUsersPersonalTagIds(targetIdList, false);
+    }
+
+    /**
+     * Returns the set of tag IDs (optionally including soft-deleted tags for audit log isolation)
+     * belonging to personal tag spaces whose owner is NOT present in {@code targetIdList}.
+     */
+    @SuppressWarnings("unchecked")
+    public Set<String> getOtherUsersPersonalTagIds(List<String> targetIdList, boolean includeDeleted) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        String sql = includeDeleted
+                ? "select t.TAG_ID_C, t.TAG_IDPARENT_C, t.TAG_PERSONAL_ROOT_B, t.TAG_IDUSER_C from T_TAG t"
+                : "select t.TAG_ID_C, t.TAG_IDPARENT_C, t.TAG_PERSONAL_ROOT_B, t.TAG_IDUSER_C from T_TAG t where t.TAG_DELETEDATE_D is null";
+        List<Object[]> rows = em.createNativeQuery(sql).getResultList();
+        Map<String, String> parentMap = new HashMap<>();
+        Map<String, String> personalRootOwnerMap = new HashMap<>();
+        for (Object[] row : rows) {
+            String id = (String) row[0];
+            parentMap.put(id, (String) row[1]);
+            boolean isRoot = row[2] != null && ((row[2] instanceof Boolean)
+                    ? (Boolean) row[2]
+                    : ((Number) row[2]).intValue() != 0);
+            if (isRoot) {
+                personalRootOwnerMap.put(id, (String) row[3]);
+            }
+        }
+        if (personalRootOwnerMap.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<String> targetSet = targetIdList == null ? Collections.emptySet() : new HashSet<>(targetIdList);
+        Set<String> excluded = new HashSet<>();
+        for (String id : parentMap.keySet()) {
+            Set<String> visited = new HashSet<>();
+            String curr = id;
+            while (curr != null && visited.add(curr)) {
+                String ownerId = personalRootOwnerMap.get(curr);
+                if (ownerId != null) {
+                    if (!targetSet.contains(ownerId)) {
+                        excluded.add(id);
+                    }
+                    break;
+                }
+                curr = parentMap.get(curr);
+            }
+        }
+        return excluded;
+    }
+
+    /**
+     * Computes 1-based depth of a tag (1 for a root tag, 2 for its child, etc.).
+     */
+    public int getDepth(String tagId) {
+        if (tagId == null) {
+            return 0;
+        }
+        int depth = 0;
+        Set<String> visited = new HashSet<>();
+        String currentId = tagId;
+        while (currentId != null && visited.add(currentId)) {
+            Tag tag = getById(currentId);
+            if (tag == null || tag.getDeleteDate() != null) {
+                break;
+            }
+            depth++;
+            currentId = tag.getParentId();
+        }
+        return depth;
+    }
+
+    /**
+     * Computes the maximum subtree height rooted at tagId (1 for a leaf tag).
+     */
+    @SuppressWarnings("unchecked")
+    public int getMaxSubtreeDepth(String tagId) {
+        if (tagId == null) {
+            return 0;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<Object[]> rows = em.createQuery("select t.id, t.parentId from Tag t where t.deleteDate is null").getResultList();
+        Map<String, List<String>> children = new HashMap<>();
+        for (Object[] row : rows) {
+            String id = (String) row[0];
+            String parentId = (String) row[1];
+            if (parentId != null) {
+                children.computeIfAbsent(parentId, k -> new ArrayList<>()).add(id);
+            }
+        }
+        return computeSubtreeHeight(tagId, children, new HashSet<>());
+    }
+
+    private int computeSubtreeHeight(String id, Map<String, List<String>> children, Set<String> visited) {
+        if (!visited.add(id)) {
+            return 0;
+        }
+        int maxChild = 0;
+        for (String childId : children.getOrDefault(id, Collections.emptyList())) {
+            maxChild = Math.max(maxChild, computeSubtreeHeight(childId, children, visited));
+        }
+        return 1 + maxChild;
+    }
     /**
      * Gets a tag by its ID.
      * 
@@ -206,6 +406,7 @@ public class TagDao {
         tagDb.setOrder(tag.getOrder());
         tagDb.setInheritAcl(tag.isInheritAcl());
         tagDb.setHidden(tag.isHidden());
+        tagDb.setPersonalRoot(tag.isPersonalRoot());
         
         // Create audit log
         AuditLogUtil.create(tagDb, AuditLogType.UPDATE, userId);
@@ -269,7 +470,9 @@ public class TagDao {
             Query q = em.createQuery("select t.id from Tag t where t.deleteDate is null");
             @SuppressWarnings("unchecked")
             List<String> allIds = q.getResultList();
-            return new HashSet<>(allIds);
+            Set<String> result = new HashSet<>(allIds);
+            result.removeAll(getOtherUsersPersonalTagIds(targetIdList));
+            return result;
         }
         if (targetIdList == null || targetIdList.isEmpty()) {
             return Collections.emptySet();
@@ -362,7 +565,7 @@ public class TagDao {
         Map<String, Object> parameterMap = new HashMap<>();
         List<String> criteriaList = new ArrayList<>();
 
-        StringBuilder sb = new StringBuilder("select distinct t.TAG_ID_C as c0, t.TAG_NAME_C as c1, t.TAG_COLOR_C as c2, t.TAG_IDPARENT_C as c3, u.USE_USERNAME_C as c4, t.TAG_ORDER_N as c5, t.TAG_CREATEDATE_D as c6, t.TAG_INHERIT_ACL_B as c7, t.TAG_HIDDEN_B as c8, t.TAG_DESCRIPTION_C as c9, coalesce(t.TAG_ORDER_N, 999999999) as c10 ");
+        StringBuilder sb = new StringBuilder("select distinct t.TAG_ID_C as c0, t.TAG_NAME_C as c1, t.TAG_COLOR_C as c2, t.TAG_IDPARENT_C as c3, u.USE_USERNAME_C as c4, t.TAG_ORDER_N as c5, t.TAG_CREATEDATE_D as c6, t.TAG_INHERIT_ACL_B as c7, t.TAG_HIDDEN_B as c8, t.TAG_DESCRIPTION_C as c9, coalesce(t.TAG_ORDER_N, 999999999) as c10, t.TAG_PERSONAL_ROOT_B as c11 ");
         sb.append(" from T_TAG t ");
         sb.append(" join T_USER u on t.TAG_IDUSER_C = u.USE_ID_C ");
 
@@ -382,6 +585,12 @@ public class TagDao {
             } else {
                 criteriaList.add("t.TAG_ID_C in (:visibleTagIds)");
                 parameterMap.put("visibleTagIds", visibleTagIds);
+            }
+        } else if (criteria.getTargetIdList() != null && SecurityUtil.skipAclCheck(criteria.getTargetIdList())) {
+            Set<String> otherPersonalIds = getOtherUsersPersonalTagIds(criteria.getTargetIdList());
+            if (!otherPersonalIds.isEmpty()) {
+                criteriaList.add("t.TAG_ID_C not in (:otherPersonalTagIds)");
+                parameterMap.put("otherPersonalTagIds", otherPersonalIds);
             }
         }
         if (criteria.getDocumentId() != null) {
@@ -425,6 +634,8 @@ public class TagDao {
             tagDto.setHidden(o[i] != null && (Boolean) o[i]);
             i++;
             tagDto.setDescription((String) o[i]);
+            i += 2; // skip c10 (coalesce order)
+            tagDto.setPersonalRoot(o[i] != null && (Boolean) o[i]);
             boolean effHidden = tagDto.isHidden() || effectiveHiddenIds.contains(tagDto.getId());
             tagDto.setEffectiveHidden(effHidden);
             if (criteria.getHidden() != null && criteria.getHidden().booleanValue() != effHidden) {
@@ -485,6 +696,9 @@ public class TagDao {
         }
 
         Comparator<TagDto> siblingComparator = (a, b) -> {
+            if (a.isPersonalRoot() != b.isPersonalRoot()) {
+                return a.isPersonalRoot() ? -1 : 1;
+            }
             int orderA = a.getOrder() != null ? a.getOrder() : Integer.MAX_VALUE;
             int orderB = b.getOrder() != null ? b.getOrder() : Integer.MAX_VALUE;
             if (orderA != orderB) {
@@ -589,6 +803,12 @@ public class TagDao {
             criteriaList.add("dt.DOT_IDTAG_C in (:readableTagIds)");
             parameterMap.put("targetIdList", targetIdList);
             parameterMap.put("readableTagIds", readableTagIds);
+        } else if (targetIdList != null && SecurityUtil.skipAclCheck(targetIdList)) {
+            Set<String> otherPersonalIds = getOtherUsersPersonalTagIds(targetIdList);
+            if (!otherPersonalIds.isEmpty()) {
+                criteriaList.add("dt.DOT_IDTAG_C not in (:otherPersonalTagIds)");
+                parameterMap.put("otherPersonalTagIds", otherPersonalIds);
+            }
         }
 
         sb.append(" where ");

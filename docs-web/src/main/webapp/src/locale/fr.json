@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Aucun tag correspondant trouvé.",
     "expand_branch": "Déplier cette branche",
-    "collapse_branch": "Replier cette branche"
+    "collapse_branch": "Replier cette branche",
+    "personal_space": {
+      "name": "Espace personnel",
+      "private_tooltip": "Espace de tags privé visible uniquement par vous",
+      "root_banner": "Ceci est votre tag racine Espace personnel (visible uniquement par vous). Il ne peut pas être renommé, déplacé, supprimé ni partagé, mais vous pouvez modifier sa couleur/description, y associer des documents et créer des sous-tags.",
+      "private_banner": "Ce tag appartient à votre Espace personnel (visible uniquement par vous). Ses droits ne peuvent pas être partagés et il ne peut pas être déplacé vers les tags partagés.",
+      "boundary_blocked": "Les tags personnels ne peuvent pas être déplacés vers les tags partagés, et inversement."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Espace de tags personnel",
+      "message_personal_tag_space": "Lorsqu’il est activé, chaque utilisateur non-invité dispose automatiquement d’un tag racine privé et peut créer des sous-tags personnels. S’il est désactivé, les tags et documents existants restent visibles mais aucune nouvelle création n’est autorisée.",
+      "enable_personal_tag_space": "Activer l’espace de tags personnel",
+      "disable_personal_tag_space": "Désactiver l’espace de tags personnel"
     },
     "menu_personal_settings": "Paramètres personnels",
     "menu_user_account": "Compte utilisateur",

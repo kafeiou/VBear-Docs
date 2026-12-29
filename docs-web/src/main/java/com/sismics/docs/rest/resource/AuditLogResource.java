@@ -114,8 +114,10 @@ public class AuditLogResource extends BaseResource {
         }
         if (Strings.isNullOrEmpty(documentId)) {
             // Search logs for a user
+            List<String> targetIdList = getTargetIdList(null);
             criteria.setUserId(principal.getId());
-            criteria.setAdmin(SecurityUtil.skipAclCheck(getTargetIdList(null)));
+            criteria.setTargetIdList(targetIdList);
+            criteria.setAdmin(SecurityUtil.skipAclCheck(targetIdList));
         } else {
             // Check ACL on the document
             AclDao aclDao = new AclDao();

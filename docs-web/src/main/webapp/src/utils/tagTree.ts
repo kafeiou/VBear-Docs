@@ -4,9 +4,14 @@ export const MAX_TAG_DEPTH = 5
 
 /**
  * Sort comparator for tags within the same hierarchy level.
- * Priority: order ASC -> create_date ASC (earliest first) -> name ASC
+ * Priority: personal_root first -> order ASC -> create_date ASC (earliest first) -> name ASC
  */
 export function tagComparator(a: TagItem, b: TagItem): number {
+  const aPersonal = Boolean(a.personal_root)
+  const bPersonal = Boolean(b.personal_root)
+  if (aPersonal !== bPersonal) {
+    return aPersonal ? -1 : 1
+  }
   const orderA = a.order !== undefined && a.order !== null ? a.order : 999999999
   const orderB = b.order !== undefined && b.order !== null ? b.order : 999999999
   if (orderA !== orderB) {
@@ -189,20 +194,87 @@ export function isDescendantOf(tags: TagItem[], tagId: string, ancestorId: strin
 }
 
 /**
+ * Returns the localized display name for a tag (uses personalSpaceLabel for personal_root tags).
+ */
+export function getTagDisplayName(
+  tag: Pick<TagItem, 'name' | 'personal_root'> | null | undefined,
+  personalSpaceLabel?: string,
+): string {
+  if (!tag) return ''
+  if (tag.personal_root && personalSpaceLabel) {
+    return personalSpaceLabel
+  }
+  return tag.name || ''
+}
+
+/**
+ * Finds the user's personal root tag from a tag list, if present.
+ */
+export function findPersonalRoot(tags: TagItem[]): TagItem | null {
+  return tags.find((t) => Boolean(t.personal_root)) || null
+}
+
+/**
+ * Returns true if the given tag ID is a personal root tag or any descendant of a personal root tag.
+ */
+export function isPersonalTagItem(tags: TagItem[], tagId?: string | null): boolean {
+  if (!tagId) return false
+  const byId = buildTagMap(tags)
+  const visited = new Set<string>()
+  let cur = byId.get(tagId)
+  while (cur && !visited.has(cur.id)) {
+    visited.add(cur.id)
+    if (cur.personal_root || cur.is_personal) {
+      return true
+    }
+    cur = cur.parent ? byId.get(cur.parent) : undefined
+  }
+  return false
+}
+
+/**
+ * Checks whether moving `draggedTagId` under `targetParentId` crosses the personal/public boundary
+ * or attempts to move a personal root tag.
+ */
+export function isCrossPersonalBoundaryMove(
+  tags: TagItem[],
+  draggedTagId: string,
+  targetParentId?: string | null,
+): boolean {
+  const byId = buildTagMap(tags)
+  const dragged = byId.get(draggedTagId)
+  if (!dragged) return false
+  if (dragged.personal_root) return true
+  const draggedIsPersonal = isPersonalTagItem(tags, draggedTagId)
+  const targetIsPersonal = targetParentId ? isPersonalTagItem(tags, targetParentId) : false
+  if (draggedIsPersonal && !targetIsPersonal) {
+    return true
+  }
+  if (!draggedIsPersonal && targetIsPersonal) {
+    return true
+  }
+  return false
+}
+
+/**
  * Returns full hierarchical breadcrumb string (e.g. "DCC > QMS > QP").
  */
-export function getTagBreadcrumb(tags: TagItem[], tagId?: string | null): string {
+export function getTagBreadcrumb(
+  tags: TagItem[],
+  tagId?: string | null,
+  personalSpaceLabel?: string,
+): string {
   if (!tagId || !tags.length) return ''
   const byId = buildTagMap(tags)
   let cur = byId.get(tagId)
   if (!cur) return ''
-  const path: string[] = [cur.name]
+  const path: string[] = [getTagDisplayName(cur, personalSpaceLabel)]
   const visited = new Set<string>([cur.id])
   while (cur?.parent && !visited.has(cur.parent)) {
     visited.add(cur.parent)
     cur = byId.get(cur.parent)
     if (cur) {
-      path.unshift(cur.name)
+      path.unshift(getTagDisplayName(cur, personalSpaceLabel))
     }
   }
   return path.join(' > ')
@@ -218,7 +290,11 @@ export interface TagSearchResult {
  * Computes keyword search visibility & ancestor auto-expand sets for the tag tree.
  * Matching a tag shows the tag, all its descendants, and all its ancestors (auto-expanded).
  */
-export function computeTagSearchFilter(tags: TagItem[], rawQuery: string): TagSearchResult {
+export function computeTagSearchFilter(
+  tags: TagItem[],
+  rawQuery: string,
+  personalSpaceLabel?: string,
+): TagSearchResult {
   const q = (rawQuery || '').trim().toLowerCase()
   if (!q) {
     return { visibleIds: null, expandIds: new Set<string>(), hasResults: true }
@@ -248,8 +324,9 @@ export function computeTagSearchFilter(tags: TagItem[], rawQuery: string): TagSe
 
   for (const node of tags) {
     const name = (node.name || '').toLowerCase()
+    const displayName = getTagDisplayName(node, personalSpaceLabel).toLowerCase()
     const desc = (node.description || '').toLowerCase()
-    if (name.includes(q) || desc.includes(q)) {
+    if (name.includes(q) || displayName.includes(q) || desc.includes(q)) {
       matchedCount++
       visibleIds.add(node.id)
       markDescendants(node.id)
@@ -282,7 +359,10 @@ export interface FlattenedTagOutline {
 /**
  * Flattens non-container tags in depth-first hierarchical order with outline numbering (1, 1.1, ...).
  */
-export function flattenTagsWithOutline(tags: TagItem[]): FlattenedTagOutline[] {
+export function flattenTagsWithOutline(
+  tags: TagItem[],
+  personalSpaceLabel?: string,
+): FlattenedTagOutline[] {
   const list: FlattenedTagOutline[] = []
   const visited = new Set<string>()
 
@@ -292,11 +372,12 @@ export function flattenTagsWithOutline(tags: TagItem[]): FlattenedTagOutline[] {
       if (visited.has(child.id)) return
       visited.add(child.id)
       const code = prefixCode ? `${prefixCode}.${idx + 1}` : String(idx + 1)
-      const currentPath = [...pathNames, child.name]
+      const displayName = getTagDisplayName(child, personalSpaceLabel)
+      const currentPath = [...pathNames, displayName]
       if (!child.is_container) {
         list.push({
           id: child.id,
-          name: child.name,
+          name: displayName,
           color: child.color || '#3a87ad',
           code,
           pathText: currentPath.join(' > '),

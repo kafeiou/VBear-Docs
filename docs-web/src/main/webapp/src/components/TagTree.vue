@@ -8,6 +8,7 @@ import {
   computeTagSearchFilter,
   getChildrenTags,
   hasChildTags,
+  isCrossPersonalBoundaryMove,
   isDescendantOf,
   wouldExceedMaxDepth,
 } from '@/utils/tagTree'
@@ -54,6 +55,7 @@ const emit = defineEmits<{
     position: 'before' | 'after',
   ]
   depthLimitBlocked: []
+  boundaryBlocked: []
 }>()
 
 const { t } = useI18n()
@@ -61,7 +63,9 @@ const directory = useDirectoryStore()
 
 const searchQuery = ref('')
 
-const searchResult = computed(() => computeTagSearchFilter(props.tags, searchQuery.value))
+const searchResult = computed(() =>
+  computeTagSearchFilter(props.tags, searchQuery.value, t('tag.personal_space.name')),
+)
 
 const rootTags = computed(() => {
   if (props.focusRootId) {
@@ -142,7 +146,8 @@ onBeforeUnmount(() => {
 })
 
 function onTagDragStart(tag: TagItem, ev: DragEvent) {
-  if (!props.canManageTags || tag.is_container || tag.writable === false) {
+  const canDragThis = props.canManageTags || (Boolean(tag.is_personal) && !tag.personal_root)
+  if (!canDragThis || tag.is_container || tag.personal_root || tag.writable === false) {
     ev.preventDefault()
     return
   }
@@ -160,7 +165,9 @@ function onTagDragStart(tag: TagItem, ev: DragEvent) {
 }
 
 function onDocDragStart(doc: TreeDocumentItem, sourceTagId: string, ev: DragEvent) {
-  if (!props.canManageTags || !doc.writable) {
+  const sourceTag = props.tags.find((item) => item.id === sourceTagId)
+  const canDragDoc = props.canManageTags || Boolean(sourceTag?.is_personal)
+  if (!canDragDoc || !doc.writable) {
     ev.preventDefault()
     return
   }
@@ -183,8 +190,11 @@ function canDropOnTag(targetTag: TagItem, position: 'before' | 'inside' | 'after
   if (dndState.draggingType === 'tag') {
     const dragged = dndState.draggedTag
     if (!dragged || dragged.id === targetTag.id) return false
+    if (dragged.personal_root) return false
     if (isDescendantOf(props.tags, targetTag.id, dragged.id)) return false
+    if (targetTag.personal_root && position !== 'inside') return false
     const nextParentId = position === 'inside' ? targetTag.id : (targetTag.parent || null)
+    if (isCrossPersonalBoundaryMove(props.tags, dragged.id, nextParentId)) return false
     if (wouldExceedMaxDepth(props.tags, nextParentId, dragged.id)) return false
     return true
   }
@@ -269,6 +279,10 @@ function onTagDrop(targetTag: TagItem) {
       return
     }
     const nextParentId = pos === 'inside' ? targetTag.id : (targetTag.parent || null)
+    if (isCrossPersonalBoundaryMove(props.tags, draggedTag.id, nextParentId)) {
+      emit('boundaryBlocked')
+      return
+    }
     if (wouldExceedMaxDepth(props.tags, nextParentId, draggedTag.id)) {
       emit('depthLimitBlocked')
       return
@@ -343,9 +357,9 @@ function getDocTooltip(doc: TreeDocumentItem): string {
 
 <template>
   <div class="tag-tree-wrapper">
-    <!-- Root Dropzone shown only while dragging a tag -->
+    <!-- Root Dropzone shown only while dragging a shared/public tag -->
     <div
-      v-if="canManageTags && dndState.draggingType === 'tag'"
+      v-if="canManageTags && dndState.draggingType === 'tag' && !dndState.draggedTag?.is_personal"
       class="tag-dnd-root-dropzone"
       :class="{ 'tag-dnd-root-over': dndState.overType === 'root' }"
       @dragover="onRootDragOver"

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TagItem, TreeDocumentItem } from '@/api/tag'
-import { getChildrenTags } from '@/utils/tagTree'
+import { getChildrenTags, getTagDisplayName } from '@/utils/tagTree'
 import { getFileIconClass, getFileIconColor } from '@/utils/format'
 import { useDirectoryStore } from '@/stores/directory'
 
@@ -82,8 +82,20 @@ const isExpanded = computed(
   () => props.searchExpandIds.has(props.tag.id) || Boolean(props.expandedMap[props.tag.id]),
 )
 
+const displayTagName = computed(() =>
+  getTagDisplayName(props.tag, t('tag.personal_space.name')),
+)
+
 const isTagDraggable = computed(
-  () => props.canManageTags && !props.tag.is_container && props.tag.writable !== false,
+  () =>
+    !props.tag.is_container
+    && !props.tag.personal_root
+    && props.tag.writable !== false
+    && (props.canManageTags || Boolean(props.tag.is_personal)),
+)
+
+const canDragDocsHere = computed(
+  () => props.canManageTags || Boolean(props.tag.is_personal),
 )
 
 const isTagActive = computed(
@@ -159,7 +171,7 @@ function onTagRowDrop(ev: DragEvent) {
 }
 
 function onDocRowDragStart(doc: TreeDocumentItem, ev: DragEvent) {
-  if (!(props.canManageTags && doc.writable)) {
+  if (!(canDragDocsHere.value && doc.writable)) {
     ev.preventDefault()
     return
   }
@@ -182,18 +194,20 @@ function onDocRowDrop(doc: TreeDocumentItem, ev: DragEvent) {
 </script>
 
 <template>
-  <li v-if="isVisible" class="tag-tree-li">
+  <li v-if="isVisible" class="tag-tree-li" :class="{ 'personal-root-li': tag.personal_root }">
     <div
       class="tag-tree-row"
       :draggable="isTagDraggable"
       :class="{
         'tag-tree-active': isTagActive,
+        'tag-personal-root-row': tag.personal_root,
         'tag-dnd-draggable': isTagDraggable,
         'tag-dnd-dragging': dndState.draggingType === 'tag' && dndState.draggedTag?.id === tag.id,
         'tag-dnd-over-before': dndState.overType === 'tag' && dndState.overId === tag.id && dndState.overPosition === 'before',
         'tag-dnd-over-inside': dndState.overType === 'tag' && dndState.overId === tag.id && dndState.overPosition === 'inside',
         'tag-dnd-over-after': dndState.overType === 'tag' && dndState.overId === tag.id && dndState.overPosition === 'after',
       }"
+      :data-testid="tag.personal_root ? 'personal-space-root-row' : undefined"
       @dragstart.stop="onTagRowDragStart"
       @dragover="onTagRowDragOver"
       @dragleave="onTagRowDragLeave"
@@ -210,10 +224,15 @@ function onDocRowDrop(doc: TreeDocumentItem, ev: DragEvent) {
       <span v-else class="tag-tree-toggle-placeholder" />
 
       <i
-        class="pi pi-tag tag-icon"
+        :class="tag.personal_root ? 'pi pi-home tag-icon personal-root-icon' : 'pi pi-tag tag-icon'"
         :style="{ color: tag.is_container ? '#999999' : (tag.color || '#3a87ad') }"
       />
 
+      <i
+        v-if="tag.personal_root"
+        class="pi pi-lock meta-flag personal-lock-flag"
+        :title="t('tag.personal_space.private_tooltip')"
+      />
       <i
         v-if="tag.hidden"
         class="pi pi-eye-slash meta-flag"
@@ -235,17 +254,17 @@ function onDocRowDrop(doc: TreeDocumentItem, ev: DragEvent) {
         class="tag-name-container"
         :title="tagTooltip"
       >
-        {{ tag.name }}
+        {{ displayTagName }}
       </span>
       <a
         v-else
         :href="getTagHref(tag)"
         class="tag-name-link"
-        :class="{ 'is-active': isTagActive }"
+        :class="{ 'is-active': isTagActive, 'personal-root-name': tag.personal_root }"
         :title="tagTooltip"
         @click.prevent="emit('tagClick', tag)"
       >
-        {{ tag.name }}
+        {{ displayTagName }}
       </a>
 
       <span
@@ -311,10 +330,10 @@ function onDocRowDrop(doc: TreeDocumentItem, ev: DragEvent) {
         >
           <div
             class="tag-tree-row tag-doc-row"
-            :draggable="canManageTags && doc.writable"
+            :draggable="canDragDocsHere && doc.writable"
             :class="{
               'tag-tree-active': activeDocId === doc.id,
-              'tag-dnd-draggable': canManageTags && doc.writable,
+              'tag-dnd-draggable': canDragDocsHere && doc.writable,
               'tag-dnd-dragging': dndState.draggingType === 'doc' && dndState.draggedDoc?.id === doc.id && dndState.draggedDocSourceTagId === tag.id,
               'tag-dnd-over-before': dndState.overType === 'doc' && dndState.overId === `${tag.id}:${doc.id}` && dndState.overPosition === 'before',
               'tag-dnd-over-after': dndState.overType === 'doc' && dndState.overId === `${tag.id}:${doc.id}` && dndState.overPosition === 'after',
@@ -367,6 +386,24 @@ function onDocRowDrop(doc: TreeDocumentItem, ev: DragEvent) {
 .tag-tree-li {
   list-style: none;
   margin: 3px 0;
+}
+
+.personal-root-li {
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--fbv-border);
+}
+
+.tag-personal-root-row {
+  background: color-mix(in srgb, #0f766e 8%, transparent);
+}
+
+.personal-root-name {
+  font-weight: 600;
+}
+
+.personal-lock-flag {
+  color: #0f766e;
 }
 
 .tag-tree-row {

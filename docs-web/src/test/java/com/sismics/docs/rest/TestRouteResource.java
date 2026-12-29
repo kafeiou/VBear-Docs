@@ -776,7 +776,7 @@ public class TestRouteResource extends BaseJerseyTest {
      */
     @Test
     public void testDirectWorkflowStartAndStepUpload() throws Exception {
-        clientUtil.createUser("qs_initiator");
+        clientUtil.createUser("qs_initiator", "tag_editor");
         String initiatorToken = clientUtil.login("qs_initiator");
         clientUtil.createUser("qs_uploader");
         String uploaderToken = clientUtil.login("qs_uploader");

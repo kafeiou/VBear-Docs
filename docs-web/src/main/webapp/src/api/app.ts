@@ -37,6 +37,7 @@ export interface AppInfo {
   file_download?: boolean
   group_view_all?: boolean
   user_delegation_self_manage?: boolean
+  personal_tag_space_enabled?: boolean
   preview_watermark_enabled?: boolean
   preview_watermark_date_format?: string
   initial_setup_required?: boolean

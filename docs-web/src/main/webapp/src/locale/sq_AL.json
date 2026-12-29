@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Nuk u gjetën etiketa që përputhen.",
     "expand_branch": "Zgjero degën",
-    "collapse_branch": "Palos degën"
+    "collapse_branch": "Palos degën",
+    "personal_space": {
+      "name": "Hapësira personale",
+      "private_tooltip": "Hapësirë private etiketash e dukshme vetëm për ju",
+      "root_banner": "Kjo është etiketa rrënjë e Hapësirës suaj personale (e dukshme vetëm për ju). Nuk mund të riemërtohet, zhvendoset, fshihet apo ndahet, por mund të ndryshoni ngjyrën/përshkrimin, të lidhni dokumente dhe të krijoni nën-etiketa.",
+      "private_banner": "Kjo etiketë i përket Hapësirës personale (e dukshme vetëm për ju). Lejet nuk mund të ndahen me të tjerët dhe nuk mund të zhvendoset te etiketat e përbashkëta.",
+      "boundary_blocked": "Etiketat personale nuk mund të zhvendosen te etiketat e përbashkëta dhe anasjelltas."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Hapësira personale e etiketave",
+      "message_personal_tag_space": "Kur aktivizohet, çdo përdorues (përveç vizitorit) merr automatikisht një etiketë rrënjë private dhe mund të krijojë nën-etiketa personale. Kur çaktivizohet, etiketat dhe dokumentet ekzistuese mbeten të dukshme, por nuk lejohet krijimi i ri.",
+      "enable_personal_tag_space": "Aktivizo hapësirën personale",
+      "disable_personal_tag_space": "Çaktivizo hapësirën personale"
     },
     "menu_personal_settings": "Cilësimet personale",
     "menu_user_account": "Llogaria e përdoruesit",

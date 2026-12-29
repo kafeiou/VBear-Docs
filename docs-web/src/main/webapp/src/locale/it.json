@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Nessun tag corrispondente trovato.",
     "expand_branch": "Espandi ramo",
-    "collapse_branch": "Comprimi ramo"
+    "collapse_branch": "Comprimi ramo",
+    "personal_space": {
+      "name": "Spazio personale",
+      "private_tooltip": "Spazio tag privato visibile solo a te",
+      "root_banner": "Questo è il tag radice del tuo Spazio personale (visibile solo a te). Non può essere rinominato, spostato, eliminato o condiviso, ma puoi modificare colore/descrizione, associare documenti e creare sottotag personali.",
+      "private_banner": "Questo tag appartiene al tuo Spazio personale (visibile solo a te). Non è possibile condividere i permessi né spostarlo nei tag condivisi.",
+      "boundary_blocked": "I tag personali non possono essere spostati nei tag condivisi e viceversa."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Spazio tag personale",
+      "message_personal_tag_space": "Se attivo, ogni utente non ospite riceve automaticamente un tag radice privato e può creare sottotag personali. Se disattivato, i tag e i documenti esistenti restano visibili ma non è possibile crearne di nuovi.",
+      "enable_personal_tag_space": "Attiva spazio tag personale",
+      "disable_personal_tag_space": "Disattiva spazio tag personale"
     },
     "menu_personal_settings": "Impostazioni personali",
     "menu_user_account": "Profilo utente",

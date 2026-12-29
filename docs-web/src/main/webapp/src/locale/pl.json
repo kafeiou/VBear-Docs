@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Nie znaleziono pasujących tagów.",
     "expand_branch": "Rozwiń gałąź",
-    "collapse_branch": "Zwiń gałąź"
+    "collapse_branch": "Zwiń gałąź",
+    "personal_space": {
+      "name": "Przestrzeń osobista",
+      "private_tooltip": "Prywatna przestrzeń tagów widoczna tylko dla Ciebie",
+      "root_banner": "To jest główny tag Twojej Przestrzeni osobistej (widoczny tylko dla Ciebie). Nie można go przemianować, przenieść, usunąć ani udostępnić, ale możesz zmienić kolor/opis, przypisywać dokumenty i tworzyć podtagi.",
+      "private_banner": "Ten tag należy do Przestrzeni osobistej (widoczny tylko dla Ciebie). Nie można udostępniać uprawnień ani przenosić go do tagów współdzielonych.",
+      "boundary_blocked": "Tagów osobistych nie można przenosić do tagów współdzielonych i odwrotnie."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Osobista przestrzeń tagów",
+      "message_personal_tag_space": "Po włączeniu każdy użytkownik (poza gościem) otrzymuje prywatny tag główny i może tworzyć osobiste podtagi. Po wyłączeniu istniejące tagi i dokumenty pozostają widoczne, lecz tworzenie nowych jest zablokowane.",
+      "enable_personal_tag_space": "Włącz przestrzeń osobistą",
+      "disable_personal_tag_space": "Wyłącz przestrzeń osobistą"
     },
     "menu_personal_settings": "Ustawienia prywatności",
     "menu_user_account": "Konto użytkownika",

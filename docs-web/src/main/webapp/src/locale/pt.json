@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Nenhuma etiqueta correspondente encontrada.",
     "expand_branch": "Expandir ramo",
-    "collapse_branch": "Recolher ramo"
+    "collapse_branch": "Recolher ramo",
+    "personal_space": {
+      "name": "Espaço pessoal",
+      "private_tooltip": "Espaço de etiquetas privado visível apenas para si",
+      "root_banner": "Esta é a etiqueta raiz do seu Espaço pessoal (visível apenas para si). Não pode ser renomeada, movida, eliminada nem partilhada, mas pode alterar cor/descrição, associar documentos e criar subetiquetas.",
+      "private_banner": "Esta etiqueta pertence ao seu Espaço pessoal (visível apenas para si). Não é possível partilhar permissões nem movê-la para etiquetas partilhadas.",
+      "boundary_blocked": "As etiquetas pessoais não podem ser movidas para etiquetas partilhadas e vice-versa."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Espaço de etiquetas pessoal",
+      "message_personal_tag_space": "Quando ativo, cada utilizador (exceto convidados) recebe automaticamente uma etiqueta raiz privada e pode criar subetiquetas pessoais. Quando desativado, as etiquetas e documentos existentes continuam visíveis, mas não podem ser criados novos.",
+      "enable_personal_tag_space": "Ativar espaço pessoal",
+      "disable_personal_tag_space": "Desativar espaço pessoal"
     },
     "menu_personal_settings": "Definições pessoais",
     "menu_user_account": "Conta de utilizador",

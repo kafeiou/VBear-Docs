@@ -144,6 +144,44 @@ public class AclDao {
      */
     public boolean checkPermission(String sourceId, PermType perm, List<String> targetIdList) {
         if (SecurityUtil.skipAclCheck(targetIdList)) {
+            if (sourceId != null) {
+                TagDao tagDao = new TagDao();
+                com.sismics.docs.core.model.jpa.Tag personalRoot = tagDao.getPersonalRootOf(sourceId);
+                if (personalRoot != null && (targetIdList == null || !targetIdList.contains(personalRoot.getUserId()))) {
+                    return false;
+                }
+                // Also protect documents tagged exclusively inside another user's personal space
+                // unless explicitly shared/routed to targetIdList via direct ACL
+                Set<String> otherPersonalTagIds = tagDao.getOtherUsersPersonalTagIds(targetIdList);
+                if (!otherPersonalTagIds.isEmpty()) {
+                    EntityManager em = ThreadLocalContext.get().getEntityManager();
+                    @SuppressWarnings("unchecked")
+                    List<String> docTags = em.createNativeQuery(
+                            "select dt.DOT_IDTAG_C from T_DOCUMENT_TAG dt where dt.DOT_IDDOCUMENT_C = :docId and dt.DOT_DELETEDATE_D is null")
+                            .setParameter("docId", sourceId)
+                            .getResultList();
+                    if (!docTags.isEmpty()) {
+                        boolean allInOtherPersonal = true;
+                        for (String tid : docTags) {
+                            if (!otherPersonalTagIds.contains(tid)) {
+                                allInOtherPersonal = false;
+                                break;
+                            }
+                        }
+                        if (allInOtherPersonal) {
+                            Query directAclQ = em.createNativeQuery(
+                                    "select a.ACL_ID_C from T_ACL a where a.ACL_SOURCEID_C = :docId " +
+                                            "and a.ACL_TARGETID_C in (:targetIdList) and a.ACL_PERM_C in ('READ', 'WRITE') " +
+                                            "and a.ACL_DELETEDATE_D is null");
+                            directAclQ.setParameter("docId", sourceId);
+                            directAclQ.setParameter("targetIdList", targetIdList);
+                            if (directAclQ.getResultList().isEmpty()) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
             return true;
         }
         if (targetIdList == null || targetIdList.isEmpty() || sourceId == null) {

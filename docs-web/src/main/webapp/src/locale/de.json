@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Keine passenden Tags gefunden.",
     "expand_branch": "Zweig aufklappen",
-    "collapse_branch": "Zweig zuklappen"
+    "collapse_branch": "Zweig zuklappen",
+    "personal_space": {
+      "name": "Persönlicher Bereich",
+      "private_tooltip": "Privater Tag-Bereich, nur für Sie sichtbar",
+      "root_banner": "Dies ist Ihr persönlicher Stamm-Tag (nur für Sie sichtbar). Er kann nicht umbenannt, verschoben, gelöscht oder freigegeben werden; Farbe, Beschreibung, Dokumente und persönliche Unter-Tags sind frei verwaltbar.",
+      "private_banner": "Dieser Tag gehört zu Ihrem persönlichen Bereich (nur für Sie sichtbar). Berechtigungen können nicht freigegeben und der Tag nicht in den öffentlichen Bereich verschoben werden.",
+      "boundary_blocked": "Persönliche Tags können nicht in den öffentlichen Bereich verschoben werden und umgekehrt."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Persönlicher Tag-Bereich",
+      "message_personal_tag_space": "Wenn aktiviert, erhält jeder Nicht-Gast-Benutzer automatisch einen privaten Stamm-Tag und kann persönliche Unter-Tags erstellen. Beim Deaktivieren bleiben bestehende Tags und Dokumente sichtbar, neue können jedoch nicht erstellt werden.",
+      "enable_personal_tag_space": "Persönlichen Tag-Bereich aktivieren",
+      "disable_personal_tag_space": "Persönlichen Tag-Bereich deaktivieren"
     },
     "menu_personal_settings": "Persönliche Einstellungen",
     "menu_user_account": "Benutzerkonto",

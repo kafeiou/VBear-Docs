@@ -68,6 +68,11 @@ public class TagDto {
      */
     private boolean effectiveHidden = false;
 
+    /**
+     * Whether this tag is a user's protected personal space root tag.
+     */
+    private boolean personalRoot = false;
+
     public String getId() {
         return id;
     }
@@ -173,6 +178,15 @@ public class TagDto {
 
     public TagDto setEffectiveHidden(boolean effectiveHidden) {
         this.effectiveHidden = effectiveHidden;
+        return this;
+    }
+
+    public boolean isPersonalRoot() {
+        return personalRoot;
+    }
+
+    public TagDto setPersonalRoot(boolean personalRoot) {
+        this.personalRoot = personalRoot;
         return this;
     }
 }

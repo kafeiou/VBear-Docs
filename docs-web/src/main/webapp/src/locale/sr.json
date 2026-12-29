@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Нису пронађене одговарајуће ознаке.",
     "expand_branch": "Прошири грану",
-    "collapse_branch": "Скупи грану"
+    "collapse_branch": "Скупи грану",
+    "personal_space": {
+      "name": "Лични простор",
+      "private_tooltip": "Приватни простор ознака видљив само вама",
+      "root_banner": "Ово је основна ознака вашег Личног простора (видљива само вама). Не може се преименовати, преместити, обрисати нити делити, али можете променити боју/опис, додати документе и креирати личне подознаке.",
+      "private_banner": "Ова ознака припада Личном простору (видљива само вама). Дозволе се не могу делити другима нити се ознака може преместити у заједничке ознаке.",
+      "boundary_blocked": "Личне ознаке се не могу премештати у заједничке ознаке и обрнуто."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Лични простор ознака",
+      "message_personal_tag_space": "Када је омогућено, сваки корисник (осим госта) аутоматски добија приватну основну ознаку и може креирати личне подознаке. Када је онемогућено, постојеће ознаке и документи остају видљиви, али ново креирање није дозвољено.",
+      "enable_personal_tag_space": "Омогући лични простор",
+      "disable_personal_tag_space": "Онемогући лични простор"
     },
     "menu_personal_settings": "Лична подешавања",
     "menu_user_account": "Кориснички налог",
