@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, type RouteLocationRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { triggerSafeReloadOnChunkError } from '@/utils/chunkRecovery'
 
 export interface RouteAuthMeta {
   public?: boolean
@@ -433,6 +434,10 @@ router.beforeEach(async (to) => {
     return { name: 'tagadmin' }
   }
   return true
+})
+
+router.onError((err) => {
+  triggerSafeReloadOnChunkError(err)
 })
 
 export default router

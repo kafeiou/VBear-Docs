@@ -28,6 +28,17 @@ public class RobotsFilter implements Filter {
         return indexingEnabled ? ROBOTS_PUBLIC : ROBOTS_PRIVATE;
     }
 
+    /**
+     * Returns true if the request targets a SPA entry HTML document that must never be
+     * cached across upgrades (so browsers always fetch current Vite chunk hashes).
+     */
+    public static boolean isNoCacheEntryPath(String path) {
+        if (path == null || path.isEmpty() || "/".equals(path)) {
+            return true;
+        }
+        return "/index.html".equals(path) || "/share.html".equals(path);
+    }
+
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
@@ -53,6 +64,13 @@ public class RobotsFilter implements Filter {
             httpRes.setContentLength(bytes.length);
             httpRes.getOutputStream().write(bytes);
             return;
+        }
+
+        // Never allow browsers or reverse proxies to cache SPA entry HTML across Docker/Portable upgrades
+        if (isNoCacheEntryPath(path)) {
+            httpRes.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            httpRes.setHeader("Pragma", "no-cache");
+            httpRes.setDateHeader("Expires", 0);
         }
 
         // Always prevent indexing on private mode, or on /api/* and /share.html even in public mode
