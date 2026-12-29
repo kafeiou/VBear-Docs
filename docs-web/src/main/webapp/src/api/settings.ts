@@ -361,6 +361,10 @@ export async function setUserDelegationSelfManageMode(enabled: boolean): Promise
   await api.post('/app/user_delegation_self_manage', toFormBody({ enabled }))
 }
 
+export async function setPersonalTagSpaceMode(enabled: boolean): Promise<void> {
+  await api.post('/app/personal_tag_space', toFormBody({ enabled }))
+}
+
 export async function lockFileEncryptMode(enabled: boolean): Promise<void> {
   await api.post('/app/file_encrypt', toFormBody({ enabled }))
 }

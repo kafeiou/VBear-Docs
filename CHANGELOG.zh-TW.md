@@ -9,6 +9,10 @@
 ## [v4.0.0-SNAPSHOT]
 
 ### 新增與優化 (Added & Improved)
+- **個人標籤空間 — 每位帳號專屬私人根標籤與自建子標籤（`dbupdate-072-0.sql`、`ConfigType.java`、`ConfigUtil.java`、`Tag.java`、`TagDao.java`、`BaseResource.java`、`AppResource.java`、`TagResource.java`、`AclResource.java`、`UserResource.java`、`tagTree.ts`、`TagAdminLayout.vue`、`TagTree.vue`、`TagTreeNode.vue`、`TagParentPicker.vue`、`TagEditView.vue`、`SettingsConfigView.vue`、`TestTagResource.java`、`tagTree.spec.ts`、16 國語系）**：
+  - **惰性自動建立個人空間與系統組態總開關（DB v72，`TAG_PERSONAL_ROOT_B`、`PERSONAL_TAG_SPACE_ENABLED` 預設開啟）**：所有非 `guest` 使用者透過冪等端點 `POST /api/tag/personal/ensure` 自動擁有唯一一顆僅限本人可見（`READ + WRITE`）之個人根標籤，固定置頂於標籤樹最上方並以專屬居家／鎖頭圖示及 16 國多語系名稱（「個人空間」／`Personal Space`）與公司公共標籤區隔；`ADMIN` 可於「設定 → 系統組態」隨時啟閉總開關（`POST /api/app/personal_tag_space`），關閉後既有個人標籤與文件仍保持可見，僅停止自動建立與禁止新建個人子標籤（`403 PersonalTagSpaceDisabled`）。
+  - **前後端雙重權限隔離與跨邊界移動防呆**：後端 `PUT /api/tag` 同步收緊，非 `ADMIN`／非 `tag_editor` 一般帳號僅能於自己個人空間下建立子標籤（個人根佔第 1 層，共 5 層上限），嘗試建頂層或公共子標籤一律回 `403 TagManageForbidden`；個人根標籤受保護不可改名、改上層、排序或刪除（`400 PersonalRootTagProtected`），但可改顏色與說明並直接貼附文件；所有個人標籤強制 `hidden = false`、`inherit_acl = true`，全面封鎖透過 `PUT /api/acl` 授權給他人（`403 PersonalTagAclForbidden`），並嚴禁個人與公共標籤跨邊界搬移（`400 PersonalTagBoundaryViolation`）。
+  - **離職資產移轉防衝突與職務代理相容**：個人空間內文件仍可自由同時貼公共標籤、建立分享連結或送審工作流程；職務代理期間沿用完整業務代理原則可正常檢視與操作；離職資產移轉（`POST /api/user/{username}/transfer`）自動將離職者個人根標籤解除保護並改名為 `<原帳號>_personal` 轉為普通標籤，避免接手人產生重複個人空間。
 - **Docker／Portable 升級後 SPA 黑屏自動復原防護（`RobotsFilter.java`、`chunkRecovery.ts`、`main.ts`、`router/index.ts`、`App.vue`、`chunkRecovery.spec.ts`、`TestRobotsFilter.java`）**：
   - 於後端 `RobotsFilter` 對 SPA 入口頁面（`/`、`/index.html`、`/share.html`）強制加上 `Cache-Control: no-cache, no-store, must-revalidate`、`Pragma: no-cache` 與 `Expires: 0`，避免升級後瀏覽器或反向代理沿用快取的舊版 `index.html` 與失效 Vite Chunk 雜湊（`/assets/*` 仍維持內容雜湊快取不影響效能）。
   - 前端新增 `vite:preloadError`、`router.onError`、`router.isReady()` 舊 Chunk 404 自動重整機制（內建 `sessionStorage` 15 秒節流鎖防止斷網無限重刷），並於啟動重建索引遮罩關閉時自動檢查空白路由與 `serverUnavailable` 狀態，根治升級重建完成後出現全黑畫面需手動重刷的問題。

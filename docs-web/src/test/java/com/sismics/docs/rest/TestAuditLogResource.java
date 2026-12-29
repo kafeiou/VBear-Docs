@@ -24,7 +24,7 @@ public class TestAuditLogResource extends BaseJerseyTest {
     @Test
     public void testAuditLogResource() throws Exception {
         // Login auditlog1
-        clientUtil.createUser("auditlog1");
+        clientUtil.createUser("auditlog1", "tag_editor");
         String auditlog1Token = clientUtil.login("auditlog1");
         
         // Create a tag

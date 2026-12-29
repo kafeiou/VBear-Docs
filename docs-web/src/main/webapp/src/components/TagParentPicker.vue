@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
 import type { TagItem } from '@/api/tag'
-import { getChildrenTags, getTagBreadcrumb } from '@/utils/tagTree'
+import { getChildrenTags, getTagBreadcrumb, getTagDisplayName } from '@/utils/tagTree'
 import TagParentPickerNode from './TagParentPickerNode.vue'
 
 const props = defineProps<{
@@ -11,6 +11,8 @@ const props = defineProps<{
   tags: TagItem[]
   excludeTagId?: string | null
   disabled?: boolean
+  personalOnly?: boolean
+  publicOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -23,14 +25,25 @@ const search = ref('')
 const rootRef = ref<HTMLElement | null>(null)
 const expandedMap = reactive<Record<string, boolean>>({})
 
-const rootTags = computed(() => getChildrenTags(props.tags, null))
+const rootTags = computed(() => {
+  const allRoots = getChildrenTags(props.tags, null)
+  if (props.personalOnly) {
+    return allRoots.filter((tag) => Boolean(tag.personal_root))
+  }
+  if (props.publicOnly) {
+    return allRoots.filter((tag) => !tag.personal_root)
+  }
+  return allRoots
+})
+
+const personalSpaceLabel = computed(() => t('tag.personal_space.name'))
 
 const selectedTag = computed(() =>
   props.modelValue ? props.tags.find((tag) => tag.id === props.modelValue) || null : null,
 )
 
 const selectedBreadcrumb = computed(() =>
-  props.modelValue ? getTagBreadcrumb(props.tags, props.modelValue) : '',
+  props.modelValue ? getTagBreadcrumb(props.tags, props.modelValue, personalSpaceLabel.value) : '',
 )
 
 function toggleOpen() {
@@ -82,8 +95,8 @@ onBeforeUnmount(() => {
           {{ t('tag.root_tag_option') }}
         </span>
         <span v-else class="trigger-selected">
-          <i class="pi pi-tag" :style="{ color: selectedTag.color || '#3a87ad' }" />
-          <strong>{{ selectedBreadcrumb || selectedTag.name }}</strong>
+          <i :class="selectedTag.personal_root ? 'pi pi-home' : 'pi pi-tag'" :style="{ color: selectedTag.color || '#3a87ad' }" />
+          <strong>{{ selectedBreadcrumb || getTagDisplayName(selectedTag, personalSpaceLabel) }}</strong>
         </span>
       </span>
       <i class="pi pi-chevron-down trigger-caret" />
@@ -100,16 +113,18 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <div
-        class="picker-root-option"
-        :class="{ 'is-active': !modelValue }"
-        @click="selectRoot"
-      >
-        <i class="pi pi-arrow-up-left" />
-        <em>{{ t('tag.root_tag_option') }}</em>
-      </div>
+      <template v-if="!personalOnly">
+        <div
+          class="picker-root-option"
+          :class="{ 'is-active': !modelValue }"
+          @click="selectRoot"
+        >
+          <i class="pi pi-arrow-up-left" />
+          <em>{{ t('tag.root_tag_option') }}</em>
+        </div>
 
-      <hr class="picker-divider" />
+        <hr class="picker-divider" />
+      </template>
 
       <ul class="picker-tree-list">
         <TagParentPickerNode

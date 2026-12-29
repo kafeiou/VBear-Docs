@@ -80,7 +80,12 @@ const orphanFileIds = ref<string[]>([])
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const selectableTags = computed(() =>
-  availableTags.value.filter((tag) => !tag.is_container && tag.writable !== false),
+  availableTags.value
+    .filter((tag) => !tag.is_container && tag.writable !== false)
+    .map((tag) => ({
+      ...tag,
+      displayName: tag.personal_root ? t('tag.personal_space.name') : tag.name,
+    })),
 )
 
 function mapMetadataRows(items: DocumentMetadataItem[]) {
@@ -435,14 +440,35 @@ function cancel() {
         <MultiSelect
           v-model="form.tagIds"
           :options="selectableTags"
-          option-label="name"
+          option-label="displayName"
           option-value="id"
           filter
           display="chip"
           :placeholder="t('document.tags')"
           :disabled="saving"
           data-testid="doc-edit-tags"
-        />
+        >
+          <template #option="{ option }">
+            <span class="doc-tag-option">
+              <i
+                v-if="option.personal_root"
+                class="pi pi-home"
+                :style="{ color: option.color || '#0f766e' }"
+              />
+              <i
+                v-if="option.personal_root || option.is_personal"
+                class="pi pi-lock"
+                :style="{ color: option.color || '#0f766e', fontSize: '0.8em' }"
+              />
+              <span
+                v-else
+                class="doc-tag-dot"
+                :style="{ backgroundColor: option.color || '#3a87ad' }"
+              />
+              <span>{{ option.displayName }}</span>
+            </span>
+          </template>
+        </MultiSelect>
       </div>
 
       <!-- Download Permission Toggle -->
@@ -742,6 +768,19 @@ function cancel() {
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--fbv-border-color);
+}
+
+.doc-tag-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doc-tag-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 @media (max-width: 720px) {

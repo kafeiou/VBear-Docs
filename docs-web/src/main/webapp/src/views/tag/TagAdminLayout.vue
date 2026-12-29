@@ -11,6 +11,7 @@ import Dialog from 'primevue/dialog'
 import Menu from 'primevue/menu'
 import {
   createTag,
+  ensurePersonalTagSpace,
   listTagDirectDocuments,
   listTags,
   listUntaggedDocuments,
@@ -24,15 +25,18 @@ import { getDocument, importEmlDocument, updateDocument } from '@/api/document'
 import { extractApiError } from '@/api/client'
 import {
   buildTagMap,
+  findPersonalRoot,
   getAncestorIds,
   getChildrenTags,
   getSubtreeTagIds,
   getTagBreadcrumb,
   hasChildTags,
   isDescendantOf,
+  isPersonalTagItem,
   validateTagName,
   wouldExceedMaxDepth,
 } from '@/utils/tagTree'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useDirectoryStore } from '@/stores/directory'
 import { TAG_ADMIN_CONTEXT_KEY } from '@/composables/useTagAdminContext'
@@ -49,6 +53,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
+const appStore = useAppStore()
 const authStore = useAuthStore()
 const directory = useDirectoryStore()
 
@@ -97,6 +102,14 @@ const docDropDialog = reactive({
 
 const isGuest = computed(() => authStore.user?.username === 'guest')
 const canManageTags = computed(() => authStore.canManageTags)
+const personalTagSpaceEnabled = computed(() => appStore.info?.personal_tag_space_enabled !== false)
+const personalRootTag = computed(() => findPersonalRoot(tags.value))
+const canCreateAnyTag = computed(
+  () => !isGuest.value && (canManageTags.value || (personalTagSpaceEnabled.value && Boolean(personalRootTag.value))),
+)
+const isAddingPersonalTag = computed(
+  () => !canManageTags.value || isPersonalTagItem(tags.value, newTagForm.parent),
+)
 
 const activeTagId = computed(() => {
   if (route.name === 'tagadmin-edit' && typeof route.params.id === 'string') {
@@ -133,6 +146,7 @@ const newTagValid = computed(
   () =>
     newTagNameError.value === null
     && (newTagForm.description || '').length <= 200
+    && (canManageTags.value || Boolean(newTagForm.parent && isPersonalTagItem(tags.value, newTagForm.parent)))
     && !wouldExceedMaxDepth(tags.value, newTagForm.parent || null, null),
 )
 
@@ -185,7 +199,21 @@ function expandAncestors(tagId: string) {
 async function loadTags() {
   loadingTags.value = true
   try {
-    tags.value = await listTags(canManageTags.value)
+    let fetched = await listTags(canManageTags.value)
+    if (!isGuest.value && personalTagSpaceEnabled.value && !findPersonalRoot(fetched)) {
+      try {
+        const ensured = await ensurePersonalTagSpace()
+        if (ensured?.tag_id) {
+          fetched = await listTags(canManageTags.value)
+        }
+      } catch {
+        // Ignore gracefully if server is in read-only backup mode or feature disabled
+      }
+    }
+    tags.value = fetched
+    if (!canManageTags.value && !newTagForm.parent && personalRootTag.value) {
+      newTagForm.parent = personalRootTag.value.id
+    }
     if (activeTagId.value) {
       expandAncestors(activeTagId.value)
     }
@@ -401,6 +429,22 @@ async function onEmlFileSelected(ev: Event) {
   }
 }
 
+function toggleAddTagForm() {
+  addTagFormOpen.value = !addTagFormOpen.value
+  if (addTagFormOpen.value && !canManageTags.value && !newTagForm.parent && personalRootTag.value) {
+    newTagForm.parent = personalRootTag.value.id
+  }
+}
+
+function onBoundaryBlocked() {
+  toast.add({
+    severity: 'warn',
+    summary: t('tag.personal_space.name'),
+    detail: t('tag.personal_space.boundary_blocked'),
+    life: 4000,
+  })
+}
+
 async function submitAddTag() {
   addTagDirty.value = true
   if (!newTagValid.value || creatingTag.value) return
@@ -417,7 +461,7 @@ async function submitAddTag() {
     newTagForm.name = ''
     newTagForm.color = '#3a87ad'
     newTagForm.description = ''
-    newTagForm.parent = ''
+    newTagForm.parent = canManageTags.value ? '' : (personalRootTag.value?.id || '')
     newTagForm.hidden = false
     addTagDirty.value = false
     await loadTags()
@@ -760,14 +804,15 @@ onMounted(async () => {
         <!-- Primary action buttons: Add Tag + Add Document (+ EML import) -->
         <div v-if="!isGuest" class="primary-actions">
           <Button
-            v-if="canManageTags"
+            v-if="canCreateAnyTag"
             type="button"
             size="small"
             class="action-btn-flex"
             :icon="addTagFormOpen ? 'pi pi-times' : 'pi pi-plus'"
             :label="t('tag.add_tag')"
             :outlined="addTagFormOpen"
-            @click="addTagFormOpen = !addTagFormOpen"
+            data-testid="tag-add-toggle-btn"
+            @click="toggleAddTagForm"
           />
           <div class="add-doc-split">
             <Button
@@ -800,7 +845,7 @@ onMounted(async () => {
 
         <!-- Inline Add Tag Form -->
         <form
-          v-if="canManageTags && addTagFormOpen"
+          v-if="canCreateAnyTag && addTagFormOpen"
           class="add-tag-form"
           @submit.prevent="submitAddTag"
         >
@@ -831,9 +876,10 @@ onMounted(async () => {
           <TagParentPicker
             v-model="newTagForm.parent"
             :tags="tags"
+            :personal-only="!canManageTags"
           />
 
-          <label class="hidden-check">
+          <label v-if="!isAddingPersonalTag" class="hidden-check">
             <Checkbox v-model="newTagForm.hidden" binary />
             <span>{{ t('tag.hidden_label') }}</span>
           </label>
@@ -898,7 +944,7 @@ onMounted(async () => {
               outlined
               :icon="isSelectedTagBranchExpanded ? 'pi pi-minus-circle' : 'pi pi-plus-circle'"
               :label="isSelectedTagBranchExpanded ? t('tag.collapse_branch') : t('tag.expand_branch')"
-              :title="expandTargetTag ? `${isSelectedTagBranchExpanded ? t('tag.collapse_branch') : t('tag.expand_branch')}: ${expandTargetTag.name}` : undefined"
+              :title="expandTargetTag ? `${isSelectedTagBranchExpanded ? t('tag.collapse_branch') : t('tag.expand_branch')}: ${expandTargetTag.personal_root ? t('tag.personal_space.name') : expandTargetTag.name}` : undefined"
               data-testid="tag-toggle-branch-expand-btn"
               @click="toggleExpandSelectedTagBranch"
             />
@@ -936,6 +982,7 @@ onMounted(async () => {
           @drop-doc-on-tag="handleDropDocOnTag"
           @drop-doc-on-doc="handleDropDocOnDoc"
           @depth-limit-blocked="onDepthLimitBlocked"
+          @boundary-blocked="onBoundaryBlocked"
         />
       </div>
     </aside>

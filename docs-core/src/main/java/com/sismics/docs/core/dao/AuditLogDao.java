@@ -79,8 +79,35 @@ public class AuditLogDao {
         
         if (criteria.getUserId() != null) {
             if (criteria.isAdmin()) {
-                // For admin users, display all logs except ACL logs
-                queries.add(baseQuery + " where l.LOG_CLASSENTITY_C != 'Acl' " + extraClause);
+                // For admin users, display all logs except ACL logs and other users' personal-space resources
+                StringBuilder adminPrivacyClause = new StringBuilder();
+                List<String> targetIds = criteria.getTargetIdList();
+                if (targetIds == null || targetIds.isEmpty()) {
+                    targetIds = Collections.singletonList(criteria.getUserId());
+                }
+                Set<String> otherPersonalTagIds = new TagDao().getOtherUsersPersonalTagIds(targetIds, true);
+                if (!otherPersonalTagIds.isEmpty()) {
+                    parameterMap.put("otherPersonalTagIds", otherPersonalTagIds);
+                    parameterMap.put("auditTargetIdList", targetIds);
+                    // Exclude other users' personal tags (including deleted ones)
+                    adminPrivacyClause.append(" and not (l.LOG_CLASSENTITY_C = 'Tag' and l.LOG_IDENTITY_C in (:otherPersonalTagIds)) ");
+                    // Exclude purely-personal documents of other users (no non-other-personal tag and no direct ACL to caller)
+                    String personalDocPredicate = "(" +
+                            "exists (select 1 from T_DOCUMENT_TAG dtp where dtp.DOT_IDDOCUMENT_C = %s and dtp.DOT_IDTAG_C in (:otherPersonalTagIds)) " +
+                            "and not exists (select 1 from T_DOCUMENT_TAG dtn where dtn.DOT_IDDOCUMENT_C = %s and dtn.DOT_DELETEDATE_D is null and dtn.DOT_IDTAG_C not in (:otherPersonalTagIds)) " +
+                            "and not exists (select 1 from T_ACL ap where ap.ACL_SOURCEID_C = %s and ap.ACL_DELETEDATE_D is null and ap.ACL_PERM_C in ('READ','WRITE') and ap.ACL_TARGETID_C in (:auditTargetIdList))" +
+                            ")";
+                    adminPrivacyClause.append(" and not (l.LOG_CLASSENTITY_C = 'Document' and ")
+                            .append(String.format(personalDocPredicate, "l.LOG_IDENTITY_C", "l.LOG_IDENTITY_C", "l.LOG_IDENTITY_C"))
+                            .append(") ");
+                    adminPrivacyClause.append(" and not (l.LOG_CLASSENTITY_C = 'File' and exists (select 1 from T_FILE pf where pf.FIL_ID_C = l.LOG_IDENTITY_C and pf.FIL_IDDOC_C is not null and ")
+                            .append(String.format(personalDocPredicate, "pf.FIL_IDDOC_C", "pf.FIL_IDDOC_C", "pf.FIL_IDDOC_C"))
+                            .append(")) ");
+                    adminPrivacyClause.append(" and not (l.LOG_CLASSENTITY_C = 'Comment' and exists (select 1 from T_COMMENT pc where pc.COM_ID_C = l.LOG_IDENTITY_C and ")
+                            .append(String.format(personalDocPredicate, "pc.COM_IDDOC_C", "pc.COM_IDDOC_C", "pc.COM_IDDOC_C"))
+                            .append(")) ");
+                }
+                queries.add(baseQuery + " where l.LOG_CLASSENTITY_C != 'Acl' " + adminPrivacyClause + extraClause);
             } else {
                 // Get all logs originating from the user, not necessarly on owned items
                 // Filter out ACL logs

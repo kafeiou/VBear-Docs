@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Nenhuma etiqueta correspondente encontrada.",
     "expand_branch": "Expandir ramo",
-    "collapse_branch": "Recolher ramo"
+    "collapse_branch": "Recolher ramo",
+    "personal_space": {
+      "name": "Espaço pessoal",
+      "private_tooltip": "Espaço de tags privado visível apenas para você",
+      "root_banner": "Esta é a tag raiz do seu Espaço pessoal (visível apenas para você). Não pode ser renomeada, movida, excluída nem compartilhada, mas você pode alterar cor/descrição, anexar documentos e criar subtags pessoais.",
+      "private_banner": "Esta tag pertence ao seu Espaço pessoal (visível apenas para você). Não é possível compartilhar permissões nem movê-la para tags compartilhadas.",
+      "boundary_blocked": "Tags pessoais não podem ser movidas para tags compartilhadas e vice-versa."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Espaço de tags pessoal",
+      "message_personal_tag_space": "Quando ativado, cada usuário (exceto convidados) recebe automaticamente uma tag raiz privada e pode criar subtags pessoais. Quando desativado, tags e documentos existentes continuam visíveis, mas não é possível criar novos.",
+      "enable_personal_tag_space": "Ativar espaço pessoal",
+      "disable_personal_tag_space": "Desativar espaço pessoal"
     },
     "menu_personal_settings": "Configurações pessoais",
     "menu_user_account": "Conta de usuário",

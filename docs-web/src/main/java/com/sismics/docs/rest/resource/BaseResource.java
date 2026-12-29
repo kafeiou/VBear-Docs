@@ -110,6 +110,32 @@ public abstract class BaseResource {
     }
 
     /**
+     * Checks whether the current user is an administrator or belongs to the administrators / tag_editor group
+     * (recursively), granting full shared tag management privileges.
+     */
+    protected boolean canManageTags() {
+        if (principal == null || principal.isAnonymous() || principal.isGuest()) {
+            return false;
+        }
+        if (hasBaseFunction(BaseFunction.ADMIN)) {
+            return true;
+        }
+        com.sismics.docs.core.dao.GroupDao groupDao = new com.sismics.docs.core.dao.GroupDao();
+        List<com.sismics.docs.core.dao.dto.GroupDto> groups = groupDao.findByCriteria(
+                new com.sismics.docs.core.dao.criteria.GroupCriteria()
+                        .setUserId(principal.getId())
+                        .setRecursive(true),
+                null);
+        for (com.sismics.docs.core.dao.dto.GroupDto groupDto : groups) {
+            if ("administrators".equalsIgnoreCase(groupDto.getName())
+                    || "tag_editor".equalsIgnoreCase(groupDto.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Checks whether the current user is an administrator or belongs to a configured
      * Workflow Manager group (recursively).
      */

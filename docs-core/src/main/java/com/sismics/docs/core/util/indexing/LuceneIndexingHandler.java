@@ -363,6 +363,19 @@ public class LuceneIndexingHandler implements IndexingHandler {
             } else {
                 criteriaList.add("a.ACL_ID_C is not null");
             }
+        } else {
+            // Even administrators must not see documents tagged exclusively in another user's personal space
+            // unless explicitly shared/routed to targetIdList via direct ACL
+            TagDao tagDao = new TagDao();
+            Set<String> otherPersonalTagIds = tagDao.getOtherUsersPersonalTagIds(criteria.getTargetIdList());
+            if (!otherPersonalTagIds.isEmpty()) {
+                criteriaList.add("not (" +
+                        "exists (select 1 from T_DOCUMENT_TAG dtp where dtp.DOT_IDDOCUMENT_C = d.DOC_ID_C and dtp.DOT_DELETEDATE_D is null and dtp.DOT_IDTAG_C in (:otherPersonalTagIds)) " +
+                        "and not exists (select 1 from T_DOCUMENT_TAG dtn where dtn.DOT_IDDOCUMENT_C = d.DOC_ID_C and dtn.DOT_DELETEDATE_D is null and dtn.DOT_IDTAG_C not in (:otherPersonalTagIds)) " +
+                        "and not exists (select 1 from T_ACL ap where ap.ACL_SOURCEID_C = d.DOC_ID_C and ap.ACL_DELETEDATE_D is null and ap.ACL_PERM_C in ('READ', 'WRITE') and ap.ACL_TARGETID_C in (:targetIdList))" +
+                        ")");
+                parameterMap.put("otherPersonalTagIds", otherPersonalTagIds);
+            }
         }
         parameterMap.put("targetIdList", criteria.getTargetIdList());
         if (!Strings.isNullOrEmpty(criteria.getSimpleSearch()) || !Strings.isNullOrEmpty(criteria.getFullSearch())) {

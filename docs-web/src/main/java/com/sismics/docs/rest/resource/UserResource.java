@@ -741,14 +741,57 @@ public class UserResource extends BaseResource {
         FileDao fileDao = new FileDao();
 
         // 1. Transfer Tags (update owner, grant targetUser base READ/WRITE ACL, keep sourceUser ACL)
+        // If a tag is the departing user's personal root, clear personal_root protection and rename to <username>_personal
+        // so the recipient can organize/move/delete it without creating duplicate personal spaces.
         List<Tag> tagList = tagDao.findByUserId(sourceUser.getId());
+        java.util.Set<String> targetExistingTagNames = new java.util.HashSet<>();
+        for (Tag existingTargetTag : tagDao.findByUserId(targetUser.getId())) {
+            if (existingTargetTag.getName() != null) {
+                targetExistingTagNames.add(existingTargetTag.getName().toLowerCase(java.util.Locale.ROOT));
+            }
+        }
         for (Tag tag : tagList) {
             tag.setUserId(targetUser.getId());
-            ThreadLocalContext.get().getEntityManager()
-                    .createQuery("update Tag t set t.userId = :targetUserId where t.id = :id")
-                    .setParameter("targetUserId", targetUser.getId())
-                    .setParameter("id", tag.getId())
-                    .executeUpdate();
+            if (tag.isPersonalRoot()) {
+                String sanitizedUser = sourceUser.getUsername() == null ? "user"
+                        : sourceUser.getUsername().replaceAll("[\\s:]+", "_");
+                if (sanitizedUser.isEmpty()) {
+                    sanitizedUser = "user";
+                }
+                String suffix = "_personal";
+                String basePrefix = sanitizedUser.length() > (36 - suffix.length())
+                        ? sanitizedUser.substring(0, 36 - suffix.length())
+                        : sanitizedUser;
+                String candidate = basePrefix + suffix;
+                int counter = 2;
+                while (targetExistingTagNames.contains(candidate.toLowerCase(java.util.Locale.ROOT))) {
+                    String numSuffix = "_" + counter++;
+                    String p = basePrefix;
+                    if (p.length() + suffix.length() + numSuffix.length() > 36) {
+                        p = p.substring(0, Math.max(1, 36 - suffix.length() - numSuffix.length()));
+                    }
+                    candidate = p + suffix + numSuffix;
+                }
+                targetExistingTagNames.add(candidate.toLowerCase(java.util.Locale.ROOT));
+                Integer maxRootOrder = tagDao.getMaxOrderByParent(null);
+                int newOrder = maxRootOrder == null ? 0 : Math.max(0, maxRootOrder + 1);
+                tag.setPersonalRoot(false);
+                tag.setName(candidate);
+                tag.setOrder(newOrder);
+                ThreadLocalContext.get().getEntityManager()
+                        .createQuery("update Tag t set t.userId = :targetUserId, t.personalRoot = false, t.name = :newName, t.order = :newOrder where t.id = :id")
+                        .setParameter("targetUserId", targetUser.getId())
+                        .setParameter("newName", candidate)
+                        .setParameter("newOrder", newOrder)
+                        .setParameter("id", tag.getId())
+                        .executeUpdate();
+            } else {
+                ThreadLocalContext.get().getEntityManager()
+                        .createQuery("update Tag t set t.userId = :targetUserId where t.id = :id")
+                        .setParameter("targetUserId", targetUser.getId())
+                        .setParameter("id", tag.getId())
+                        .executeUpdate();
+            }
             aclDao.ensureDirectUserReadWriteAcl(tag.getId(), targetUser.getId(), principal.getId());
             AuditLogUtil.create(tag, AuditLogType.UPDATE, principal.getId(), tag.getName() + transferNote);
         }

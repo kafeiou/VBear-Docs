@@ -23,6 +23,7 @@ import type { DocumentAclItem } from '@/api/document'
 import { extractApiError } from '@/api/client'
 import {
   getTagBreadcrumb,
+  getTagDisplayName,
   hasChildTags,
   validateTagName,
   wouldExceedMaxDepth,
@@ -66,12 +67,21 @@ const zipMenuRef = ref<InstanceType<typeof Menu> | null>(null)
 
 const allTags = computed(() => tagCtx?.tags.value ?? [])
 
+const personalSpaceLabel = computed(() => t('tag.personal_space.name'))
+
+const displayTagName = computed(() =>
+  getTagDisplayName(tag.value, personalSpaceLabel.value),
+)
+
+const isPersonalRoot = computed(() => Boolean(tag.value?.personal_root))
+const isPersonalTag = computed(() => Boolean(tag.value?.personal_root || tag.value?.is_personal))
+
 const breadcrumb = computed(() =>
-  tag.value ? getTagBreadcrumb(allTags.value, tag.value.id) : '',
+  tag.value ? getTagBreadcrumb(allTags.value, tag.value.id, personalSpaceLabel.value) : '',
 )
 
 const nameError = computed(() => {
-  if (tag.value?.plugin_protected) return null
+  if (tag.value?.plugin_protected || isPersonalRoot.value) return null
   return validateTagName(form.name)
 })
 
@@ -84,7 +94,8 @@ const isFormValid = computed(() => {
   if (nameError.value !== null) return false
   if (!isColorValid.value) return false
   if ((form.description || '').length > 200) return false
-  if (wouldExceedMaxDepth(allTags.value, form.parent || null, tag.value.id)) return false
+  if (!isPersonalRoot.value && isPersonalTag.value && !form.parent) return false
+  if (!isPersonalRoot.value && wouldExceedMaxDepth(allTags.value, form.parent || null, tag.value.id)) return false
   return true
 })
 
@@ -179,15 +190,32 @@ async function saveTag() {
   if (!tag.value || !isFormValid.value || saving.value) return
   saving.value = true
   try {
-    await updateTag(tag.value.id, {
-      name: tag.value.plugin_protected ? undefined : form.name.trim(),
-      color: form.color.trim() || '#3a87ad',
-      description: form.description || '',
-      parent: form.parent || '',
-      order: form.order,
-      inherit_acl: form.inherit_acl,
-      hidden: tag.value.plugin_protected ? undefined : form.hidden,
-    })
+    if (isPersonalRoot.value) {
+      await updateTag(tag.value.id, {
+        color: form.color.trim() || '#0f766e',
+        description: form.description || '',
+      })
+    } else if (isPersonalTag.value) {
+      await updateTag(tag.value.id, {
+        name: form.name.trim(),
+        color: form.color.trim() || '#3a87ad',
+        description: form.description || '',
+        parent: form.parent || '',
+        order: form.order,
+        inherit_acl: true,
+        hidden: false,
+      })
+    } else {
+      await updateTag(tag.value.id, {
+        name: tag.value.plugin_protected ? undefined : form.name.trim(),
+        color: form.color.trim() || '#3a87ad',
+        description: form.description || '',
+        parent: form.parent || '',
+        order: form.order,
+        inherit_acl: form.inherit_acl,
+        hidden: tag.value.plugin_protected ? undefined : form.hidden,
+      })
+    }
     await tagCtx?.loadTags()
     await loadTagDetails()
     toast.add({ severity: 'success', summary: t('save'), life: 2500 })
@@ -221,7 +249,7 @@ async function saveTag() {
 }
 
 function onDeleteTag() {
-  if (!tag.value || tag.value.plugin_protected || tag.value.plugin_in_use) return
+  if (!tag.value || tag.value.plugin_protected || tag.value.plugin_in_use || isPersonalRoot.value) return
   if (hasChildTags(allTags.value, tag.value.id)) {
     toast.add({
       severity: 'warn',
@@ -306,8 +334,8 @@ onMounted(() => {
       <div class="tag-edit-header">
         <div class="title-block">
           <h1 class="tag-title">
-            <i class="pi pi-tag" :style="{ color: tag.color || '#3a87ad' }" />
-            <span>{{ tag.name }}</span>
+            <i :class="isPersonalRoot ? 'pi pi-home' : 'pi pi-tag'" :style="{ color: tag.color || '#3a87ad' }" />
+            <span>{{ displayTagName }}</span>
           </h1>
           <div v-if="tag.parent" class="tag-breadcrumb">
             <i class="pi pi-sitemap" />
@@ -342,7 +370,7 @@ onMounted(() => {
           </div>
 
           <Button
-            v-if="authStore.isAuthenticated && authStore.user?.username !== 'guest'"
+            v-if="authStore.isAuthenticated && authStore.user?.username !== 'guest' && !isPersonalTag"
             type="button"
             size="small"
             severity="secondary"
@@ -354,7 +382,7 @@ onMounted(() => {
           />
 
           <Button
-            v-if="tag.writable"
+            v-if="tag.writable && !isPersonalRoot"
             type="button"
             size="small"
             severity="danger"
@@ -382,6 +410,17 @@ onMounted(() => {
         </p>
       </div>
 
+      <!-- Personal Space privacy notice banner -->
+      <Message
+        v-if="isPersonalTag"
+        severity="info"
+        :closable="false"
+        data-testid="personal-tag-notice"
+      >
+        <i class="pi pi-lock" style="margin-right: 6px;" />
+        <span>{{ isPersonalRoot ? t('tag.personal_space.root_banner') : t('tag.personal_space.private_banner') }}</span>
+      </Message>
+
       <!-- Protected / Plugin-in-use banner -->
       <Message
         v-if="tag.plugin_protected || tag.plugin_in_use"
@@ -403,6 +442,14 @@ onMounted(() => {
             <label class="form-label" for="tag-edit-name">{{ t('tag.edit.name') }}</label>
             <div class="form-control-col">
               <InputText
+                v-if="isPersonalRoot"
+                id="tag-edit-name"
+                :model-value="displayTagName"
+                fluid
+                disabled
+              />
+              <InputText
+                v-else
                 id="tag-edit-name"
                 v-model="form.name"
                 maxlength="36"
@@ -444,18 +491,20 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="form-row">
+          <div v-if="!isPersonalRoot" class="form-row">
             <label class="form-label">{{ t('tag.edit.parent') }}</label>
             <div class="form-control-col">
               <TagParentPicker
                 v-model="form.parent"
                 :tags="allTags"
                 :exclude-tag-id="tag.id"
+                :personal-only="isPersonalTag"
+                :public-only="!isPersonalTag"
               />
             </div>
           </div>
 
-          <div class="form-row">
+          <div v-if="!isPersonalRoot" class="form-row">
             <label class="form-label" for="tag-edit-order">{{ t('tag.edit.order') }}</label>
             <div class="form-control-col order-col">
               <InputNumber
@@ -470,7 +519,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <div v-if="form.parent" class="form-row">
+          <div v-if="form.parent && !isPersonalTag" class="form-row">
             <span class="form-label" />
             <div class="form-control-col">
               <label class="check-label">
@@ -485,7 +534,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="form-row">
+          <div v-if="!isPersonalTag" class="form-row">
             <span class="form-label" />
             <div class="form-control-col">
               <label class="check-label">
@@ -514,8 +563,8 @@ onMounted(() => {
         </form>
       </div>
 
-      <!-- Permissions Card -->
-      <div v-if="tag.writable" class="section-card">
+      <!-- Permissions Card (hidden on private personal space tags) -->
+      <div v-if="tag.writable && !isPersonalTag" class="section-card">
         <div v-if="tag.parent && tag.inherit_acl" class="inherited-block">
           <h3 class="section-subtitle">{{ t('tag.edit.inherited_acls_title') }}</h3>
           <p class="help-text">{{ t('tag.edit.inherited_acls_help') }}</p>

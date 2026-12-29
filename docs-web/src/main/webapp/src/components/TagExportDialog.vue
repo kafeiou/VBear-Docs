@@ -53,7 +53,7 @@ async function loadExportTags() {
   }
   try {
     const tags = await listTags(false)
-    const list = flattenTagsWithOutline(tags)
+    const list = flattenTagsWithOutline(tags, t('tag.personal_space.name'))
     selectableTags.value = list
     if (props.initialTagId && list.some((item) => item.id === props.initialTagId)) {
       selectedMap[props.initialTagId] = true

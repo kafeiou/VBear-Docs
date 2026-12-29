@@ -285,7 +285,7 @@ public class TestAclResource extends BaseJerseyTest {
     @Test
     public void testAclTags() {
         // Login acltag1
-        clientUtil.createUser("acltag1");
+        clientUtil.createUser("acltag1", "tag_editor");
         String acltag1Token = clientUtil.login("acltag1");
 
         // Login acltag2

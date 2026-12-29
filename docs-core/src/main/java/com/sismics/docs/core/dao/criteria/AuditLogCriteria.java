@@ -34,6 +34,11 @@ public class AuditLogCriteria {
      * Optional audit log entity class filter (e.g. Document, Route, RouteModel).
      */
     private List<String> entityClasses;
+
+    /**
+     * Caller ACL target IDs (used to filter out other users' personal-space audit logs even for admins).
+     */
+    private List<String> targetIdList;
     
     public String getDocumentId() {
         return documentId;
@@ -75,6 +80,15 @@ public class AuditLogCriteria {
 
     public AuditLogCriteria setEntityClasses(List<String> entityClasses) {
         this.entityClasses = entityClasses;
+        return this;
+    }
+
+    public List<String> getTargetIdList() {
+        return targetIdList;
+    }
+
+    public AuditLogCriteria setTargetIdList(List<String> targetIdList) {
+        this.targetIdList = targetIdList;
         return this;
     }
 }

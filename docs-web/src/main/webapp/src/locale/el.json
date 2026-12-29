@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Δεν βρέθηκαν αντίστοιχες ετικέτες.",
     "expand_branch": "Ανάπτυξη κλάδου",
-    "collapse_branch": "Σύμπτυξη κλάδου"
+    "collapse_branch": "Σύμπτυξη κλάδου",
+    "personal_space": {
+      "name": "Προσωπικός χώρος",
+      "private_tooltip": "Ιδιωτικός χώρος ετικετών ορατός μόνο σε εσάς",
+      "root_banner": "Αυτή είναι η ριζική ετικέτα του Προσωπικού σας χώρου (ορατή μόνο σε εσάς). Δεν μπορεί να μετονομαστεί, μετακινηθεί, διαγραφεί ή κοινοποιηθεί, αλλά μπορείτε να αλλάξετε χρώμα/περιγραφή, να προσθέσετε έγγραφα και υποετικέτες.",
+      "private_banner": "Αυτή η ετικέτα ανήκει στον Προσωπικό σας χώρο (ορατή μόνο σε εσάς). Δεν επιτρέπεται η κοινή χρήση δικαιωμάτων ή η μετακίνηση σε κοινόχρηστες ετικέτες.",
+      "boundary_blocked": "Οι προσωπικές ετικέτες δεν μπορούν να μετακινηθούν σε κοινόχρηστες και αντίστροφα."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Προσωπικός χώρος ετικετών",
+      "message_personal_tag_space": "Όταν είναι ενεργός, κάθε μη επισκέπτης χρήστης αποκτά αυτόματα ιδιωτική ριζική ετικέτα και μπορεί να δημιουργεί προσωπικές υποετικέτες. Όταν απενεργοποιηθεί, οι υπάρχουσες ετικέτες και έγγραφα παραμένουν ορατά χωρίς δυνατότητα νέας δημιουργίας.",
+      "enable_personal_tag_space": "Ενεργοποίηση προσωπικού χώρου",
+      "disable_personal_tag_space": "Απενεργοποίηση προσωπικού χώρου"
     },
     "menu_personal_settings": "Προσωπικές ρυθμίσεις",
     "menu_user_account": "Λογαριασμός χρήστη",

@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "找不到符合的標籤。",
     "expand_branch": "展開此標籤",
-    "collapse_branch": "收合此標籤"
+    "collapse_branch": "收合此標籤",
+    "personal_space": {
+      "name": "個人空間",
+      "private_tooltip": "僅限本人可見的私人標籤空間",
+      "root_banner": "這是您的個人空間根標籤（僅限本人可見），不可改名、搬移、刪除或授權給他人；但可修改顏色與說明、直接貼附文件，並在底下建立個人子標籤。",
+      "private_banner": "此標籤位於個人空間內（僅限本人可見），不可授權給他人，亦不可搬移至公司公共標籤區。",
+      "boundary_blocked": "個人空間標籤不可移出至公共標籤區，公共標籤亦不可移入個人空間。"
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "使用者自行設定職務代理人",
       "message_delegation_self_manage": "控制一般（非管理員）使用者是否可自行新增、開關、編輯或刪除自己的代理人。關閉時（預設）僅限系統管理員統一設定，已生效的代理仍可正常切換使用。",
       "enable_delegation_self_manage": "開放使用者自設代理人",
-      "disable_delegation_self_manage": "改為僅限管理員設定"
+      "disable_delegation_self_manage": "改為僅限管理員設定",
+      "title_personal_tag_space": "個人標籤空間",
+      "message_personal_tag_space": "啟用後，每位非訪客帳號皆會自動擁有僅限本人可見的「個人空間」根標籤並可於底下建立個人子標籤。關閉後既有個人標籤與文件仍維持可見，但不再為新帳號自動建立，並禁止於個人空間下新增子標籤。",
+      "enable_personal_tag_space": "啟用個人標籤空間",
+      "disable_personal_tag_space": "停用個人標籤空間"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "帳號",

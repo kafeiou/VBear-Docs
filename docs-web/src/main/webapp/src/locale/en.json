@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "No matching tags found.",
     "expand_branch": "Expand branch",
-    "collapse_branch": "Collapse branch"
+    "collapse_branch": "Collapse branch",
+    "personal_space": {
+      "name": "Personal Space",
+      "private_tooltip": "Private tag space visible only to you",
+      "root_banner": "This is your Personal Space root tag (visible only to you). It cannot be renamed, moved, deleted, or shared via tag permissions, but you can customize its color/description, attach documents directly, and create personal subtags under it.",
+      "private_banner": "This tag belongs to your Personal Space (visible only to you). Tag permissions cannot be shared with others and it cannot be moved outside Personal Space.",
+      "boundary_blocked": "Personal Space tags cannot be moved to shared tags, and shared tags cannot be moved into Personal Space."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Personal Tag Space",
+      "message_personal_tag_space": "When enabled, every non-guest user automatically receives a private Personal Space root tag and may create personal subtags underneath. When disabled, existing personal tags and documents remain visible, but new personal spaces and subtags cannot be created.",
+      "enable_personal_tag_space": "Enable Personal Tag Space",
+      "disable_personal_tag_space": "Disable Personal Tag Space"
     },
     "menu_personal_settings": "Personal settings",
     "menu_user_account": "User account",

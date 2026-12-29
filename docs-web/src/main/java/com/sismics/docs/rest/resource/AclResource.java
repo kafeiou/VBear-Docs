@@ -94,6 +94,16 @@ public class AclResource extends BaseResource {
         if (!isWfModelManager && !aclDao.checkPermission(sourceId, PermType.WRITE, getTargetIdList(null))) {
             throw new ForbiddenClientException();
         }
+
+        // Personal tag spaces (root & all descendants) are strictly owner-only and cannot be shared via tag ACL
+        if (new TagDao().isPersonalTag(sourceId)) {
+            throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "PersonalTagAclForbidden")
+                            .add("message", "Permissions cannot be modified on personal space tags")
+                            .build())
+                    .build());
+        }
         
         // Create the ACL
         Acl acl = new Acl();
@@ -167,6 +177,16 @@ public class AclResource extends BaseResource {
         boolean isWfModelManager = canManageWorkflows() && new RouteModelDao().getActiveById(sourceId) != null;
         if (!isWfModelManager && !aclDao.checkPermission(sourceId, PermType.WRITE, getTargetIdList(null))) {
             throw new ForbiddenClientException();
+        }
+
+        // Personal tag spaces (root & all descendants) are strictly owner-only and cannot be shared via tag ACL
+        if (new TagDao().isPersonalTag(sourceId)) {
+            throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                    .entity(Json.createObjectBuilder()
+                            .add("type", "PersonalTagAclForbidden")
+                            .add("message", "Permissions cannot be modified on personal space tags")
+                            .build())
+                    .build());
         }
         
         // Cannot delete R/W on a source document if the target is the creator

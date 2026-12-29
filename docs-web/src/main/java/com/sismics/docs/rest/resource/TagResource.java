@@ -73,10 +73,12 @@ public class TagResource extends BaseResource {
         List<TagDto> tagDtoList = tagDao.findByCriteria(criteria, null);
         Map<String, Set<String>> directDocsByTag = tagDao.getReadableDocumentIdsByTag(targetIdList);
 
-        // Extract tag IDs
+        // Extract tag IDs and build parent lookup for personal-space ancestry calculation
         Set<String> tagIdSet = Sets.newHashSet();
+        java.util.Map<String, TagDto> tagById = new java.util.HashMap<>();
         for (TagDto tagDto : tagDtoList) {
             tagIdSet.add(tagDto.getId());
+            tagById.put(tagDto.getId(), tagDto);
         }
 
         // Build the response
@@ -103,6 +105,23 @@ public class TagResource extends BaseResource {
                 }
             }
 
+            boolean isPersonal = tagDto.isPersonalRoot();
+            if (!isPersonal) {
+                Set<String> ancVisited = new HashSet<>();
+                String currPid = tagDto.getParentId();
+                while (currPid != null && ancVisited.add(currPid)) {
+                    TagDto anc = tagById.get(currPid);
+                    if (anc == null) {
+                        break;
+                    }
+                    if (anc.isPersonalRoot()) {
+                        isPersonal = true;
+                        break;
+                    }
+                    currPid = anc.getParentId();
+                }
+            }
+
             Set<String> ownDirectDocs = directDocsByTag.get(tagDto.getId());
             boolean writable = !tagDto.isContainer() && !principal.isGuest()
                     && aclDao.checkPermission(tagDto.getId(), PermType.WRITE, targetIdList);
@@ -116,6 +135,8 @@ public class TagResource extends BaseResource {
                     .add("hidden", tagDto.isHidden())
                     .add("effective_hidden", tagDto.isEffectiveHidden())
                     .add("is_container", tagDto.isContainer())
+                    .add("personal_root", tagDto.isPersonalRoot())
+                    .add("is_personal", isPersonal)
                     .add("writable", writable);
             if (tagDto.getOrder() != null) {
                 item.add("order", tagDto.getOrder());
@@ -137,6 +158,27 @@ public class TagResource extends BaseResource {
         
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("tags", items);
+        return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Lazily and idempotently ensures the authenticated non-guest user has a personal space root tag
+     * when the global personal_tag_space_enabled toggle is active.
+     */
+    @POST
+    @Path("/personal/ensure")
+    public Response ensurePersonalRoot() {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        TagDao tagDao = new TagDao();
+        boolean enabled = com.sismics.docs.core.util.ConfigUtil.isPersonalTagSpaceEnabled();
+        Tag root = enabled
+                ? tagDao.ensurePersonalRoot(principal.getId(), principal.getId())
+                : tagDao.findPersonalRootByUserId(principal.getId());
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("enabled", enabled)
+                .add("tag_id", JsonUtil.nullable(root != null ? root.getId() : null));
         return Response.ok().entity(response.build()).build();
     }
 
@@ -192,7 +234,9 @@ public class TagResource extends BaseResource {
                 .add("effective_hidden", tagDto.isEffectiveHidden())
                 .add("plugin_protected", pluginProtected)
                 .add("plugin_in_use", pluginRef.isPresent())
-                .add("is_container", tagDto.isContainer());
+                .add("is_container", tagDto.isContainer())
+                .add("personal_root", tagDto.isPersonalRoot())
+                .add("is_personal", tagDto.isPersonalRoot() || tagDao.isPersonalTag(id));
         if (pluginRef.isPresent()) {
             tag.add("plugin_ref_reason", pluginRef.get());
         }
@@ -279,7 +323,7 @@ public class TagResource extends BaseResource {
             @FormParam("order") Integer order,
             @FormParam("inherit_acl") Boolean inheritAcl,
             @FormParam("hidden") Boolean hidden) {
-        if (!authenticate()) {
+        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
             throw new ForbiddenClientException();
         }
         
@@ -289,33 +333,77 @@ public class TagResource extends BaseResource {
         ValidationUtil.validateTagName(name);
         description = normalizeTagDescription(description);
 
-        // Check the parent
+        TagDao tagDao = new TagDao();
+        AclDao aclDao = new AclDao();
+
+        // Check the parent and enforce shared vs. personal tag space authorization
+        Tag personalRootOfParent = null;
         if (StringUtils.isEmpty(parentId)) {
             parentId = null;
         } else {
-            AclDao aclDao = new AclDao();
             if (!aclDao.checkPermission(parentId, PermType.READ, getTargetIdList(null))) {
                 throw new ClientException("ParentNotFound", MessageFormat.format("Parent not found: {0}", parentId));
             }
+            personalRootOfParent = tagDao.getPersonalRootOf(parentId);
+        }
+
+        boolean effectiveInheritAcl;
+        boolean effectiveHidden;
+        if (personalRootOfParent != null) {
+            if (!com.sismics.docs.core.util.ConfigUtil.isPersonalTagSpaceEnabled()) {
+                throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "PersonalTagSpaceDisabled")
+                                .add("message", "Personal tag space is currently disabled by administrator")
+                                .build())
+                        .build());
+            }
+            if (!principal.getId().equals(personalRootOfParent.getUserId())) {
+                throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "TagManageForbidden")
+                                .add("message", "You can only create subtags inside your own personal space")
+                                .build())
+                        .build());
+            }
+            if (tagDao.getDepth(parentId) + 1 > TagDao.MAX_TAG_DEPTH) {
+                throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
+            }
+            // Personal subtags are always private & inherit owner-only ACL
+            effectiveInheritAcl = true;
+            effectiveHidden = false;
+        } else {
+            if (!canManageTags()) {
+                throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
+                        .entity(Json.createObjectBuilder()
+                                .add("type", "TagManageForbidden")
+                                .add("message", "Only tag managers or administrators can create shared tags")
+                                .build())
+                        .build());
+            }
+            if (parentId != null && tagDao.getDepth(parentId) + 1 > TagDao.MAX_TAG_DEPTH) {
+                throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
+            }
+            effectiveInheritAcl = inheritAcl != null ? inheritAcl : true;
+            effectiveHidden = hidden != null && hidden;
         }
 
         // Create the tag
-        TagDao tagDao = new TagDao();
         Tag tag = new Tag();
         tag.setName(name);
         tag.setColor(color);
         tag.setDescription(description);
         tag.setUserId(principal.getId());
         tag.setParentId(parentId);
-        tag.setInheritAcl(inheritAcl != null ? inheritAcl : true);
-        tag.setHidden(hidden != null && hidden);
+        tag.setInheritAcl(effectiveInheritAcl);
+        tag.setHidden(effectiveHidden);
+        tag.setPersonalRoot(false);
         if (order != null) {
             tag.setOrder(order);
         }
         String id = tagDao.create(tag, principal.getId());
 
         // Create read ACL
-        AclDao aclDao = new AclDao();
         Acl acl = new Acl();
         acl.setPerm(PermType.READ);
         acl.setType(AclType.USER);
@@ -411,6 +499,46 @@ public class TagResource extends BaseResource {
 
         // Update the tag
         Tag tag = tagDao.getById(id);
+        if (tag == null || tag.getDeleteDate() != null) {
+            throw new NotFoundException();
+        }
+        Tag existingPersonalRoot = tagDao.getPersonalRootOf(id);
+        boolean isPersonalTag = existingPersonalRoot != null;
+
+        if (tag.isPersonalRoot()) {
+            if (!StringUtils.isEmpty(name) && !name.equals(tag.getName())) {
+                throw new ClientException("PersonalRootTagProtected", "Cannot rename personal space root tag");
+            }
+            if (parentId != null) {
+                throw new ClientException("PersonalRootTagProtected", "Cannot move personal space root tag");
+            }
+            if (Boolean.TRUE.equals(hidden) || Boolean.FALSE.equals(inheritAcl)) {
+                throw new ClientException("PersonalRootTagProtected", "Cannot change visibility or ACL inheritance of personal space root tag");
+            }
+        } else if (isPersonalTag) {
+            if (parentId == null) {
+                throw new ClientException("PersonalTagBoundaryViolation", "Personal subtags cannot be moved outside their personal space");
+            }
+            Tag targetPersonalRoot = tagDao.getPersonalRootOf(parentId);
+            if (targetPersonalRoot == null || !targetPersonalRoot.getId().equals(existingPersonalRoot.getId())) {
+                throw new ClientException("PersonalTagBoundaryViolation", "Personal subtags cannot be moved outside their personal space");
+            }
+            if (Boolean.TRUE.equals(hidden) || Boolean.FALSE.equals(inheritAcl)) {
+                throw new ClientException("PersonalTagPrivacyLocked", "Personal subtags cannot be hidden or break privacy inheritance");
+            }
+            if (tagDao.getDepth(parentId) + tagDao.getMaxSubtreeDepth(id) > TagDao.MAX_TAG_DEPTH) {
+                throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
+            }
+        } else {
+            if (parentId != null && tagDao.isPersonalTag(parentId)) {
+                throw new ClientException("PersonalTagBoundaryViolation", "Public tags cannot be moved into a personal space");
+            }
+            if (parentId != null && !parentId.equals(tag.getParentId())
+                    && tagDao.getDepth(parentId) + tagDao.getMaxSubtreeDepth(id) > TagDao.MAX_TAG_DEPTH) {
+                throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
+            }
+        }
+
         boolean pluginProtected = new com.sismics.docs.core.dao.PluginTagDao().isTagProtected(id);
         if (pluginProtected && !StringUtils.isEmpty(name) && !name.equals(tag.getName())) {
             throw new ClientException("ProtectedPluginTag", "Cannot rename a tag protected by an installed plugin");
@@ -527,6 +655,10 @@ public class TagResource extends BaseResource {
             throw new ClientException("TagInUseByPlugin", pluginRef.get());
         }
         TagDao tagDao = new TagDao();
+        Tag tag = tagDao.getById(id);
+        if (tag != null && tag.isPersonalRoot()) {
+            throw new ClientException("PersonalRootTagProtected", "Cannot delete personal space root tag");
+        }
         if (tagDao.hasChildren(id)) {
             throw new ClientException("TagHasChildren", "Cannot delete a tag that has child tags");
         }
@@ -607,6 +739,9 @@ public class TagResource extends BaseResource {
             Tag tag = tagDao.getById(tagId);
             if (tag == null || tag.getDeleteDate() != null) {
                 throw new ClientException("TagNotFound", "Tag not found: " + tagId);
+            }
+            if (tag.isPersonalRoot()) {
+                throw new ClientException("PersonalRootTagProtected", "Cannot reorder personal space root tag");
             }
             if (first) {
                 expectedParentId = tag.getParentId();

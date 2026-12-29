@@ -275,6 +275,24 @@ public class ConfigUtil {
         return false;
     }
 
+    /**
+     * Returns true if personal private tag spaces are enabled globally. Default is true.
+     */
+    public static boolean isPersonalTagSpaceEnabled() {
+        if (hasActiveEntityManager()) {
+            try {
+                ConfigDao configDao = new ConfigDao();
+                Config config = configDao.getById(ConfigType.PERSONAL_TAG_SPACE_ENABLED);
+                if (config != null && config.getValue() != null) {
+                    String v = config.getValue().trim();
+                    return "1".equals(v) || Boolean.parseBoolean(v);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return true;
+    }
+
     public static final String DEFAULT_PREVIEW_WATERMARK_DATE_FORMAT = "dd MMM yyyy";
 
     /**

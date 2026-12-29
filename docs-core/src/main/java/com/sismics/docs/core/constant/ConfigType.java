@@ -185,5 +185,10 @@ public enum ConfigType {
     /**
      * Allow non-admin users to self-manage their own delegates (default false).
      */
-    USER_DELEGATION_SELF_MANAGE
+    USER_DELEGATION_SELF_MANAGE,
+
+    /**
+     * Enable personal private tag space (auto-provisioned owner-only root tag) for non-guest users (default true).
+     */
+    PERSONAL_TAG_SPACE_ENABLED
 }

@@ -39,6 +39,7 @@ import {
   setFileDownloadMode,
   setFileDuplicateMode,
   setGroupViewAllMode,
+  setPersonalTagSpaceMode,
   setUserDelegationSelfManageMode,
   setOcrEnabled,
   setRobotsIndexing,
@@ -1726,6 +1727,37 @@ onUnmounted(() => {
             size="small"
             data-testid="delegation-self-manage-disable-btn"
             @click="toggleStorageSetting(setUserDelegationSelfManageMode, false)"
+          />
+        </div>
+      </div>
+
+      <!-- Personal Tag Space Global Toggle -->
+      <div class="toggle-block" data-testid="config-personal-tag-space">
+        <div class="section-head">
+          <h3>{{ t('settings.config.title_personal_tag_space') }}</h3>
+          <Tag
+            v-if="app"
+            :value="app.personal_tag_space_enabled !== false ? t('enabled') : t('disabled')"
+            :severity="app.personal_tag_space_enabled !== false ? 'success' : 'secondary'"
+            data-testid="personal-tag-space-status-tag"
+          />
+        </div>
+        <p class="desc-text">{{ t('settings.config.message_personal_tag_space') }}</p>
+        <div v-if="app">
+          <Button
+            v-if="app.personal_tag_space_enabled === false"
+            :label="t('settings.config.enable_personal_tag_space')"
+            size="small"
+            data-testid="personal-tag-space-enable-btn"
+            @click="toggleStorageSetting(setPersonalTagSpaceMode, true)"
+          />
+          <Button
+            v-else
+            :label="t('settings.config.disable_personal_tag_space')"
+            severity="danger"
+            size="small"
+            data-testid="personal-tag-space-disable-btn"
+            @click="toggleStorageSetting(setPersonalTagSpaceMode, false)"
           />
         </div>
       </div>

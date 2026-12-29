@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "一致するタグが見つかりません。",
     "expand_branch": "このタグを展開",
-    "collapse_branch": "このタグを折りたたむ"
+    "collapse_branch": "このタグを折りたたむ",
+    "personal_space": {
+      "name": "個人スペース",
+      "private_tooltip": "本人のみ閲覧可能なプライベートタグ空間",
+      "root_banner": "これは個人スペースのルートタグ（本人のみ閲覧可能）です。名称変更・移動・削除・他ユーザーへの権限付与はできませんが、色や説明の編集、文書の直接付与、個人サブタグの作成が可能です。",
+      "private_banner": "このタグは個人スペースに属します（本人のみ閲覧可能）。他ユーザーへの権限付与や共有タグ領域への移動はできません。",
+      "boundary_blocked": "個人スペースのタグを共有タグ領域へ移動したり、共有タグを個人スペースへ移動したりすることはできません。"
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "ユーザーの代理人自己設定",
       "message_delegation_self_manage": "一般ユーザーが自身で代理人の追加・切替・編集・削除を行えるかを制御します。無効（デフォルト）の場合、管理者のみ設定可能で、有効済みの代理切替は通常どおり利用できます。",
       "enable_delegation_self_manage": "ユーザーの自己設定を許可",
-      "disable_delegation_self_manage": "管理者のみに制限"
+      "disable_delegation_self_manage": "管理者のみに制限",
+      "title_personal_tag_space": "個人タグスペース",
+      "message_personal_tag_space": "有効にすると、ゲスト以外のすべてのユーザーに本人のみ閲覧可能な「個人スペース」ルートタグが自動作成され、配下に個人サブタグを作成できます。無効にすると既存の個人タグと文書は維持されますが、新規作成は禁止されます。",
+      "enable_personal_tag_space": "個人タグスペースを有効にする",
+      "disable_personal_tag_space": "個人タグスペースを無効にする"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "アカウント",

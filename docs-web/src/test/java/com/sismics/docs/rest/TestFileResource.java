@@ -1050,7 +1050,7 @@ public class TestFileResource extends BaseJerseyTest {
      */
     @Test
     public void testVersionHistoryRequiresWritePermission() throws Exception {
-        clientUtil.createUser("ver_owner");
+        clientUtil.createUser("ver_owner", "tag_editor");
         clientUtil.createUser("ver_reader");
         String ownerToken = clientUtil.login("ver_owner");
         String readerToken = clientUtil.login("ver_reader");

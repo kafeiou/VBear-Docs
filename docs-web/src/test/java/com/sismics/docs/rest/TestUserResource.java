@@ -635,7 +635,7 @@ public class TestUserResource extends BaseJerseyTest {
         String adminToken = adminToken();
 
         // 1. Create departing_user and successor_user (with tight quota of 10 bytes to test auto-expansion)
-        clientUtil.createUser("departing_user");
+        clientUtil.createUser("departing_user", "tag_editor");
         String departingToken = clientUtil.login("departing_user");
 
         target().path("/user").request()

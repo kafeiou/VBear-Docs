@@ -192,7 +192,9 @@ public class AppContext {
         com.sismics.docs.core.util.plugin.PluginSeedService.seedBundledPlugins();
 
         // Seed bundled user manuals into common-readable manuals document if needed
-        com.sismics.docs.core.util.ManualSeedService.seedBundledManuals();
+        if (!EnvironmentUtil.isUnitTest()) {
+            com.sismics.docs.core.util.ManualSeedService.seedBundledManuals();
+        }
 
         // Change the admin email if needed
         String envAdminEmail = System.getenv(Constants.ADMIN_EMAIL_INIT_ENV);

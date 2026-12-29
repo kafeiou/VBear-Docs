@@ -521,7 +521,14 @@
     },
     "no_matching_tags": "Подходящие теги не найдены.",
     "expand_branch": "Развернуть ветку",
-    "collapse_branch": "Свернуть ветку"
+    "collapse_branch": "Свернуть ветку",
+    "personal_space": {
+      "name": "Личное пространство",
+      "private_tooltip": "Приватное пространство тегов, видимое только вам",
+      "root_banner": "Это корневой тег вашего Личного пространства (видим только вам). Его нельзя переименовать, переместить, удалить или открыть другим, но можно изменить цвет/описание, прикреплять документы и создавать подтеги.",
+      "private_banner": "Этот тег относится к Личному пространству (видим только вам). Нельзя назначать права другим пользователям или переносить его в общие теги.",
+      "boundary_blocked": "Личные теги нельзя переносить в общие теги, а общие теги — в Личное пространство."
+    }
   },
   "group": {
     "profile": {
@@ -818,7 +825,11 @@
       "title_delegation_self_manage": "User Delegation Self-Management",
       "message_delegation_self_manage": "Controls whether standard (non-admin) users can add, toggle, edit, or delete their own delegates. When disabled (default), only administrators can configure delegations while delegates can still switch into active delegations.",
       "enable_delegation_self_manage": "Allow User Self-Management",
-      "disable_delegation_self_manage": "Restrict to Administrators Only"
+      "disable_delegation_self_manage": "Restrict to Administrators Only",
+      "title_personal_tag_space": "Личное пространство тегов",
+      "message_personal_tag_space": "При включении каждый пользователь (кроме гостя) автоматически получает приватный корневой тег и может создавать личные подтеги. При отключении существующие теги и документы остаются видимыми, но создание новых запрещено.",
+      "enable_personal_tag_space": "Включить личное пространство",
+      "disable_personal_tag_space": "Отключить личное пространство"
     },
     "menu_personal_settings": "Персональные настройки",
     "menu_user_account": "Учетная запись пользователя",

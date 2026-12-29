@@ -37,7 +37,7 @@ public class TestDocumentResource extends BaseJerseyTest {
     @Test
     public void testDocumentResource() throws Exception {
         // Login document1
-        clientUtil.createUser("document1");
+        clientUtil.createUser("document1", "tag_editor");
         String document1Token = clientUtil.login("document1");
         
         // Login document3
@@ -1123,12 +1123,17 @@ public class TestDocumentResource extends BaseJerseyTest {
             Assert.assertFalse(docDetails.getBoolean("can_download"));
             Assert.assertFalse(docDetails.getBoolean("can_change_allow_download"));
 
-            // (4b) Collaborator creates a tag and binds it to document. Since collaborator has WRITE on bound tag, they can now toggle allow_download!
+            // (4b) Collaborator ensures personal space, creates a personal subtag, and binds it to document. Since collaborator has WRITE on bound tag, they can now toggle allow_download!
+            String collabPersonalRootId = target().path("/tag/personal/ensure").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
+                    .post(Entity.form(new Form()), JsonObject.class)
+                    .getString("tag_id");
             JsonObject collabTagJson = target().path("/tag").request()
                     .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
                     .put(Entity.form(new Form()
                             .param("name", "CollabTag")
-                            .param("color", "#ff5500")), JsonObject.class);
+                            .param("color", "#ff5500")
+                            .param("parent", collabPersonalRootId)), JsonObject.class);
             String collabTagId = collabTagJson.getString("id");
 
             // Attach tag to document

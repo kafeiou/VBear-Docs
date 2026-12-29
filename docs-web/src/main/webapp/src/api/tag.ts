@@ -14,6 +14,8 @@ export interface TagItem {
   hidden?: boolean
   effective_hidden?: boolean
   is_container?: boolean
+  personal_root?: boolean
+  is_personal?: boolean
   writable?: boolean
   direct_document_count?: number
   count?: number
@@ -88,6 +90,11 @@ export async function listTags(includeHidden = false): Promise<TagItem[]> {
     params: includeHidden ? { include_hidden: true } : undefined,
   })
   return data?.tags ?? []
+}
+
+export async function ensurePersonalTagSpace(): Promise<{ enabled: boolean; tag_id?: string | null }> {
+  const { data } = await api.post<{ enabled: boolean; tag_id?: string | null }>('/tag/personal/ensure')
+  return data
 }
 
 export async function getTag(id: string): Promise<TagDetail> {

@@ -84,6 +84,12 @@ public class Tag implements Loggable {
     @Column(name = "TAG_HIDDEN_B", nullable = false)
     private boolean hidden = false;
 
+    /**
+     * Whether this tag is a user's protected personal space root tag.
+     */
+    @Column(name = "TAG_PERSONAL_ROOT_B", nullable = false)
+    private boolean personalRoot = false;
+
     public String getId() {
         return id;
     }
@@ -171,6 +177,14 @@ public class Tag implements Loggable {
 
     public void setHidden(boolean hidden) {
         this.hidden = hidden;
+    }
+
+    public boolean isPersonalRoot() {
+        return personalRoot;
+    }
+
+    public void setPersonalRoot(boolean personalRoot) {
+        this.personalRoot = personalRoot;
     }
 
     @Override

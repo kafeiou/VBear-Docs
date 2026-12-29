@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { TagItem } from '@/api/tag'
-import { getChildrenTags, isDescendantOf, wouldExceedMaxDepth } from '@/utils/tagTree'
+import { getChildrenTags, getTagDisplayName, isDescendantOf, wouldExceedMaxDepth } from '@/utils/tagTree'
 
 defineOptions({ name: 'TagParentPickerNode' })
 
@@ -19,6 +20,10 @@ const emit = defineEmits<{
   toggleExpand: [tagId: string]
 }>()
 
+const { t } = useI18n()
+const personalSpaceLabel = computed(() => t('tag.personal_space.name'))
+const displayName = computed(() => getTagDisplayName(props.node, personalSpaceLabel.value))
+
 const children = computed(() => getChildrenTags(props.tags, props.node.id))
 
 const isExcluded = computed(() =>
@@ -34,8 +39,11 @@ function nodeOrDescendantsMatch(tagId: string, q: string): boolean {
     return false
   }
   const item = props.tags.find((t) => t.id === tagId)
-  if (item && (item.name || '').toLowerCase().includes(q)) {
-    return true
+  if (item) {
+    const label = getTagDisplayName(item, personalSpaceLabel.value).toLowerCase()
+    if ((item.name || '').toLowerCase().includes(q) || label.includes(q)) {
+      return true
+    }
   }
   return getChildrenTags(props.tags, tagId).some((child) => nodeOrDescendantsMatch(child.id, q))
 }
@@ -89,8 +97,8 @@ function onSelect() {
       <span v-else class="picker-toggle-spacer" />
 
       <span class="picker-label" @click="onSelect">
-        <i class="pi pi-tag" :style="{ color: node.is_container ? '#999999' : (node.color || '#3a87ad') }" />
-        <span class="picker-name">{{ node.name }}</span>
+        <i :class="node.personal_root ? 'pi pi-home' : 'pi pi-tag'" :style="{ color: node.is_container ? '#999999' : (node.color || '#3a87ad') }" />
+        <span class="picker-name">{{ displayName }}</span>
         <span v-if="isDepthBlocked" class="depth-badge">L5</span>
         <span v-else-if="children.length > 0" class="count-badge">{{ children.length }}</span>
       </span>

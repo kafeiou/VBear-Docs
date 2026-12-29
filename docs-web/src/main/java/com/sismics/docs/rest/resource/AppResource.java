@@ -174,6 +174,7 @@ public class AppResource extends BaseResource {
                 .add("file_swap", maintenanceAvailable)
                 .add("group_view_all", ConfigUtil.canGroupViewAll())
                 .add("user_delegation_self_manage", ConfigUtil.canUserSelfManageDelegation())
+                .add("personal_tag_space_enabled", ConfigUtil.isPersonalTagSpaceEnabled())
                 .add("robots_indexing_enabled", ConfigUtil.isRobotsIndexingEnabled())
                 .add("restoring", com.sismics.docs.core.service.SystemRestoreState.isRestoring())
                 .add("backing_up", com.sismics.docs.core.service.SystemRestoreState.isBackingUp())
@@ -768,6 +769,24 @@ public class AppResource extends BaseResource {
 
         ConfigDao configDao = new ConfigDao();
         configDao.update(ConfigType.USER_DELEGATION_SELF_MANAGE, enabled.toString());
+
+        return Response.ok().build();
+    }
+
+    /**
+     * Enables or disables personal private tag space auto-provisioning and subtag creation globally.
+     */
+    @POST
+    @Path("personal_tag_space")
+    public Response personalTagSpace(@FormParam("enabled") Boolean enabled) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+        ValidationUtil.validateRequired(enabled, "enabled");
+
+        ConfigDao configDao = new ConfigDao();
+        configDao.update(ConfigType.PERSONAL_TAG_SPACE_ENABLED, enabled.toString());
 
         return Response.ok().build();
     }
