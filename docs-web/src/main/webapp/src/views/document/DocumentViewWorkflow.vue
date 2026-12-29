@@ -162,7 +162,7 @@ function canMaintainRoute(r: RouteDetail): boolean {
 }
 
 function statusSeverity(status?: string): 'success' | 'danger' | 'secondary' | 'info' | 'warn' {
-  if (status === 'COMPLETED' || status === 'APPROVED' || status === 'VALIDATED') return 'success'
+  if (status === 'COMPLETED' || status === 'APPROVED' || status === 'VALIDATED' || status === 'ACTIVATED') return 'success'
   if (status === 'NOTIFIED') return 'info'
   if (status === 'REJECTED') return 'danger'
   if (status === 'CANCELLED' || status === 'SKIPPED') return 'secondary'
@@ -675,7 +675,7 @@ onMounted(async () => {
                 }"
               >
                 <td style="white-space: nowrap;">
-                  <i :class="step.type === 'APPROVE' ? 'pi pi-verified' : 'pi pi-check-circle'" />
+                  <i :class="step.type === 'ACTIVATE_DELEGATION' ? 'pi pi-user-edit' : (step.type === 'NOTIFY' ? 'pi pi-bell' : (step.type === 'APPROVE' ? 'pi pi-verified' : 'pi pi-check-circle'))" />
                   {{ t(`workflow_type.${step.type}`) }}
                 </td>
                 <td>
@@ -691,7 +691,12 @@ onMounted(async () => {
                   />
                 </td>
                 <td>
-                  <template v-if="step.target?.type === 'USER'">
+                  <template v-if="step.type === 'ACTIVATE_DELEGATION' || step.target?.type === 'INITIATOR'">
+                    <span class="doc-wf-muted">
+                      <i class="pi pi-bolt" /> {{ t('workflow_flow.system_auto_delegation') }}
+                    </span>
+                  </template>
+                  <template v-else-if="step.target?.type === 'USER'">
                     <span v-tooltip.top="directory.getUserTooltip(step.target.name)">
                       <i class="pi pi-user" /> {{ directory.formatUserDisplay(step.target.name) }}
                     </span>

@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Уведомление"
+        "type_notify": "Уведомление",
+        "type_activate_delegation": "Автоматическая активация замещения",
+        "delegation_need_prior_approval": "Этот системный шаг не может быть шагом 1. Перед ним должен быть минимум один шаг проверки или утверждения.",
+        "delegation_step_hint": "После утверждения предыдущих шагов система автоматически включит преднастроенных заместителей инициатора и обновит период. При отсутствии заместителей шаг будет пропущен с примечанием.",
+        "delegation_date_field_label": "Связанное поле периода (Диапазон дат / даты и времени)",
+        "delegation_date_field_placeholder": "Выберите поле диапазона дат",
+        "delegation_date_field_empty": "Сначала добавьте в форму хотя бы одно поле диапазона дат или даты-времени.",
+        "delegation_user_field_label": "Поле конкретного заместителя (Необязательно, Выбор пользователя)",
+        "delegation_user_field_hint": "Оставьте пустым для активации всех преднастроенных заместителей; выберите поле пользователя, чтобы активировать только его (должен быть в списке).",
+        "delegation_user_all": "(Все преднастроенные заместители)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Проверка",
     "APPROVE": "апробация",
-    "NOTIFY": "Уведомление"
+    "NOTIFY": "Уведомление",
+    "ACTIVATE_DELEGATION": "Авто-замещение"
   },
   "workflow_transition": {
     "APPROVED": "утвержденный",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Утвержденный",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Уведомлено"
+    "NOTIFIED": "Уведомлено",
+    "ACTIVATED": "Замещение активировано"
   },
   "validation": {
     "required": "Необходимые",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Удалить процесс",
     "delete_route_confirm_title": "Удалить этот процесс?",
     "delete_route_confirm_message": "Процесс и история согласования будут удалены (исходный документ сохранится). Продолжить?",
-    "delete_route_success": "Процесс удалён"
+    "delete_route_success": "Процесс удалён",
+    "status_activated": "Замещение активировано",
+    "auto_del_activated": "Заместитель(и) активирован(ы) автоматически: {users} ({period})",
+    "auto_del_skipped_no_delegate": "Пропущено автоматически (у инициатора не настроены заместители)",
+    "auto_del_skipped_not_listed": "Пропущено автоматически ({user} отсутствует в списке заместителей инициатора)",
+    "auto_del_skipped_no_date": "Пропущено автоматически (не указан корректный период замещения)",
+    "auto_del_skipped_admin": "Пропущено автоматически (администраторы и отключённые аккаунты исключены)"
   },
   "workflow_form": {
     "init_fields_title": "Поля стартовой формы (необязательно)",
@@ -2202,7 +2219,8 @@
     "waiting": "Ожидание",
     "read": "Прочитано",
     "unread": "Не прочитано",
-    "read_progress": "Прочитано {read}/{total}"
+    "read_progress": "Прочитано {read}/{total}",
+    "system_auto_delegation": "Система авто (Заместители инициатора)"
   },
   "notifications": {
     "title": "Уведомления",

@@ -833,6 +833,7 @@ public class WorkflowPdfExportService {
         if (type == RouteStepType.APPROVE) return l.get("type_approve");
         if (type == RouteStepType.VALIDATE) return l.get("type_validate");
         if (type == RouteStepType.NOTIFY) return l.getOrDefault("type_notify", "Notify");
+        if (type == RouteStepType.ACTIVATE_DELEGATION) return l.getOrDefault("type_activate_delegation", "Auto Delegation");
         return type == null ? "-" : type.name();
     }
 
@@ -843,6 +844,7 @@ public class WorkflowPdfExportService {
         if ("CANCELLED".equalsIgnoreCase(transition)) return l.get("tr_cancelled");
         if ("SKIPPED".equalsIgnoreCase(transition)) return l.get("tr_skipped");
         if ("NOTIFIED".equalsIgnoreCase(transition)) return l.getOrDefault("tr_notified", "Notified");
+        if ("ACTIVATED".equalsIgnoreCase(transition)) return l.getOrDefault("tr_activated", "Delegation Activated");
         return transition;
     }
 
@@ -959,6 +961,10 @@ public class WorkflowPdfExportService {
                     if ("APPROVED".equalsIgnoreCase(tr) || "VALIDATED".equalsIgnoreCase(tr)) {
                         fill = new Color(240, 253, 244);
                         stroke = new Color(22, 163, 74);
+                    } else if ("ACTIVATED".equalsIgnoreCase(tr) || st.getType() == RouteStepType.ACTIVATE_DELEGATION) {
+                        fill = new Color(240, 253, 250);
+                        stroke = new Color(13, 148, 136);
+                        dashed = true;
                     } else if ("NOTIFIED".equalsIgnoreCase(tr) || st.getType() == RouteStepType.NOTIFY) {
                         fill = new Color(240, 249, 255);
                         stroke = new Color(2, 132, 199);
@@ -1109,12 +1115,14 @@ public class WorkflowPdfExportService {
             m.put("type_approve", "核准");
             m.put("type_validate", "验证");
             m.put("type_notify", "通知");
+            m.put("type_activate_delegation", "自动启用代理");
             m.put("tr_approved", "已核准");
             m.put("tr_rejected", "已驳回");
             m.put("tr_validated", "已验证");
             m.put("tr_cancelled", "已取消");
             m.put("tr_skipped", "已略过");
             m.put("tr_notified", "已通知");
+            m.put("tr_activated", "已启用代理");
             m.put("flow_title", "签核流程图");
             m.put("flow_read_progress", "已读 %d/%d");
             m.put("department", "申请部门");
@@ -1125,6 +1133,11 @@ public class WorkflowPdfExportService {
             m.put("auto_skipped_no_target", "系统自动略过（查无符合条件之签核主管）");
             m.put("auto_skipped_condition", "系统自动略过（不符合关卡条件）");
             m.put("auto_skipped_parallel_any", "系统自动略过（平行会签已由他人完成）");
+            m.put("auto_del_activated", "系统已自动启用代理人：%s（%s）");
+            m.put("auto_del_skipped_no_delegate", "系统自动略过（发起人尚未设置有效代理人）");
+            m.put("auto_del_skipped_not_listed", "系统自动略过（指定对象 %s 不在发起人预设代理人名单内）");
+            m.put("auto_del_skipped_no_date", "系统自动略过（未填写有效代理日期区间）");
+            m.put("auto_del_skipped_admin", "系统自动略过（管理员或停用账号不适用自动代理）");
             m.put("status_pending", "进行中");
             m.put("status_completed", "已完成");
             m.put("status_rejected", "已驳回");
@@ -1150,12 +1163,14 @@ public class WorkflowPdfExportService {
             m.put("type_approve", "核准");
             m.put("type_validate", "驗證");
             m.put("type_notify", "通知");
+            m.put("type_activate_delegation", "自動啟用代理");
             m.put("tr_approved", "已核准");
             m.put("tr_rejected", "已駁回");
             m.put("tr_validated", "已驗證");
             m.put("tr_cancelled", "已取消");
             m.put("tr_skipped", "已略過");
             m.put("tr_notified", "已通知");
+            m.put("tr_activated", "已啟用代理");
             m.put("flow_title", "簽核流程圖");
             m.put("flow_read_progress", "已讀 %d/%d");
             m.put("department", "申請部門");
@@ -1166,6 +1181,11 @@ public class WorkflowPdfExportService {
             m.put("auto_skipped_no_target", "系統自動略過（查無符合條件之簽核主管）");
             m.put("auto_skipped_condition", "系統自動略過（不符合關卡條件）");
             m.put("auto_skipped_parallel_any", "系統自動略過（平行會簽已由他人完成）");
+            m.put("auto_del_activated", "系統已自動啟用代理人：%s（%s）");
+            m.put("auto_del_skipped_no_delegate", "系統自動略過（發起人尚未設定有效代理人）");
+            m.put("auto_del_skipped_not_listed", "系統自動略過（指定對象 %s 不在發起人預先設定的代理人名單內）");
+            m.put("auto_del_skipped_no_date", "系統自動略過（未填寫有效代理時間區間）");
+            m.put("auto_del_skipped_admin", "系統自動略過（管理員或停用帳號不適用自動代理）");
             m.put("status_pending", "進行中");
             m.put("status_completed", "已完成");
             m.put("status_rejected", "已駁回");
@@ -1190,12 +1210,14 @@ public class WorkflowPdfExportService {
             m.put("type_approve", "承認");
             m.put("type_validate", "確認");
             m.put("type_notify", "通知");
+            m.put("type_activate_delegation", "代理自動有効化");
             m.put("tr_approved", "承認済");
             m.put("tr_rejected", "却下");
             m.put("tr_validated", "確認済");
             m.put("tr_cancelled", "キャンセル");
             m.put("tr_skipped", "スキップ");
             m.put("tr_notified", "通知済");
+            m.put("tr_activated", "代理有効化済");
             m.put("flow_title", "承認フロー図");
             m.put("flow_read_progress", "既読 %d/%d");
             m.put("department", "申請部署");
@@ -1206,6 +1228,11 @@ public class WorkflowPdfExportService {
             m.put("auto_skipped_no_target", "自動スキップ（該当する承認者なし）");
             m.put("auto_skipped_condition", "自動スキップ（ステップ条件不一致）");
             m.put("auto_skipped_parallel_any", "自動スキップ（並列承認で他者が完了済）");
+            m.put("auto_del_activated", "代理人を自動有効化しました：%s（%s）");
+            m.put("auto_del_skipped_no_delegate", "自動スキップ（起票者に有効な代理人が設定されていません）");
+            m.put("auto_del_skipped_not_listed", "自動スキップ（指定された %s は事前登録済みの代理人ではありません）");
+            m.put("auto_del_skipped_no_date", "自動スキップ（有効な代理期間が入力されていません）");
+            m.put("auto_del_skipped_admin", "自動スキップ（管理者または無効アカウントは対象外）");
             m.put("status_pending", "進行中");
             m.put("status_completed", "完了");
             m.put("status_rejected", "却下");
@@ -1231,12 +1258,14 @@ public class WorkflowPdfExportService {
             m.put("type_approve", "Approve");
             m.put("type_validate", "Validate");
             m.put("type_notify", "Notify");
+            m.put("type_activate_delegation", "Auto Delegation");
             m.put("tr_approved", "Approved");
             m.put("tr_rejected", "Rejected");
             m.put("tr_validated", "Validated");
             m.put("tr_cancelled", "Cancelled");
             m.put("tr_skipped", "Skipped");
             m.put("tr_notified", "Notified");
+            m.put("tr_activated", "Delegation Activated");
             m.put("flow_title", "Workflow Flowchart");
             m.put("flow_read_progress", "Read %d/%d");
             m.put("department", "Department");
@@ -1247,6 +1276,11 @@ public class WorkflowPdfExportService {
             m.put("auto_skipped_no_target", "Auto-skipped (no matching manager found)");
             m.put("auto_skipped_condition", "Auto-skipped (step condition not matched)");
             m.put("auto_skipped_parallel_any", "Auto-skipped (completed by another parallel reviewer)");
+            m.put("auto_del_activated", "Auto-activated delegate(s): %s (%s)");
+            m.put("auto_del_skipped_no_delegate", "Auto-skipped (initiator has no configured delegate)");
+            m.put("auto_del_skipped_not_listed", "Auto-skipped (specified user %s is not in initiator's pre-configured delegates)");
+            m.put("auto_del_skipped_no_date", "Auto-skipped (no valid delegation date range provided)");
+            m.put("auto_del_skipped_admin", "Auto-skipped (administrators or inactive accounts are ineligible)");
             m.put("status_pending", "In Progress");
             m.put("status_completed", "Completed");
             m.put("status_rejected", "Rejected");
@@ -1277,6 +1311,36 @@ public class WorkflowPdfExportService {
                                                      Map<String, String> localizedGroupCache,
                                                      com.sismics.docs.core.dao.UserDao userDao,
                                                      Map<String, String> userNameCache) {
+        if (rawComment != null) {
+            if ("AUTO_DELEGATION_SKIPPED_NO_DELEGATE".equals(rawComment)) {
+                return l.getOrDefault("auto_del_skipped_no_delegate", "Auto-skipped (no configured delegate)");
+            }
+            if ("AUTO_DELEGATION_SKIPPED_NO_DATE".equals(rawComment)) {
+                return l.getOrDefault("auto_del_skipped_no_date", "Auto-skipped (no valid date range)");
+            }
+            if ("AUTO_DELEGATION_SKIPPED_ADMIN".equals(rawComment)) {
+                return l.getOrDefault("auto_del_skipped_admin", "Auto-skipped (ineligible initiator)");
+            }
+            if (rawComment.startsWith("AUTO_DELEGATION_SKIPPED_NOT_LISTED|")) {
+                String uname = rawComment.substring("AUTO_DELEGATION_SKIPPED_NOT_LISTED|".length()).trim();
+                String disp = formatUserWithTitle(null, uname, userDao, userNameCache);
+                return String.format(l.getOrDefault("auto_del_skipped_not_listed", "Auto-skipped (%s not listed)"), disp);
+            }
+            if (rawComment.startsWith("AUTO_DELEGATION_ACTIVATED|")) {
+                String[] parts = rawComment.split("\\|", 3);
+                String rawUsers = parts.length > 1 ? parts[1] : "";
+                String period = parts.length > 2 ? parts[2] : "";
+                List<String> formatted = new ArrayList<>();
+                for (String u : rawUsers.split(",")) {
+                    String trimmed = u.trim();
+                    if (!trimmed.isEmpty()) {
+                        formatted.add(formatUserWithTitle(null, trimmed, userDao, userNameCache));
+                    }
+                }
+                return String.format(l.getOrDefault("auto_del_activated", "Auto-activated delegate(s): %s (%s)"),
+                        String.join(", ", formatted), period);
+            }
+        }
         if (rawComment != null && rawComment.startsWith("[Proxy: ")) {
             int closeIdx = rawComment.indexOf(']');
             if (closeIdx > 8) {

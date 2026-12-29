@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Notifier"
+        "type_notify": "Notifier",
+        "type_activate_delegation": "Activation automatique de délégation",
+        "delegation_need_prior_approval": "Cette étape système ne peut pas être en étape 1. Au moins une étape de validation ou d'approbation doit la précéder.",
+        "delegation_step_hint": "Après approbation des étapes précédentes, le système active automatiquement les délégués préconfigurés du demandeur et met à jour la période. Si aucun délégué valide n'est trouvé, l'étape est ignorée avec une note sans créer de nouvelle règle.",
+        "delegation_date_field_label": "Champ de période lié (Plage de dates / dates-heures)",
+        "delegation_date_field_placeholder": "Sélectionner un champ de plage de dates",
+        "delegation_date_field_empty": "Veuillez d'abord ajouter au moins un champ Plage de dates ou Plage date-heure.",
+        "delegation_user_field_label": "Champ de délégué ciblé (Optionnel, Sélecteur d'utilisateur)",
+        "delegation_user_field_hint": "Laisser vide pour activer tous les délégués préconfigurés ; sélectionner un champ pour n'activer que cette personne (déjà préconfigurée).",
+        "delegation_user_all": "(Tous les délégués préconfigurés)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Validation",
     "APPROVE": "Approbation",
-    "NOTIFY": "Notifier"
+    "NOTIFY": "Notifier",
+    "ACTIVATE_DELEGATION": "Délégation auto"
   },
   "workflow_transition": {
     "APPROVED": "Approuvé",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Validé",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Notifié"
+    "NOTIFIED": "Notifié",
+    "ACTIVATED": "Délégation activée"
   },
   "validation": {
     "required": "Requis",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Supprimer le flux",
     "delete_route_confirm_title": "Supprimer ce flux ?",
     "delete_route_confirm_message": "Cela supprimera le flux et son historique de validation (le document original sera conservé). Continuer ?",
-    "delete_route_success": "Flux supprimé"
+    "delete_route_success": "Flux supprimé",
+    "status_activated": "Délégation activée",
+    "auto_del_activated": "Délégation activée automatiquement : {users} ({period})",
+    "auto_del_skipped_no_delegate": "Ignoré automatiquement (aucun délégué configuré)",
+    "auto_del_skipped_not_listed": "Ignoré automatiquement ({user} ne figure pas dans les délégués préconfigurés)",
+    "auto_del_skipped_no_date": "Ignoré automatiquement (aucune période valide renseignée)",
+    "auto_del_skipped_admin": "Ignoré automatiquement (administrateurs ou comptes désactivés non éligibles)"
   },
   "workflow_form": {
     "init_fields_title": "Champs du formulaire d'initiation (facultatif)",
@@ -2202,7 +2219,8 @@
     "waiting": "En attente",
     "read": "Lu",
     "unread": "Non lu",
-    "read_progress": "Lu {read}/{total}"
+    "read_progress": "Lu {read}/{total}",
+    "system_auto_delegation": "Système auto (Délégués du demandeur)"
   },
   "notifications": {
     "title": "Notifications",

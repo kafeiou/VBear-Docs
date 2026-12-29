@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Njoftim"
+        "type_notify": "Njoftim",
+        "type_activate_delegation": "Aktivizim automatik i delegimit",
+        "delegation_need_prior_approval": "Ky hap sistemi nuk mund të jetë Hapi 1. Kërkohet të paktën një hap miratimi ose verifikimi më parë.",
+        "delegation_step_hint": "Pas miratimit të hapave të mëparshëm, sistemi aktivizon automatikisht zëvendësuesit e parakonfiguruar të nisësit dhe përditëson periudhën. Nëse mungojnë, hapi anashkalohet me shënim.",
+        "delegation_date_field_label": "Fusha e periudhës së lidhur (Interval datash / date-ore)",
+        "delegation_date_field_placeholder": "Zgjidhni një fushë intervali datash",
+        "delegation_date_field_empty": "Shtoni fillimisht të paktën një fushë Interval datash ose Date-ore.",
+        "delegation_user_field_label": "Fusha e zëvendësuesit specifik (Opsionale, Zgjedhës përdoruesi)",
+        "delegation_user_field_hint": "Lëreni bosh për të aktivizuar të gjithë zëvendësuesit e parakonfiguruar; zgjidhni një fushë përdoruesi për të aktivizuar vetëm atë person.",
+        "delegation_user_all": "(Të gjithë zëvendësuesit e parakonfiguruar)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Vleresimi",
     "APPROVE": "Miratimi",
-    "NOTIFY": "Njoftim"
+    "NOTIFY": "Njoftim",
+    "ACTIVATE_DELEGATION": "Delegim auto"
   },
   "workflow_transition": {
     "APPROVED": "Miratuar",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "E vërtetuar",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "U njoftua"
+    "NOTIFIED": "U njoftua",
+    "ACTIVATED": "Delegimi u aktivizua"
   },
   "validation": {
     "required": "E detyrueshme",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Fshi fluksin",
     "delete_route_confirm_title": "Ta fshini këtë fluks?",
     "delete_route_confirm_message": "Fluksi dhe historiku i miratimit do të hiqen (dokumenti origjinal ruhet). Të vazhdohet?",
-    "delete_route_success": "Fluksi u fshi"
+    "delete_route_success": "Fluksi u fshi",
+    "status_activated": "Delegimi u aktivizua",
+    "auto_del_activated": "U aktivizua automatikisht zëvendësuesi: {users} ({period})",
+    "auto_del_skipped_no_delegate": "U anashkalua automatikisht (nisësi nuk ka zëvendësues të konfiguruar)",
+    "auto_del_skipped_not_listed": "U anashkalua automatikisht ({user} nuk është në listën e zëvendësuesve)",
+    "auto_del_skipped_no_date": "U anashkalua automatikisht (nuk u dha interval i vlefshëm datash)",
+    "auto_del_skipped_admin": "U anashkalua automatikisht (administratorët ose llogaritë joaktive nuk përfshihen)"
   },
   "workflow_form": {
     "init_fields_title": "Fushat e formularit fillestar (opsionale)",
@@ -2202,7 +2219,8 @@
     "waiting": "Në pritje",
     "read": "Lexuar",
     "unread": "Palexuar",
-    "read_progress": "Lexuar {read}/{total}"
+    "read_progress": "Lexuar {read}/{total}",
+    "system_auto_delegation": "Sistem auto (Zëvendësuesit e nisësit)"
   },
   "notifications": {
     "title": "Njoftimet",

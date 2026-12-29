@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Tạo khóa ngẫu nhiên",
         "webhook_api_only": "Chỉ gửi Webhook cho quy trình khởi tạo qua API ngoài",
         "webhook_help": "Gửi bất đồng bộ JSON có chữ ký và tự động thử lại 3 lần (10s / 60s / 300s).",
-        "type_notify": "Thông báo"
+        "type_notify": "Thông báo",
+        "type_activate_delegation": "Tự động kích hoạt ủy quyền",
+        "delegation_need_prior_approval": "Bước hệ thống này không thể đặt ở Bước 1. Cần có ít nhất một bước Kiểm tra hoặc Phê duyệt trước đó.",
+        "delegation_step_hint": "Sau khi các bước phê duyệt trước hoàn tất, hệ thống sẽ tự động bật người ủy quyền đã thiết lập sẵn của người khởi tạo và ghi đè thời gian hiệu lực theo trường khoảng ngày. Nếu chưa có người ủy quyền (hoặc người được chọn không nằm trong danh sách), bước này sẽ tự động bỏ qua và ghi chú mà không tạo mới quan hệ ủy quyền.",
+        "delegation_date_field_label": "Trường thời gian ủy quyền (Khoảng ngày / Ngày giờ)",
+        "delegation_date_field_placeholder": "Chọn trường khoảng ngày từ biểu mẫu hoặc bước trước",
+        "delegation_date_field_empty": "Vui lòng thêm ít nhất một trường Khoảng ngày hoặc Khoảng ngày giờ vào biểu mẫu trước.",
+        "delegation_user_field_label": "Trường chỉ định người ủy quyền (Tùy chọn, Chọn người dùng)",
+        "delegation_user_field_hint": "Để trống để kích hoạt tất cả người ủy quyền đã thiết lập sẵn; chọn trường người dùng để chỉ kích hoạt người đó (phải nằm sẵn trong danh sách ủy quyền).",
+        "delegation_user_all": "(Tất cả người ủy quyền đã thiết lập)"
       },
       "export_json": "Xuất JSON",
       "import_json": "Nhập JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Kiểm tra",
     "APPROVE": "Phê duyệt",
-    "NOTIFY": "Thông báo"
+    "NOTIFY": "Thông báo",
+    "ACTIVATE_DELEGATION": "Tự động ủy quyền"
   },
   "workflow_transition": {
     "APPROVED": "Đã phê duyệt",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Đã xác nhận",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Đã thông báo"
+    "NOTIFIED": "Đã thông báo",
+    "ACTIVATED": "Đã kích hoạt ủy quyền"
   },
   "validation": {
     "required": "Bắt buộc nhập",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Xóa quy trình",
     "delete_route_confirm_title": "Xóa quy trình này?",
     "delete_route_confirm_message": "Thao tác này sẽ xóa quy trình và lịch sử duyệt (tài liệu gốc vẫn được giữ nguyên). Tiếp tục?",
-    "delete_route_success": "Đã xóa quy trình"
+    "delete_route_success": "Đã xóa quy trình",
+    "status_activated": "Đã kích hoạt ủy quyền",
+    "auto_del_activated": "Đã tự động kích hoạt người ủy quyền: {users} ({period})",
+    "auto_del_skipped_no_delegate": "Tự động bỏ qua (người khởi tạo chưa thiết lập người ủy quyền hợp lệ)",
+    "auto_del_skipped_not_listed": "Tự động bỏ qua ({user} không nằm trong danh sách người ủy quyền đã thiết lập)",
+    "auto_del_skipped_no_date": "Tự động bỏ qua (chưa nhập khoảng thời gian ủy quyền hợp lệ)",
+    "auto_del_skipped_admin": "Tự động bỏ qua (tài khoản quản trị hoặc đã vô hiệu hóa không áp dụng)"
   },
   "workflow_form": {
     "init_fields_title": "Trường biểu mẫu khởi tạo (tùy chọn)",
@@ -2202,7 +2219,8 @@
     "waiting": "Đang chờ",
     "read": "Đã đọc",
     "unread": "Chưa đọc",
-    "read_progress": "Đã đọc {read}/{total}"
+    "read_progress": "Đã đọc {read}/{total}",
+    "system_auto_delegation": "Hệ thống tự động (Người ủy quyền của người tạo)"
   },
   "notifications": {
     "title": "Thông báo",

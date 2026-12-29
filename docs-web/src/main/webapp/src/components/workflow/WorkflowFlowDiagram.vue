@@ -12,7 +12,7 @@ import type { NotifyReadStats } from '@/api/workflow'
 export interface FlowDiagramStep {
   id?: string
   name: string
-  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | string
+  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | 'ACTIVATE_DELEGATION' | string
   target?: { type?: string; name?: string } | null
   validator_username?: string
   validator_name?: string
@@ -97,9 +97,11 @@ function isCurrentStep(s: FlowDiagramStep): boolean {
 
 function nodeStateClass(s: FlowDiagramStep): string {
   if (props.mode === 'design') {
+    if (s.type === 'ACTIVATE_DELEGATION') return 'fd-node-delegation-design'
     return s.type === 'NOTIFY' ? 'fd-node-notify-design' : 'fd-node-design'
   }
   if (isCurrentStep(s)) return 'fd-node-current'
+  if (s.transition === 'ACTIVATED') return 'fd-node-delegation'
   if (s.transition === 'APPROVED' || s.transition === 'VALIDATED') return 'fd-node-done'
   if (s.transition === 'NOTIFIED') return 'fd-node-notified'
   if (s.transition === 'REJECTED') return 'fd-node-rejected'
@@ -108,12 +110,16 @@ function nodeStateClass(s: FlowDiagramStep): string {
 }
 
 function stepIcon(type: string): string {
+  if (type === 'ACTIVATE_DELEGATION') return 'pi pi-user-edit'
   if (type === 'NOTIFY') return 'pi pi-bell'
   if (type === 'APPROVE') return 'pi pi-verified'
   return 'pi pi-check-circle'
 }
 
 function targetLabel(s: FlowDiagramStep): string {
+  if (s.type === 'ACTIVATE_DELEGATION' || s.target?.type === 'INITIATOR') {
+    return t('workflow_flow.system_auto_delegation')
+  }
   const tg = s.target
   if (!tg || !tg.name) return '-'
   if (tg.name === 'UNASSIGNED') return t('workflow_center.unassigned_badge')
@@ -123,6 +129,21 @@ function targetLabel(s: FlowDiagramStep): string {
 }
 
 function actorLabel(s: FlowDiagramStep): string {
+  if (s.type === 'ACTIVATE_DELEGATION') {
+    if (s.comment && s.comment.startsWith('AUTO_DELEGATION_ACTIVATED|')) {
+      const rest = s.comment.slice('AUTO_DELEGATION_ACTIVATED|'.length)
+      const sep = rest.indexOf('|')
+      const csvUsers = sep >= 0 ? rest.slice(0, sep) : rest
+      const users = csvUsers
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean)
+        .map((u) => directory.formatUserDisplay(u))
+        .join(', ')
+      if (users) return users
+    }
+    return t('workflow_flow.system_auto_delegation')
+  }
   if (s.type === 'NOTIFY') {
     if (s.read_stats) {
       return t('workflow_flow.read_progress', {
@@ -144,7 +165,7 @@ function actorLabel(s: FlowDiagramStep): string {
 }
 
 function transitionSeverity(tr?: string): 'success' | 'danger' | 'secondary' | 'info' | 'warn' {
-  if (tr === 'APPROVED' || tr === 'VALIDATED') return 'success'
+  if (tr === 'APPROVED' || tr === 'VALIDATED' || tr === 'ACTIVATED') return 'success'
   if (tr === 'NOTIFIED') return 'info'
   if (tr === 'REJECTED') return 'danger'
   if (tr === 'SKIPPED' || tr === 'CANCELLED') return 'secondary'
@@ -221,7 +242,7 @@ function renderComment(comment?: string): string {
             </div>
             <div class="fd-node-name">{{ s.name }}</div>
             <div class="fd-node-actor" :title="actorLabel(s)">
-              <i :class="s.type === 'NOTIFY' ? 'pi pi-eye' : (s.target?.type === 'GROUP' && !s.validator_username ? 'pi pi-users' : 'pi pi-user')" />
+              <i :class="s.type === 'ACTIVATE_DELEGATION' ? 'pi pi-bolt' : (s.type === 'NOTIFY' ? 'pi pi-eye' : (s.target?.type === 'GROUP' && !s.validator_username ? 'pi pi-users' : 'pi pi-user'))" />
               <span class="fd-node-actor-text">{{ actorLabel(s) }}</span>
             </div>
             <div v-if="mode === 'runtime'" class="fd-node-foot">
@@ -263,7 +284,7 @@ function renderComment(comment?: string): string {
           <span class="fd-detail-label">{{ t('workflow_center.detail_target') }}</span>
           <span>{{ targetLabel(selectedStep) }}</span>
         </div>
-        <div v-if="selectedStep.type !== 'NOTIFY'" class="fd-detail-row">
+        <div v-if="selectedStep.type !== 'NOTIFY' && selectedStep.type !== 'ACTIVATE_DELEGATION'" class="fd-detail-row">
           <span class="fd-detail-label">{{ t('workflow_center.detail_reviewer') }}</span>
           <span>
             {{ selectedStep.validator_username
@@ -421,6 +442,13 @@ function renderComment(comment?: string): string {
   border-color: #0284c7;
   border-style: dashed;
   background: rgba(2, 132, 199, 0.07);
+}
+
+.fd-node-delegation,
+.fd-node-delegation-design {
+  border-color: #0d9488;
+  border-style: dashed;
+  background: rgba(13, 148, 136, 0.08);
 }
 
 .fd-node-current {
@@ -651,6 +679,14 @@ function renderComment(comment?: string): string {
 :global(html.dark-mode) .fd-wrapper .fd-node-notify-design {
   background: #0c2e45;
   border-color: #38bdf8;
+}
+
+.fd-wrapper.fd-dark .fd-node-delegation,
+.fd-wrapper.fd-dark .fd-node-delegation-design,
+:global(html.dark-mode) .fd-wrapper .fd-node-delegation,
+:global(html.dark-mode) .fd-wrapper .fd-node-delegation-design {
+  background: #0d2f2d;
+  border-color: #2dd4bf;
 }
 
 .fd-wrapper.fd-dark .fd-node-current,

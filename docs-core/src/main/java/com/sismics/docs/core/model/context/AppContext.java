@@ -235,10 +235,15 @@ public class AppContext {
      *
      * @return Application context
      */
-    public static AppContext getInstance() {
+    public static synchronized AppContext getInstance() {
         if (instance == null) {
             instance = new AppContext();
-            instance.startUp();
+            try {
+                instance.startUp();
+            } catch (RuntimeException | Error e) {
+                instance = null;
+                throw e;
+            }
         }
         return instance;
     }
@@ -385,6 +390,11 @@ public class AppContext {
 
         if (webhookDeliveryService != null) {
             webhookDeliveryService.stopAsync();
+            try {
+                webhookDeliveryService.awaitTerminated();
+            } catch (Exception e) {
+                log.warn("Error awaiting webhook delivery service termination", e);
+            }
         }
 
         if (notificationCleanupService != null) {

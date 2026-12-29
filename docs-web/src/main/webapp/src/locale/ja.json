@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "ランダム生成",
         "webhook_api_only": "外部 API から起票された申請のみ Webhook を送信する",
         "webhook_help": "承認イベント後に署名付きJSONスナップショットを非同期送信します（失敗時は10秒/60秒/300秒で最大3回自動再送）。",
-        "type_notify": "通知"
+        "type_notify": "通知",
+        "type_activate_delegation": "職務代理の自動有効化",
+        "delegation_need_prior_approval": "このシステムステップは第1ステップに配置できません。前に少なくとも1つの「確認」または「承認」ステップが必要です。",
+        "delegation_step_hint": "前の承認ステップが完了すると、紐付けた期間フィールドに基づき起票者の事前登録済み代理人を自動で有効化・期間上書きします。該当代理人が未設定（または指定者がリスト外）の場合は自動スキップされ、新規代理関係は作成されません。",
+        "delegation_date_field_label": "代理期間フィールド（日付範囲／日時範囲）",
+        "delegation_date_field_placeholder": "申請フォームまたは前ステップの日付範囲フィールドを選択",
+        "delegation_date_field_empty": "先にフォームへ「日付範囲」または「日時範囲」フィールドを1つ以上追加してください。",
+        "delegation_user_field_label": "対象代理人フィールド（任意・ユーザー選択）",
+        "delegation_user_field_hint": "未指定の場合は起票者の事前登録済み代理人すべてを有効化します。指定した場合はそのユーザーのみ有効化します（事前登録済みである必要があります）。",
+        "delegation_user_all": "（事前登録済みのすべての代理人）"
       },
       "export_json": "JSON エクスポート",
       "import_json": "JSON インポート",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "確認",
     "APPROVE": "承認",
-    "NOTIFY": "通知"
+    "NOTIFY": "通知",
+    "ACTIVATE_DELEGATION": "代理自動有効化"
   },
   "workflow_transition": {
     "APPROVED": "承認済み",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "確認済み",
     "CANCELLED": "キャンセル",
     "SKIPPED": "スキップ",
-    "NOTIFIED": "通知済み"
+    "NOTIFIED": "通知済み",
+    "ACTIVATED": "代理有効化済"
   },
   "validation": {
     "required": "必須項目です",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "ワークフロー削除",
     "delete_route_confirm_title": "このワークフローを削除しますか？",
     "delete_route_confirm_message": "この操作によりワークフローと承認履歴が削除されます（元の文書は保持されます）。続行しますか？",
-    "delete_route_success": "ワークフローを削除しました"
+    "delete_route_success": "ワークフローを削除しました",
+    "status_activated": "代理有効化済",
+    "auto_del_activated": "代理人を自動有効化しました：{users}（{period}）",
+    "auto_del_skipped_no_delegate": "自動スキップ（起票者に有効な代理人が設定されていません）",
+    "auto_del_skipped_not_listed": "自動スキップ（指定された {user} は事前登録済みの代理人ではありません）",
+    "auto_del_skipped_no_date": "自動スキップ（有効な代理期間が入力されていません）",
+    "auto_del_skipped_admin": "自動スキップ（管理者または無効アカウントは対象外）"
   },
   "workflow_form": {
     "init_fields_title": "開始フォーム項目（任意）",
@@ -2202,7 +2219,8 @@
     "waiting": "待機中",
     "read": "既読",
     "unread": "未読",
-    "read_progress": "既読 {read}/{total}"
+    "read_progress": "既読 {read}/{total}",
+    "system_auto_delegation": "システム自動（起票者の代理人）"
   },
   "notifications": {
     "title": "通知",

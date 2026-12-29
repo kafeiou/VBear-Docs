@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Ειδοποίηση"
+        "type_notify": "Ειδοποίηση",
+        "type_activate_delegation": "Αυτόματη ενεργοποίηση αναπλήρωσης",
+        "delegation_need_prior_approval": "Αυτό το βήμα συστήματος δεν μπορεί να είναι το Βήμα 1. Απαιτείται τουλάχιστον ένα προηγούμενο βήμα ελέγχου ή έγκρισης.",
+        "delegation_step_hint": "Μετά την έγκριση των προηγούμενων βημάτων, το σύστημα ενεργοποιεί αυτόματα τους προκαθορισμένους αναπληρωτές του αιτούντος και ενημερώνει την περίοδο. Αν δεν υπάρχει αναπληρωτής, παραλείπεται με σημείωση.",
+        "delegation_date_field_label": "Συνδεδεμένο πεδίο περιόδου (Εύρος ημερομηνιών / ημερομηνίας-ώρας)",
+        "delegation_date_field_placeholder": "Επιλέξτε πεδίο εύρους ημερομηνιών",
+        "delegation_date_field_empty": "Προσθέστε πρώτα τουλάχιστον ένα πεδίο Εύρους ημερομηνιών ή Ημερομηνίας-ώρας.",
+        "delegation_user_field_label": "Πεδίο συγκεκριμένου αναπληρωτή (Προαιρετικό, Επιλογή χρήστη)",
+        "delegation_user_field_hint": "Αφήστε κενό για ενεργοποίηση όλων των προκαθορισμένων αναπληρωτών· επιλέξτε πεδίο χρήστη για ενεργοποίηση μόνο αυτού του ατόμου (αν είναι ήδη στη λίστα).",
+        "delegation_user_all": "(Όλοι οι προκαθορισμένοι αναπληρωτές)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Επαλήθευση",
     "APPROVE": "Αποδοχή",
-    "NOTIFY": "Ειδοποίηση"
+    "NOTIFY": "Ειδοποίηση",
+    "ACTIVATE_DELEGATION": "Αυτόματη ανάθεση"
   },
   "workflow_transition": {
     "APPROVED": "Εγκρίθηκε",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Επαληθεύτηκε",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Ειδοποιήθηκε"
+    "NOTIFIED": "Ειδοποιήθηκε",
+    "ACTIVATED": "Ανάθεση ενεργοποιήθηκε"
   },
   "validation": {
     "required": "Απαιτείται",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Διαγραφή ροής",
     "delete_route_confirm_title": "Διαγραφή αυτής της ροής;",
     "delete_route_confirm_message": "Θα αφαιρεθεί η ροή και το ιστορικό έγκρισης (το αρχικό έγγραφο θα διατηρηθεί). Συνέχεια;",
-    "delete_route_success": "Η ροή διαγράφηκε"
+    "delete_route_success": "Η ροή διαγράφηκε",
+    "status_activated": "Ανάθεση ενεργοποιήθηκε",
+    "auto_del_activated": "Αυτόματη ενεργοποίηση αναπληρωτή(-ών): {users} ({period})",
+    "auto_del_skipped_no_delegate": "Αυτόματη παράλειψη (δεν έχουν οριστεί αναπληρωτές)",
+    "auto_del_skipped_not_listed": "Αυτόματη παράλειψη (ο χρήστης {user} δεν είναι προκαθορισμένος αναπληρωτής)",
+    "auto_del_skipped_no_date": "Αυτόματη παράλειψη (δεν δόθηκε έγκυρο διάστημα ημερομηνιών)",
+    "auto_del_skipped_admin": "Αυτόματη παράλειψη (διαχειριστές ή ανενεργοί λογαριασμοί δεν ισχύουν)"
   },
   "workflow_form": {
     "init_fields_title": "Πεδία φόρμας έναρξης (προαιρετικό)",
@@ -2202,7 +2219,8 @@
     "waiting": "Αναμονή",
     "read": "Αναγνώστηκε",
     "unread": "Μη αναγνωσμένο",
-    "read_progress": "Αναγνώστηκαν {read}/{total}"
+    "read_progress": "Αναγνώστηκαν {read}/{total}",
+    "system_auto_delegation": "Σύστημα αυτόματα (Αναπληρωτές αιτούντος)"
   },
   "notifications": {
     "title": "Ειδοποιήσεις",

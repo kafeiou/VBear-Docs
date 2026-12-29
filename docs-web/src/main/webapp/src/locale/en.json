@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Notify"
+        "type_notify": "Notify",
+        "type_activate_delegation": "Auto-Activate Delegation",
+        "delegation_need_prior_approval": "This system step cannot be placed at Step 1. At least one Validate or Approve step is required beforehand.",
+        "delegation_step_hint": "Once prior approval steps pass, the system automatically enables the initiator's pre-configured delegate(s) and overwrites the effective period from the bound date range field. If no valid delegate is configured (or the picked user is not in the list), this step is auto-skipped with a note and never creates new delegation rules.",
+        "delegation_date_field_label": "Bound Delegation Period Field (Date / DateTime Range)",
+        "delegation_date_field_placeholder": "Select a date range field from initiation or prior steps",
+        "delegation_date_field_empty": "Please add at least one Date Range or DateTime Range field in the form first.",
+        "delegation_user_field_label": "Bound Specific Delegate Field (Optional, User Picker)",
+        "delegation_user_field_hint": "Leave empty to activate all pre-configured delegates of the initiator; select a User Picker field to activate only that person (must already be in the initiator's delegate list).",
+        "delegation_user_all": "(All pre-configured delegates)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Validation",
     "APPROVE": "Approbation",
-    "NOTIFY": "Notify"
+    "NOTIFY": "Notify",
+    "ACTIVATE_DELEGATION": "Auto Delegation"
   },
   "workflow_transition": {
     "APPROVED": "Approved",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Validated",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Notified"
+    "NOTIFIED": "Notified",
+    "ACTIVATED": "Delegation Activated"
   },
   "validation": {
     "required": "Required",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Delete workflow",
     "delete_route_confirm_title": "Delete this workflow instance?",
     "delete_route_confirm_message": "This will remove the workflow and its approval history (the original document will be preserved). Continue?",
-    "delete_route_success": "Workflow deleted"
+    "delete_route_success": "Workflow deleted",
+    "status_activated": "Delegation Activated",
+    "auto_del_activated": "Auto-activated delegate(s): {users} ({period})",
+    "auto_del_skipped_no_delegate": "Auto-skipped (initiator has no configured delegate)",
+    "auto_del_skipped_not_listed": "Auto-skipped (specified user {user} is not in initiator's pre-configured delegates)",
+    "auto_del_skipped_no_date": "Auto-skipped (no valid delegation date range provided)",
+    "auto_del_skipped_admin": "Auto-skipped (administrators or inactive accounts are ineligible)"
   },
   "workflow_form": {
     "init_fields_title": "Initiation Form Fields (optional)",
@@ -2202,7 +2219,8 @@
     "waiting": "Waiting",
     "read": "Read",
     "unread": "Unread",
-    "read_progress": "Read {read}/{total}"
+    "read_progress": "Read {read}/{total}",
+    "system_auto_delegation": "System Auto (Initiator Delegates)"
   },
   "notifications": {
     "title": "Notifications",

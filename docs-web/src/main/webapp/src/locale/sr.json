@@ -1043,7 +1043,16 @@
         "webhook_generate_secret": "Generate Random Secret",
         "webhook_api_only": "Trigger webhook only for workflows started via External API",
         "webhook_help": "Sends signed JSON snapshots asynchronously with 3x automatic retry (10s / 60s / 300s). Webhook URL & secret are cleared when importing workflow JSON.",
-        "type_notify": "Обавештење"
+        "type_notify": "Обавештење",
+        "type_activate_delegation": "Аутоматска активација замене",
+        "delegation_need_prior_approval": "Овај системски корак не може бити Корак 1. Пре њега је потребан бар један корак провере или одобрења.",
+        "delegation_step_hint": "Након одобрења претходних корака, систем аутоматски укључује унапред подешене заменике подносиоца и ажурира период. Ако нема заменика, корак се прескаче уз напомену.",
+        "delegation_date_field_label": "Повезано поље периода (Опсег датума / датума и времена)",
+        "delegation_date_field_placeholder": "Изаберите поље опсега датума",
+        "delegation_date_field_empty": "Прво додајте бар једно поље Опсег датума или Датума и времена.",
+        "delegation_user_field_label": "Поље одређеног заменика (Опционо, Избор корисника)",
+        "delegation_user_field_hint": "Оставите празно да активирате све унапред подешене заменике; изаберите поље корисника да активирате само ту особу (ако је већ на листи).",
+        "delegation_user_all": "(Сви унапред подешени заменици)"
       },
       "export_json": "Export JSON",
       "import_json": "Import JSON",
@@ -1694,7 +1703,8 @@
   "workflow_type": {
     "VALIDATE": "Потврда",
     "APPROVE": "Одобрење",
-    "NOTIFY": "Обавештење"
+    "NOTIFY": "Обавештење",
+    "ACTIVATE_DELEGATION": "Ауто-замена"
   },
   "workflow_transition": {
     "APPROVED": "Одобрено",
@@ -1702,7 +1712,8 @@
     "VALIDATED": "Потврђено",
     "CANCELLED": "Cancelled",
     "SKIPPED": "Skipped",
-    "NOTIFIED": "Обавештено"
+    "NOTIFIED": "Обавештено",
+    "ACTIVATED": "Замена активирана"
   },
   "validation": {
     "required": "Обавезно",
@@ -1916,7 +1927,13 @@
     "btn_delete_route": "Обриши ток",
     "delete_route_confirm_title": "Обрисати овај ток посла?",
     "delete_route_confirm_message": "Ток и историја одобрења биће уклоњени (оригинални документ остаје сачуван). Наставити?",
-    "delete_route_success": "Ток посла је обрисан"
+    "delete_route_success": "Ток посла је обрисан",
+    "status_activated": "Замена активирана",
+    "auto_del_activated": "Аутоматски активиран(и) заменик(ци): {users} ({period})",
+    "auto_del_skipped_no_delegate": "Аутоматски прескочено (подносилац нема подешене заменике)",
+    "auto_del_skipped_not_listed": "Аутоматски прескочено ({user} није на листи унапред подешених заменика)",
+    "auto_del_skipped_no_date": "Аутоматски прескочено (није унет исправан опсег датума)",
+    "auto_del_skipped_admin": "Аутоматски прескочено (администратори и неактивни налози су изузети)"
   },
   "workflow_form": {
     "init_fields_title": "Поља почетног обрасца (опционо)",
@@ -2202,7 +2219,8 @@
     "waiting": "На чекању",
     "read": "Прочитано",
     "unread": "Непрочитано",
-    "read_progress": "Прочитано {read}/{total}"
+    "read_progress": "Прочитано {read}/{total}",
+    "system_auto_delegation": "Систем ауто (Заменици подносиоца)"
   },
   "notifications": {
     "title": "Обавештења",

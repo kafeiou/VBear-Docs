@@ -107,12 +107,17 @@ export interface StepTransitionAction {
 }
 
 export interface StepTransition {
-  name: 'VALIDATED' | 'APPROVED' | 'REJECTED' | 'NOTIFIED' | string
+  name: 'VALIDATED' | 'APPROVED' | 'REJECTED' | 'NOTIFIED' | 'ACTIVATED' | string
   actions: StepTransitionAction[]
 }
 
+export interface StepDelegationConfig {
+  date_range_field: string
+  delegate_user_field?: string
+}
+
 export interface RouteModelStep {
-  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY'
+  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | 'ACTIVATE_DELEGATION'
   name: string
   target: StepTargetConfig
   multi_mode?: 'PARALLEL' | 'SEQUENTIAL'
@@ -127,6 +132,7 @@ export interface RouteModelStep {
   step_condition?: StepCondition | null
   target_rules?: StepTargetRule[]
   form_fields?: WorkflowFormField[]
+  delegation_config?: StepDelegationConfig
   transitions?: StepTransition[]
 }
 
@@ -261,15 +267,15 @@ export interface NotifiedRouteItem {
 export interface RouteStepDetail {
   id: string
   name: string
-  type: 'VALIDATE' | 'APPROVE' | string
+  type: 'VALIDATE' | 'APPROVE' | 'NOTIFY' | 'ACTIVATE_DELEGATION' | string
   target: {
-    type: 'USER' | 'GROUP' | 'UNASSIGNED' | string
+    type: 'USER' | 'GROUP' | 'UNASSIGNED' | 'INITIATOR' | string
     name: string
   }
   validator_username?: string
   delegated_for_username?: string
   delegated_for_name?: string
-  transition?: 'APPROVED' | 'VALIDATED' | 'REJECTED' | 'CANCELLED' | 'SKIPPED' | string
+  transition?: 'APPROVED' | 'VALIDATED' | 'REJECTED' | 'CANCELLED' | 'SKIPPED' | 'NOTIFIED' | 'ACTIVATED' | string
   comment?: string
   end_date?: number
   can_reassign?: boolean

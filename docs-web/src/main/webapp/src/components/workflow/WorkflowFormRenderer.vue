@@ -117,7 +117,9 @@ function getSelectedUserTarget(key: string): SelectedTarget | null {
 }
 
 function onSelectUserPicker(key: string, target: SelectedTarget | null) {
-  setFieldVal(key, target?.name || '')
+  const nextName = target?.name || ''
+  if (String(data.value[key] || '') === nextName) return
+  setFieldVal(key, nextName)
 }
 
 function getTargetChips(key: string): TargetPickerChip[] {
