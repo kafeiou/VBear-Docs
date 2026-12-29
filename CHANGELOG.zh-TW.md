@@ -79,6 +79,9 @@
   - **本機倉庫佔用快取、防誤刪分級確認與清空紅警**：擴充 `GET /api/backup/restic/status` 回傳記憶體快取之本機倉庫磁碟佔用 `repo_size_bytes`（輪詢期間零磁碟走訪，於作業完成或手動重整時更新）、`prune_recommended`、`last_deleted_count`、`last_reclaimed_bytes` 與清理前後容量；前端提供僅限當前分頁之多選勾選（切換分頁／搜尋自動清空）、單顆輸入快照短 ID 確認、批次列清單輸入 `DELETE` 確認、刪光全部快照至 0 顆之醒目紅色警告，以及獨立「清理空間 (Prune)」按鈕並於完成橫幅回報實際釋放空間與前後大小。
 
 ### 修復 (Fixed)
+- **修復 CodeQL 安全性警訊 #60（`CWE-22` 路徑注入）與 #61（`CWE-614` 不安全 Cookie）（`FileResource.java`、`SecurityFilter.java`、`TokenBasedSecurityFilter.java`、`TestFileResource.java`、`TestDelegationResource.java`）**：
+  - **路徑正規化與根目錄邊界防呆（`CWE-22`，CodeQL `java/path-injection`）**：強化 `POST /api/file/{id}`（`FileResource.update`）於轉掛文件時僅採用資料庫查回之 `DocumentDto.getId()`（不直接寫入原始 `document_id` 表單值），並於檔案搬移改名段及補跑內容萃取／索引段（`Files.exists`）前加入以不可變儲存根目錄 `DirectoryUtil.getStorageDirectory(null)` 為基準的 `.toAbsolutePath().normalize().startsWith(...)` 雙重邊界驗證，越界即回 `403 Forbidden`。
+  - **補齊代理撤銷清除 Cookie 之 `Secure`／`HttpOnly` 屬性與撤銷交易即時提交（`CWE-614`，CodeQL `java/insecure-cookie`）**：為 `SecurityFilter.doFilter()` 於 `401 DelegationExpired` 送出之 `MaxAge=0` 清除用 `auth_token` Cookie 補上 `setHttpOnly(true)` 與 `setSecure(true)`，並於 `TokenBasedSecurityFilter.handleExpiredToken()` 補上 `TransactionUtil.commit()`，確保撤銷／過期 Token 之刪除不會因 `RequestContextFilter` 的 `4xx` 交易回滾而還原（杜絕純 HTTP 內網環境觸發重複 `401` 迴圈）。
 - **限制檔案歷史版本檢視與舊版存取須具備 `WRITE` 權限（`DocumentViewContent.vue`、`TagEditView.vue`、`FileResource.java`、`TagZipExportService.java`、`TestFileResource.java`）**：
   - 前端文件卡片與列表模式在 `!document.writable` 時隱藏歷史版本（`pi-history`）按鈕並停用 `FileVersionsDialog`；標籤頁於 `!tag.writable` 時隱藏「下載含歷史版本 ZIP」選單選項。
   - 後端 `GET /api/file/{id}/versions` 與 `FileResource.checkFileAccessible()`（非最新歷史版本 `!file.isLatestVersion()`）強制檢核 **`PermType.WRITE`**（對唯讀使用者與公開分享連結一律回傳 `403 Forbidden`），且 `TagZipExportService` 即使帶入 `include_versions=true` 亦僅對具備 `WRITE` 權限的文件打包歷史版本。

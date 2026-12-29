@@ -13,6 +13,7 @@ import com.sismics.docs.core.model.jpa.ApiKey;
 import com.sismics.docs.core.model.jpa.AuthenticationToken;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.model.jpa.UserDelegation;
+import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.servlet.http.Cookie;
@@ -80,6 +81,7 @@ public class TokenBasedSecurityFilter extends SecurityFilter {
     private void handleExpiredToken(AuthenticationTokenDao dao, String authTokenID) {
         try {
             dao.delete(authTokenID);
+            TransactionUtil.commit();
         } catch (Exception e) {
             if (LOG.isErrorEnabled())
                 LOG.error(MessageFormat.format("Error deleting authentication token {0} ", authTokenID), e);
