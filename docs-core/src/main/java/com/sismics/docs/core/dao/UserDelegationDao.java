@@ -95,6 +95,26 @@ public class UserDelegationDao {
         return findDtoList("d.UDL_IDDELEGATE_C = :userId", delegateUserId);
     }
 
+    /**
+     * Lists all delegations across the entire system (for ADMIN global overview).
+     */
+    public List<UserDelegationDto> findAll() {
+        return findDtoList(null, null);
+    }
+
+    /**
+     * Finds all currently enabled delegations whose end_date has passed (matching status == EXPIRED).
+     */
+    public List<UserDelegation> findExpiredEnabled(Date now) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Date ref = now != null ? now : new Date();
+        TypedQuery<UserDelegation> q = em.createQuery(
+                "select d from UserDelegation d where d.enabled = true and d.endDate is not null and d.endDate < :now",
+                UserDelegation.class);
+        q.setParameter("now", ref);
+        return q.getResultList();
+    }
+
     @SuppressWarnings("unchecked")
     private List<UserDelegationDto> findDtoList(String whereClause, String userId) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
@@ -107,10 +127,12 @@ public class UserDelegationDao {
                 + " from T_USER_DELEGATION d "
                 + " join T_USER up on up.USE_ID_C = d.UDL_IDPRINCIPAL_C "
                 + " join T_USER ud on ud.USE_ID_C = d.UDL_IDDELEGATE_C "
-                + " where " + whereClause
+                + (whereClause != null ? (" where " + whereClause) : "")
                 + " order by d.UDL_CREATEDATE_D desc";
         Query q = em.createNativeQuery(sql);
-        q.setParameter("userId", userId);
+        if (whereClause != null) {
+            q.setParameter("userId", userId);
+        }
         List<Object[]> rows = q.getResultList();
         List<UserDelegationDto> result = new ArrayList<>(rows.size());
         for (Object[] o : rows) {

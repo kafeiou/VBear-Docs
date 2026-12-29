@@ -357,6 +357,10 @@ export async function setGroupViewAllMode(enabled: boolean): Promise<void> {
   await api.post('/app/group_view_all', toFormBody({ enabled }))
 }
 
+export async function setUserDelegationSelfManageMode(enabled: boolean): Promise<void> {
+  await api.post('/app/user_delegation_self_manage', toFormBody({ enabled }))
+}
+
 export async function lockFileEncryptMode(enabled: boolean): Promise<void> {
   await api.post('/app/file_encrypt', toFormBody({ enabled }))
 }

@@ -1,46 +1,88 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
+import Chip from 'primevue/chip'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
 import UserTargetPicker, { type SelectedTarget } from '@/components/UserTargetPicker.vue'
 import {
-  createDelegation,
+  adminBatchDelegations,
+  batchCreateDelegations,
   deleteDelegation,
+  listAllDelegationsForAdmin,
   listMyDelegations,
   updateDelegation,
   type DelegationStatus,
   type UserDelegationItem,
 } from '@/api/delegation'
+import { listUsers, type UserListItem } from '@/api/user'
+import { listGroups, type GroupItem } from '@/api/group'
+import { setUserDelegationSelfManageMode } from '@/api/settings'
 import { extractApiError } from '@/api/client'
 import { formatDateTime } from '@/utils/format'
+import {
+  buildOrgHierarchyIndex,
+  getUserOrgLabel,
+  userMatchesOrgFilter,
+} from '@/utils/orgTree'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useDirectoryStore } from '@/stores/directory'
 import { useWorkspaceStore } from '@/stores/workspace'
+
+const PAGE_SIZE = 20
 
 const { t } = useI18n()
 const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
+const appStore = useAppStore()
 const authStore = useAuthStore()
+const directory = useDirectoryStore()
 const workspaceStore = useWorkspaceStore()
 
 const loading = ref(false)
 const saving = ref(false)
 const switching = ref(false)
+const batchBusy = ref(false)
+const selfManageSaving = ref(false)
+const selfManageEnabled = ref(false)
 const maxDelegates = ref(10)
+
+// Standard user / Impersonated user state
 const outgoing = ref<UserDelegationItem[]>([])
 const incoming = ref<UserDelegationItem[]>([])
 
+// Admin global overview state
+const adminAll = ref<UserDelegationItem[]>([])
+const adminExpiredCount = ref(0)
+const adminSearch = ref('')
+const adminStatusFilter = ref<'ALL' | DelegationStatus>('ALL')
+const adminOrgFilter = ref('ALL')
+const adminPage = ref(1)
+const selectedIds = ref<string[]>([])
+
+// Shared org & user index for department filtering & display
+const allUsers = ref<UserListItem[]>([])
+const allGroups = ref<GroupItem[]>([])
+
+// Create / Edit Dialog state
 const dialogVisible = ref(false)
 const editingItem = ref<UserDelegationItem | null>(null)
+const dialogPrincipal = ref<SelectedTarget | null>(null)
+const dialogPrincipalOrgFilter = ref('ALL')
+const dialogDelegateOrgFilter = ref('ALL')
 const pickedDelegate = ref<SelectedTarget | null>(null)
+const selectedDelegates = ref<SelectedTarget[]>([])
 const form = reactive({
   enabled: true,
   start_local: '',
@@ -48,18 +90,165 @@ const form = reactive({
   note: '',
 })
 
-const canEditOutgoing = computed(
-  () => !authStore.isAdmin && !authStore.isDelegating && !authStore.isImpersonating,
+const isAdminOverviewMode = computed(
+  () => authStore.isAdmin && !authStore.isImpersonating && !authStore.isDelegating,
 )
 
-const excludeUsernames = computed(() => {
+// Allow Admin Impersonating that user, or standard user when global self-manage toggle is enabled;
+// strictly read-only while acting as a delegate (anti-chain).
+const canEditOutgoing = computed(
+  () => !authStore.isAdmin && !authStore.isDelegating && (authStore.isImpersonating || selfManageEnabled.value),
+)
+
+const userMapByUsername = computed(() => {
+  const m = new Map<string, UserListItem>()
+  for (const u of allUsers.value) {
+    m.set(u.username, u)
+  }
+  return m
+})
+
+const orgIndex = computed(() =>
+  buildOrgHierarchyIndex(allGroups.value, (name, map) =>
+    directory.formatGroupDisplay(name, map),
+  ),
+)
+
+const orgFilterOptions = computed(() => [
+  { value: 'ALL', label: t('delegation.org_filter_all') },
+  ...orgIndex.value.orgFilterOptions.map((o) => ({ value: o.id, label: o.label })),
+])
+
+const statusFilterOptions = computed(() => [
+  { value: 'ALL', label: t('delegation.status_filter_all') },
+  { value: 'ACTIVE', label: t('delegation.status_active') },
+  { value: 'SCHEDULED', label: t('delegation.status_scheduled') },
+  { value: 'DISABLED', label: t('delegation.status_disabled') },
+  { value: 'EXPIRED', label: t('delegation.status_expired') },
+])
+
+function getOrgLabelForUsername(username: string): string {
+  const u = userMapByUsername.value.get(username)
+  if (!u) return ''
+  return getUserOrgLabel(u, orgIndex.value)
+}
+
+// Effective principal username in Add Dialog
+const activeDialogPrincipalUsername = computed(() => {
+  if (isAdminOverviewMode.value) {
+    return dialogPrincipal.value?.name || ''
+  }
+  return authStore.user.username || ''
+})
+
+// Existing delegate usernames for the currently targeted principal
+const existingDelegatesForPrincipal = computed(() => {
+  const pUser = activeDialogPrincipalUsername.value
+  const list = isAdminOverviewMode.value
+    ? adminAll.value.filter((d) => d.principal_username === pUser)
+    : outgoing.value
+  return list.map((d) => d.delegate_username)
+})
+
+const remainingSlotsForPrincipal = computed(() => {
+  if (isAdminOverviewMode.value && !activeDialogPrincipalUsername.value) {
+    return maxDelegates.value
+  }
+  const used = existingDelegatesForPrincipal.value.length + selectedDelegates.value.length
+  return Math.max(0, maxDelegates.value - used)
+})
+
+const principalExcludeUsernames = computed(() => ['admin', 'guest'])
+
+const delegateExcludeUsernames = computed(() => {
   const set = new Set<string>(['admin', 'guest'])
-  if (authStore.user.username) set.add(authStore.user.username)
-  for (const item of outgoing.value) {
-    set.add(item.delegate_username)
+  if (activeDialogPrincipalUsername.value) {
+    set.add(activeDialogPrincipalUsername.value)
+  }
+  for (const uname of existingDelegatesForPrincipal.value) {
+    set.add(uname)
+  }
+  for (const picked of selectedDelegates.value) {
+    set.add(picked.name)
   }
   return Array.from(set)
 })
+
+// Admin filtered + paginated list
+const filteredAdminList = computed(() => {
+  const q = adminSearch.value.trim().toLowerCase()
+  const statusF = adminStatusFilter.value
+  const orgF = adminOrgFilter.value
+  return adminAll.value.filter((item) => {
+    if (statusF !== 'ALL' && item.status !== statusF) return false
+    if (orgF !== 'ALL') {
+      const pu = userMapByUsername.value.get(item.principal_username)
+      const du = userMapByUsername.value.get(item.delegate_username)
+      const pMatch = pu ? userMatchesOrgFilter(pu, orgF, orgIndex.value) : false
+      const dMatch = du ? userMatchesOrgFilter(du, orgF, orgIndex.value) : false
+      if (!pMatch && !dMatch) return false
+    }
+    if (q) {
+      const pOrg = getOrgLabelForUsername(item.principal_username)
+      const dOrg = getOrgLabelForUsername(item.delegate_username)
+      const hay = [
+        item.principal_username,
+        item.principal_name,
+        pOrg,
+        item.delegate_username,
+        item.delegate_name,
+        dOrg,
+        item.note || '',
+      ]
+        .join(' ')
+        .toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+})
+
+const adminTotalPages = computed(() =>
+  Math.max(1, Math.ceil(filteredAdminList.value.length / PAGE_SIZE)),
+)
+
+const pagedAdminList = computed(() => {
+  const safePage = Math.min(Math.max(1, adminPage.value), adminTotalPages.value)
+  const start = (safePage - 1) * PAGE_SIZE
+  return filteredAdminList.value.slice(start, start + PAGE_SIZE)
+})
+
+const allPageSelected = computed(() => {
+  if (pagedAdminList.value.length === 0) return false
+  const set = new Set(selectedIds.value)
+  return pagedAdminList.value.every((item) => set.has(item.id))
+})
+
+watch([adminSearch, adminStatusFilter, adminOrgFilter], () => {
+  adminPage.value = 1
+})
+
+watch(dialogPrincipal, () => {
+  // Clear already-picked delegates when principal changes to avoid self/duplicate confusion
+  selectedDelegates.value = []
+  pickedDelegate.value = null
+})
+
+function toggleSelectAllOnPage(checked: boolean) {
+  const set = new Set(selectedIds.value)
+  for (const item of pagedAdminList.value) {
+    if (checked) set.add(item.id)
+    else set.delete(item.id)
+  }
+  selectedIds.value = Array.from(set)
+}
+
+function toggleRowSelected(id: string, checked: boolean) {
+  const set = new Set(selectedIds.value)
+  if (checked) set.add(id)
+  else set.delete(id)
+  selectedIds.value = Array.from(set)
+}
 
 function toLocalDateTimeInput(ts: number | null | undefined): string {
   if (!ts) return ''
@@ -98,13 +287,37 @@ function formatWindow(item: UserDelegationItem): string {
   return t('delegation.window_until', { date: formatDateTime(item.end_date!) })
 }
 
+async function loadDirectoryMetadata() {
+  try {
+    const [users, groups] = await Promise.all([
+      listUsers(1, true).catch(() => []),
+      listGroups(1, true, true).catch(() => []),
+    ])
+    allUsers.value = users
+    allGroups.value = groups
+  } catch {
+    // Non-fatal; department labels gracefully degrade to empty
+  }
+}
+
 async function loadData() {
   loading.value = true
   try {
-    const res = await listMyDelegations()
-    maxDelegates.value = res.max_delegates || 10
-    outgoing.value = res.outgoing ?? []
-    incoming.value = res.incoming ?? []
+    if (isAdminOverviewMode.value) {
+      const res = await listAllDelegationsForAdmin()
+      maxDelegates.value = res.max_delegates || 10
+      selfManageEnabled.value = Boolean(res.self_manage_enabled)
+      adminAll.value = res.delegations ?? []
+      adminExpiredCount.value = res.expired_count ?? 0
+      const validIds = new Set(adminAll.value.map((d) => d.id))
+      selectedIds.value = selectedIds.value.filter((id) => validIds.has(id))
+    } else {
+      const res = await listMyDelegations()
+      maxDelegates.value = res.max_delegates || 10
+      selfManageEnabled.value = Boolean(res.self_manage_enabled)
+      outgoing.value = res.outgoing ?? []
+      incoming.value = res.incoming ?? []
+    }
   } catch (err) {
     toast.add({
       severity: 'error',
@@ -119,7 +332,11 @@ async function loadData() {
 
 function openCreateDialog() {
   editingItem.value = null
+  dialogPrincipal.value = null
+  dialogPrincipalOrgFilter.value = 'ALL'
+  dialogDelegateOrgFilter.value = 'ALL'
   pickedDelegate.value = null
+  selectedDelegates.value = []
   form.enabled = true
   form.start_local = ''
   form.end_local = ''
@@ -129,16 +346,43 @@ function openCreateDialog() {
 
 function openEditDialog(item: UserDelegationItem) {
   editingItem.value = item
+  dialogPrincipal.value = {
+    type: 'USER',
+    name: item.principal_username,
+    label: item.principal_name ? `${item.principal_name} (${item.principal_username})` : item.principal_username,
+  }
   pickedDelegate.value = {
     type: 'USER',
     name: item.delegate_username,
     label: item.delegate_name ? `${item.delegate_name} (${item.delegate_username})` : item.delegate_username,
   }
+  selectedDelegates.value = []
   form.enabled = item.enabled
   form.start_local = toLocalDateTimeInput(item.start_date)
   form.end_local = toLocalDateTimeInput(item.end_date)
   form.note = item.note || ''
   dialogVisible.value = true
+}
+
+function onSelectMultiDelegate(target: SelectedTarget) {
+  if (!target?.name) return
+  if (selectedDelegates.value.some((d) => d.name === target.name)) return
+  const existingCount = existingDelegatesForPrincipal.value.length
+  if (existingCount + selectedDelegates.value.length >= maxDelegates.value) {
+    const remaining = Math.max(0, maxDelegates.value - existingCount)
+    toast.add({
+      severity: 'warn',
+      summary: t('delegation.title'),
+      detail: t('delegation.limit_exceeded_hint', { max: maxDelegates.value, remaining }),
+      life: 4000,
+    })
+    return
+  }
+  selectedDelegates.value.push(target)
+}
+
+function removeSelectedDelegate(username: string) {
+  selectedDelegates.value = selectedDelegates.value.filter((d) => d.name !== username)
 }
 
 async function saveDialog() {
@@ -164,8 +408,28 @@ async function saveDialog() {
         end_date: endMs,
         note: form.note.trim(),
       })
+      dialogVisible.value = false
+      toast.add({
+        severity: 'success',
+        summary: t('delegation.title'),
+        detail: t('delegation.saved_success'),
+        life: 3000,
+      })
     } else {
-      if (!pickedDelegate.value?.name) {
+      if (isAdminOverviewMode.value && !dialogPrincipal.value?.name) {
+        toast.add({
+          severity: 'warn',
+          summary: t('delegation.title'),
+          detail: t('delegation.select_principal_required'),
+          life: 4000,
+        })
+        return
+      }
+      const names = selectedDelegates.value.map((d) => d.name)
+      if (pickedDelegate.value?.name && !names.includes(pickedDelegate.value.name)) {
+        names.push(pickedDelegate.value.name)
+      }
+      if (names.length === 0) {
         toast.add({
           severity: 'warn',
           summary: t('delegation.title'),
@@ -174,21 +438,24 @@ async function saveDialog() {
         })
         return
       }
-      await createDelegation({
-        delegate_username: pickedDelegate.value.name,
+      const res = await batchCreateDelegations({
+        principal_username: isAdminOverviewMode.value ? dialogPrincipal.value?.name : undefined,
+        delegate_usernames: names,
         enabled: form.enabled,
         start_date: startMs,
         end_date: endMs,
         note: form.note.trim(),
       })
+      dialogVisible.value = false
+      toast.add({
+        severity: 'success',
+        summary: t('delegation.title'),
+        detail: res.skipped_count > 0
+          ? t('delegation.batch_created_with_skipped', { created: res.created_count, skipped: res.skipped_count })
+          : t('delegation.batch_created_summary', { created: res.created_count }),
+        life: 3500,
+      })
     }
-    dialogVisible.value = false
-    toast.add({
-      severity: 'success',
-      summary: t('delegation.title'),
-      detail: t('delegation.saved_success'),
-      life: 3000,
-    })
     await loadData()
   } catch (err) {
     toast.add({
@@ -202,8 +469,37 @@ async function saveDialog() {
   }
 }
 
+async function onToggleSelfManage(nextVal: boolean) {
+  if (selfManageSaving.value) return
+  const prev = selfManageEnabled.value
+  selfManageEnabled.value = nextVal
+  selfManageSaving.value = true
+  try {
+    await setUserDelegationSelfManageMode(nextVal)
+    await appStore.refresh()
+    toast.add({
+      severity: 'success',
+      summary: t('settings.config.title_delegation_self_manage'),
+      detail: nextVal
+        ? t('settings.config.status_allowed')
+        : t('settings.config.status_not_allowed'),
+      life: 3000,
+    })
+  } catch (err) {
+    selfManageEnabled.value = prev
+    toast.add({
+      severity: 'error',
+      summary: t('settings.config.title_delegation_self_manage'),
+      detail: extractApiError(err).message,
+      life: 4000,
+    })
+  } finally {
+    selfManageSaving.value = false
+  }
+}
+
 async function onToggleEnabled(item: UserDelegationItem, nextVal: boolean) {
-  if (!canEditOutgoing.value) return
+  if (!isAdminOverviewMode.value && !canEditOutgoing.value) return
   const prev = item.enabled
   item.enabled = nextVal
   try {
@@ -251,6 +547,52 @@ function onDelete(item: UserDelegationItem) {
   })
 }
 
+function onAdminBatch(action: 'DISABLE' | 'DELETE' | 'PURGE_EXPIRED') {
+  if (batchBusy.value) return
+  if (action === 'PURGE_EXPIRED' && adminExpiredCount.value === 0) return
+  if ((action === 'DISABLE' || action === 'DELETE') && selectedIds.value.length === 0) return
+
+  const count = action === 'PURGE_EXPIRED' ? adminExpiredCount.value : selectedIds.value.length
+  const messageKey = action === 'PURGE_EXPIRED'
+    ? 'delegation.purge_expired_confirm'
+    : (action === 'DISABLE' ? 'delegation.batch_disable_confirm' : 'delegation.batch_delete_confirm')
+  const severity = action === 'DISABLE' ? 'warn' : 'danger'
+
+  confirm.require({
+    header: t('delegation.admin_overview_title'),
+    message: t(messageKey, { count }),
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { severity, label: t('ok') },
+    rejectProps: { severity: 'secondary', outlined: true, label: t('cancel') },
+    accept: async () => {
+      batchBusy.value = true
+      try {
+        const res = await adminBatchDelegations(
+          action,
+          action === 'PURGE_EXPIRED' ? undefined : selectedIds.value,
+        )
+        selectedIds.value = []
+        toast.add({
+          severity: 'success',
+          summary: t('delegation.admin_overview_title'),
+          detail: t('delegation.batch_action_success', { count: res.affected_count }),
+          life: 3500,
+        })
+        await loadData()
+      } catch (err) {
+        toast.add({
+          severity: 'error',
+          summary: t('delegation.admin_overview_title'),
+          detail: extractApiError(err).message,
+          life: 5000,
+        })
+      } finally {
+        batchBusy.value = false
+      }
+    },
+  })
+}
+
 async function onSwitchIntoPrincipal(item: UserDelegationItem) {
   if (switching.value || item.status !== 'ACTIVE') return
   switching.value = true
@@ -281,28 +623,242 @@ async function onSwitchIntoPrincipal(item: UserDelegationItem) {
 }
 
 onMounted(() => {
-  void loadData()
+  void Promise.all([loadDirectoryMetadata(), loadData()])
 })
 </script>
 
 <template>
   <div class="delegation-view" data-testid="settings-delegation-view">
-    <div class="view-header">
-      <div>
-        <h2>{{ t('delegation.title') }}</h2>
-        <p class="subtitle">{{ t('delegation.subtitle') }}</p>
+    <!-- ADMIN Organization-Wide Overview Mode -->
+    <template v-if="isAdminOverviewMode">
+      <div class="view-header">
+        <div>
+          <h2>{{ t('delegation.admin_overview_title') }}</h2>
+          <p class="subtitle">{{ t('delegation.admin_overview_subtitle') }}</p>
+        </div>
+        <div class="header-actions">
+          <label class="self-manage-pill" data-testid="admin-self-manage-toggle-wrap">
+            <span>{{ t('delegation.self_manage_switch_label') }}</span>
+            <ToggleSwitch
+              :model-value="selfManageEnabled"
+              :disabled="selfManageSaving"
+              data-testid="admin-self-manage-toggle"
+              @update:model-value="(v) => onToggleSelfManage(Boolean(v))"
+            />
+          </label>
+          <Button
+            icon="pi pi-plus"
+            size="small"
+            :label="t('delegation.add_btn')"
+            data-testid="admin-overview-add-btn"
+            @click="openCreateDialog"
+          />
+        </div>
       </div>
-    </div>
 
-    <Message v-if="authStore.isAdmin" severity="info" :closable="false" class="mb-12">
-      {{ t('delegation.admin_not_allowed_notice') }}
-    </Message>
+      <section class="panel-card" data-testid="admin-delegation-overview-section">
+        <div class="admin-toolbar">
+          <div class="admin-filters">
+            <InputText
+              v-model="adminSearch"
+              :placeholder="t('delegation.admin_search_placeholder')"
+              class="admin-search-input"
+              data-testid="admin-delegation-search"
+            />
+            <Select
+              v-model="adminStatusFilter"
+              :options="statusFilterOptions"
+              option-label="label"
+              option-value="value"
+              class="admin-filter-select"
+              data-testid="admin-delegation-status-filter"
+            />
+            <Select
+              v-model="adminOrgFilter"
+              :options="orgFilterOptions"
+              option-label="label"
+              option-value="value"
+              filter
+              class="admin-filter-select"
+              data-testid="admin-delegation-org-filter"
+            />
+          </div>
 
-    <Message v-else-if="authStore.isDelegating" severity="warn" :closable="false" class="mb-12">
-      {{ t('delegation.delegating_readonly_notice') }}
-    </Message>
+          <div class="admin-batch-bar">
+            <Button
+              v-if="selectedIds.length > 0"
+              icon="pi pi-ban"
+              size="small"
+              severity="warn"
+              outlined
+              :loading="batchBusy"
+              :label="t('delegation.batch_disable_btn', { count: selectedIds.length })"
+              data-testid="admin-batch-disable-btn"
+              @click="onAdminBatch('DISABLE')"
+            />
+            <Button
+              v-if="selectedIds.length > 0"
+              icon="pi pi-trash"
+              size="small"
+              severity="danger"
+              outlined
+              :loading="batchBusy"
+              :label="t('delegation.batch_delete_btn', { count: selectedIds.length })"
+              data-testid="admin-batch-delete-btn"
+              @click="onAdminBatch('DELETE')"
+            />
+            <Button
+              icon="pi pi-eraser"
+              size="small"
+              severity="secondary"
+              outlined
+              :disabled="adminExpiredCount === 0 || batchBusy"
+              :loading="batchBusy"
+              :label="t('delegation.purge_expired_btn', { count: adminExpiredCount })"
+              data-testid="admin-purge-expired-btn"
+              @click="onAdminBatch('PURGE_EXPIRED')"
+            />
+          </div>
+        </div>
 
-    <template v-if="!authStore.isAdmin">
+        <div class="panel-body">
+          <div v-if="loading" class="empty-state">{{ t('loading') }}</div>
+          <div v-else-if="filteredAdminList.length === 0" class="empty-state" data-testid="admin-delegation-empty">
+            {{ t('delegation.admin_empty') }}
+          </div>
+          <template v-else>
+            <table class="del-table">
+              <thead>
+                <tr>
+                  <th style="width: 36px;">
+                    <Checkbox
+                      :model-value="allPageSelected"
+                      binary
+                      data-testid="admin-delegation-select-all"
+                      @update:model-value="(v) => toggleSelectAllOnPage(Boolean(v))"
+                    />
+                  </th>
+                  <th>{{ t('delegation.col_principal') }}</th>
+                  <th>{{ t('delegation.col_delegate') }}</th>
+                  <th>{{ t('delegation.col_status') }}</th>
+                  <th>{{ t('delegation.col_window') }}</th>
+                  <th>{{ t('delegation.col_note') }}</th>
+                  <th>{{ t('delegation.col_enabled') }}</th>
+                  <th class="col-right">{{ t('trash.col_actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="item in pagedAdminList"
+                  :key="item.id"
+                  :data-testid="`admin-delegation-row-${item.principal_username}-${item.delegate_username}`"
+                >
+                  <td>
+                    <Checkbox
+                      :model-value="selectedIds.includes(item.id)"
+                      binary
+                      :data-testid="`admin-delegation-check-${item.principal_username}-${item.delegate_username}`"
+                      @update:model-value="(v) => toggleRowSelected(item.id, Boolean(v))"
+                    />
+                  </td>
+                  <td>
+                    <strong>{{ item.principal_name || item.principal_username }}</strong>
+                    <div class="muted">
+                      {{ item.principal_username }}
+                      <span v-if="getOrgLabelForUsername(item.principal_username)">
+                        · {{ getOrgLabelForUsername(item.principal_username) }}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <strong>{{ item.delegate_name || item.delegate_username }}</strong>
+                    <div class="muted">
+                      {{ item.delegate_username }}
+                      <span v-if="getOrgLabelForUsername(item.delegate_username)">
+                        · {{ getOrgLabelForUsername(item.delegate_username) }}
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <Tag :value="statusLabel(item.status)" :severity="statusSeverity(item.status)" />
+                  </td>
+                  <td>{{ formatWindow(item) }}</td>
+                  <td class="muted">{{ item.note || '-' }}</td>
+                  <td>
+                    <ToggleSwitch
+                      :model-value="item.enabled"
+                      @update:model-value="(v) => onToggleEnabled(item, Boolean(v))"
+                    />
+                  </td>
+                  <td class="col-right">
+                    <div class="actions-cell">
+                      <Button
+                        icon="pi pi-pencil"
+                        size="small"
+                        severity="secondary"
+                        text
+                        :title="t('edit')"
+                        @click="openEditDialog(item)"
+                      />
+                      <Button
+                        icon="pi pi-trash"
+                        size="small"
+                        severity="danger"
+                        text
+                        :title="t('delete')"
+                        @click="onDelete(item)"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div v-if="adminTotalPages > 1" class="admin-pager">
+              <Button
+                icon="pi pi-chevron-left"
+                size="small"
+                severity="secondary"
+                outlined
+                :disabled="adminPage <= 1"
+                @click="adminPage -= 1"
+              />
+              <span class="muted">{{ adminPage }} / {{ adminTotalPages }} ({{ filteredAdminList.length }})</span>
+              <Button
+                icon="pi pi-chevron-right"
+                size="small"
+                severity="secondary"
+                outlined
+                :disabled="adminPage >= adminTotalPages"
+                @click="adminPage += 1"
+              />
+            </div>
+          </template>
+        </div>
+      </section>
+    </template>
+
+    <!-- Standard User / Impersonated User / Delegating User Mode -->
+    <template v-else>
+      <div class="view-header">
+        <div>
+          <h2>{{ t('delegation.title') }}</h2>
+          <p class="subtitle">{{ t('delegation.subtitle') }}</p>
+        </div>
+      </div>
+
+      <Message v-if="authStore.isDelegating" severity="warn" :closable="false" class="mb-12">
+        {{ t('delegation.delegating_readonly_notice') }}
+      </Message>
+
+      <Message v-else-if="authStore.isImpersonating" severity="info" :closable="false" class="mb-12" data-testid="delegation-impersonating-notice">
+        {{ t('delegation.impersonating_edit_notice') }}
+      </Message>
+
+      <Message v-else-if="!selfManageEnabled" severity="info" :closable="false" class="mb-12" data-testid="delegation-self-manage-disabled-notice">
+        {{ t('delegation.self_manage_disabled_notice') }}
+      </Message>
+
       <!-- Outgoing Delegations (My Delegates) -->
       <section class="panel-card" data-testid="delegation-outgoing-section">
         <div class="panel-head">
@@ -346,7 +902,12 @@ onMounted(() => {
               >
                 <td>
                   <strong>{{ item.delegate_name || item.delegate_username }}</strong>
-                  <div class="muted">{{ item.delegate_username }}</div>
+                  <div class="muted">
+                    {{ item.delegate_username }}
+                    <span v-if="getOrgLabelForUsername(item.delegate_username)">
+                      · {{ getOrgLabelForUsername(item.delegate_username) }}
+                    </span>
+                  </div>
                 </td>
                 <td>
                   <Tag :value="statusLabel(item.status)" :severity="statusSeverity(item.status)" />
@@ -425,7 +986,12 @@ onMounted(() => {
               >
                 <td>
                   <strong>{{ item.principal_name || item.principal_username }}</strong>
-                  <div class="muted">{{ item.principal_username }}</div>
+                  <div class="muted">
+                    {{ item.principal_username }}
+                    <span v-if="getOrgLabelForUsername(item.principal_username)">
+                      · {{ getOrgLabelForUsername(item.principal_username) }}
+                    </span>
+                  </div>
                 </td>
                 <td>
                   <Tag :value="statusLabel(item.status)" :severity="statusSeverity(item.status)" />
@@ -451,25 +1017,84 @@ onMounted(() => {
       </section>
     </template>
 
-    <!-- Create / Edit Delegation Dialog -->
+    <!-- Create (Single / Multi-Select) / Edit Delegation Dialog -->
     <Dialog
       v-model:visible="dialogVisible"
       modal
       :header="editingItem ? t('delegation.edit_dialog_title') : t('delegation.add_dialog_title')"
-      :style="{ width: '480px', maxWidth: '94vw' }"
+      :style="{ width: '520px', maxWidth: '94vw' }"
       data-testid="delegation-dialog"
     >
       <div class="dialog-form">
+        <!-- Principal picker (Admin overview create mode only) -->
+        <div v-if="isAdminOverviewMode && !editingItem" class="field-row">
+          <label class="field-label">{{ t('delegation.col_principal') }}</label>
+          <Select
+            v-if="orgFilterOptions.length > 1"
+            v-model="dialogPrincipalOrgFilter"
+            :options="orgFilterOptions"
+            option-label="label"
+            option-value="value"
+            filter
+            :placeholder="t('delegation.org_filter_label')"
+            data-testid="delegation-principal-org-filter"
+          />
+          <UserTargetPicker
+            v-model="dialogPrincipal"
+            mode="user"
+            :org-filter="dialogPrincipalOrgFilter"
+            :exclude-names="principalExcludeUsernames"
+            :placeholder="t('delegation.principal_placeholder')"
+            data-testid="delegation-principal-picker"
+          />
+        </div>
+
+        <div v-else-if="isAdminOverviewMode && editingItem" class="field-row">
+          <label class="field-label">{{ t('delegation.col_principal') }}</label>
+          <div class="readonly-delegate">
+            <strong>{{ editingItem.principal_name || editingItem.principal_username }}</strong>
+            <span class="muted"> ({{ editingItem.principal_username }})</span>
+          </div>
+        </div>
+
+        <!-- Delegate picker (multi-select chips when creating, readonly when editing) -->
         <div class="field-row">
           <label class="field-label">{{ t('delegation.col_delegate') }}</label>
-          <UserTargetPicker
-            v-if="!editingItem"
-            v-model="pickedDelegate"
-            mode="user"
-            :exclude-names="excludeUsernames"
-            :placeholder="t('delegation.delegate_placeholder')"
-            data-testid="delegation-user-picker"
-          />
+          <template v-if="!editingItem">
+            <Select
+              v-if="orgFilterOptions.length > 1"
+              v-model="dialogDelegateOrgFilter"
+              :options="orgFilterOptions"
+              option-label="label"
+              option-value="value"
+              filter
+              :placeholder="t('delegation.org_filter_label')"
+              data-testid="delegation-delegate-org-filter"
+            />
+            <UserTargetPicker
+              v-model="pickedDelegate"
+              mode="user"
+              clear-on-select
+              :org-filter="dialogDelegateOrgFilter"
+              :exclude-names="delegateExcludeUsernames"
+              :disabled="isAdminOverviewMode && !dialogPrincipal"
+              :placeholder="t('delegation.delegate_placeholder')"
+              data-testid="delegation-user-picker"
+              @select="onSelectMultiDelegate"
+            />
+            <small class="help-text">
+              {{ t('delegation.multi_select_hint', { remaining: remainingSlotsForPrincipal }) }}
+            </small>
+            <div v-if="selectedDelegates.length > 0" class="selected-chips" data-testid="delegation-selected-chips">
+              <Chip
+                v-for="d in selectedDelegates"
+                :key="d.name"
+                :label="d.label"
+                removable
+                @remove="removeSelectedDelegate(d.name)"
+              />
+            </div>
+          </template>
           <div v-else class="readonly-delegate">
             <strong>{{ editingItem.delegate_name || editingItem.delegate_username }}</strong>
             <span class="muted"> ({{ editingItem.delegate_username }})</span>
@@ -560,6 +1185,34 @@ onMounted(() => {
   gap: 16px;
 }
 
+.view-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.self-manage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--fbv-border);
+  background: var(--fbv-surface);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .view-header h2 {
   margin: 0 0 4px;
   font-size: 1.25rem;
@@ -598,6 +1251,49 @@ onMounted(() => {
   gap: 8px;
   font-weight: 700;
   font-size: 0.95rem;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--fbv-surface-alt);
+  border-bottom: 1px solid var(--fbv-border);
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.admin-search-input {
+  min-width: 240px;
+  flex: 1;
+}
+
+.admin-filter-select {
+  min-width: 155px;
+}
+
+.admin-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .panel-body {
@@ -668,6 +1364,13 @@ onMounted(() => {
 .field-label {
   font-weight: 600;
   font-size: 0.88rem;
+}
+
+.selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 .date-input-wrap {

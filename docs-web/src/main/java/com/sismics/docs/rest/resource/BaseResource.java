@@ -219,11 +219,12 @@ public abstract class BaseResource {
     }
 
     /**
-     * Returns true if the current HTTP request uses an admin impersonation session cookie.
+     * Returns the impersonator user ID if the current HTTP request uses an admin impersonation session cookie,
+     * or null otherwise.
      */
-    protected boolean isCurrentRequestImpersonating() {
+    protected String getImpersonatorUserId() {
         if (request == null || request.getCookies() == null) {
-            return false;
+            return null;
         }
         String authTokenValue = null;
         for (jakarta.servlet.http.Cookie cookie : request.getCookies()) {
@@ -233,11 +234,21 @@ public abstract class BaseResource {
             }
         }
         if (Strings.isNullOrEmpty(authTokenValue)) {
-            return false;
+            return null;
         }
         com.sismics.docs.core.model.jpa.AuthenticationToken token =
                 new com.sismics.docs.core.dao.AuthenticationTokenDao().get(authTokenValue);
-        return token != null && !Strings.isNullOrEmpty(token.getImpersonatorUserId());
+        if (token != null && !Strings.isNullOrEmpty(token.getImpersonatorUserId())) {
+            return token.getImpersonatorUserId();
+        }
+        return null;
+    }
+
+    /**
+     * Returns true if the current HTTP request uses an admin impersonation session cookie.
+     */
+    protected boolean isCurrentRequestImpersonating() {
+        return !Strings.isNullOrEmpty(getImpersonatorUserId());
     }
 
     /**

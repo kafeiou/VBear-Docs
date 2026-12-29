@@ -27,10 +27,12 @@ export interface GroupSavePayload {
   display_names?: Record<string, string>
 }
 
-export async function listGroups(sortColumn = 1, asc = true): Promise<GroupItem[]> {
-  const { data } = await api.get<{ groups?: GroupItem[] }>('/group', {
-    params: { sort_column: sortColumn, asc },
-  })
+export async function listGroups(sortColumn = 1, asc = true, orgOnly = false): Promise<GroupItem[]> {
+  const params: Record<string, unknown> = { sort_column: sortColumn, asc }
+  if (orgOnly) {
+    params.org_only = true
+  }
+  const { data } = await api.get<{ groups?: GroupItem[] }>('/group', { params })
   return data?.groups ?? []
 }
 

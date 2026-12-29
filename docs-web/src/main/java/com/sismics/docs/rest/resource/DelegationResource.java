@@ -15,6 +15,7 @@ import com.sismics.docs.core.model.jpa.AuthenticationToken;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.model.jpa.UserDelegation;
 import com.sismics.docs.core.util.AuditLogUtil;
+import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
@@ -60,6 +61,7 @@ public class DelegationResource extends BaseResource {
                 .add("max_delegates", UserDelegationDao.MAX_DELEGATES_PER_PRINCIPAL)
                 .add("is_admin", hasBaseFunction(BaseFunction.ADMIN))
                 .add("is_delegating", isCurrentRequestDelegating())
+                .add("self_manage_enabled", ConfigUtil.canUserSelfManageDelegation())
                 .add("outgoing", buildDelegationArray(outgoing, now))
                 .add("incoming", buildDelegationArray(incoming, now));
         return Response.ok().entity(response.build()).build();
@@ -131,6 +133,237 @@ public class DelegationResource extends BaseResource {
     }
 
     /**
+     * ADMIN-only: lists all delegations across the entire system for global overview and management.
+     */
+    @GET
+    @Path("admin/all")
+    public Response listAllForAdmin() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+        checkNotDelegating();
+        checkNotImpersonating();
+
+        Date now = new Date();
+        List<UserDelegationDto> all = new UserDelegationDao().findAll();
+        int expiredCount = 0;
+        for (UserDelegationDto dto : all) {
+            if ("EXPIRED".equals(dto.computeStatus(now))) {
+                expiredCount++;
+            }
+        }
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("max_delegates", UserDelegationDao.MAX_DELEGATES_PER_PRINCIPAL)
+                .add("expired_count", expiredCount)
+                .add("self_manage_enabled", ConfigUtil.canUserSelfManageDelegation())
+                .add("delegations", buildDelegationArray(all, now))
+                .build()).build();
+    }
+
+    /**
+     * ADMIN-only: batch disable, batch delete, or purge all EXPIRED delegations across the system.
+     */
+    @POST
+    @Path("admin/batch")
+    public Response adminBatchAction(
+            @FormParam("action") String action,
+            @FormParam("id") List<String> ids) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+        checkNotDelegating();
+        checkNotImpersonating();
+        checkNotApiKeyForSensitiveAction();
+
+        ValidationUtil.validateRequired(action, "action");
+        String normalizedAction = action.trim().toUpperCase(java.util.Locale.ROOT);
+        UserDelegationDao dao = new UserDelegationDao();
+        AuthenticationTokenDao tokenDao = new AuthenticationTokenDao();
+        UserDao userDao = new UserDao();
+        String actorId = resolveAuditActorId();
+        int affected = 0;
+
+        if ("PURGE_EXPIRED".equals(normalizedAction)) {
+            Date now = new Date();
+            List<UserDelegation> expiredList = dao.findExpiredEnabled(now);
+            for (UserDelegation item : expiredList) {
+                tokenDao.deleteDelegationTokensForPair(item.getPrincipalUserId(), item.getDelegateUserId());
+                dao.delete(item.getId());
+                User principalUser = userDao.getById(item.getPrincipalUserId());
+                User delegateUser = userDao.getById(item.getDelegateUserId());
+                if (principalUser != null) {
+                    AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
+                            "Delegation deleted (expired purge): " + principalUser.getUsername() + " -> "
+                                    + (delegateUser != null ? delegateUser.getUsername() : item.getDelegateUserId()));
+                }
+                affected++;
+            }
+        } else if ("DISABLE".equals(normalizedAction) || "DELETE".equals(normalizedAction)) {
+            if (ids == null || ids.isEmpty()) {
+                throw new ClientException("ValidationError", "At least one delegation id is required");
+            }
+            java.util.Set<String> uniqueIds = new java.util.LinkedHashSet<>();
+            for (String rawId : ids) {
+                if (rawId != null && !rawId.trim().isEmpty()) {
+                    uniqueIds.add(rawId.trim());
+                }
+            }
+            for (String id : uniqueIds) {
+                UserDelegation existing = dao.getById(id);
+                if (existing == null) {
+                    continue;
+                }
+                User principalUser = userDao.getById(existing.getPrincipalUserId());
+                User delegateUser = userDao.getById(existing.getDelegateUserId());
+                String delegateName = delegateUser != null ? delegateUser.getUsername() : existing.getDelegateUserId();
+                if ("DISABLE".equals(normalizedAction)) {
+                    if (existing.isEnabled()) {
+                        existing.setEnabled(false);
+                        dao.update(existing);
+                        tokenDao.deleteDelegationTokensForPair(existing.getPrincipalUserId(), existing.getDelegateUserId());
+                        if (principalUser != null) {
+                            AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
+                                    "Delegation updated: " + principalUser.getUsername() + " -> " + delegateName
+                                            + " (enabled=false)");
+                        }
+                        affected++;
+                    }
+                } else {
+                    tokenDao.deleteDelegationTokensForPair(existing.getPrincipalUserId(), existing.getDelegateUserId());
+                    dao.delete(existing.getId());
+                    if (principalUser != null) {
+                        AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
+                                "Delegation deleted: " + principalUser.getUsername() + " -> " + delegateName);
+                    }
+                    affected++;
+                }
+            }
+        } else {
+            throw new ClientException("ValidationError", "Unsupported batch action: " + action);
+        }
+
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("affected_count", affected)
+                .build()).build();
+    }
+
+    /**
+     * Batch creates delegations for one principal and multiple delegate usernames (all-or-nothing cap check).
+     */
+    @POST
+    @Path("batch")
+    public Response batchCreate(
+            @FormParam("principal_username") String principalUsername,
+            @FormParam("delegate_username") List<String> delegateUsernames,
+            @FormParam("enabled") Boolean enabledParam,
+            @FormParam("start_date") String startDateStr,
+            @FormParam("end_date") String endDateStr,
+            @FormParam("note") String note) {
+        if (!authenticate() || principal.isGuest() || Constants.GUEST_USER_ID.equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        checkNotDelegating();
+        checkNotApiKeyForSensitiveAction();
+        checkCanManageDelegation();
+
+        if (delegateUsernames == null || delegateUsernames.isEmpty()) {
+            throw new ClientException("ValidationError", "At least one delegate_username is required");
+        }
+        note = ValidationUtil.validateLength(note, "note", 0, 200, true);
+        Date startDate = ValidationUtil.validateDate(startDateStr, "start_date", true);
+        Date endDate = ValidationUtil.validateDate(endDateStr, "end_date", true);
+        if (startDate != null && endDate != null && !startDate.before(endDate)) {
+            throw new ClientException("ValidationError", "start_date must be before end_date");
+        }
+
+        UserDao userDao = new UserDao();
+        User principalUser;
+        if (!Strings.isNullOrEmpty(principalUsername) && !principalUsername.trim().equalsIgnoreCase(principal.getName())) {
+            checkBaseFunction(BaseFunction.ADMIN);
+            principalUser = userDao.getActiveByUsername(principalUsername.trim());
+            if (principalUser == null || principalUser.getDisableDate() != null) {
+                throw new ClientException("UserNotFound", "Principal user not found or disabled");
+            }
+        } else {
+            principalUser = userDao.getById(principal.getId());
+            if (principalUser == null || principalUser.getDeleteDate() != null || principalUser.getDisableDate() != null) {
+                throw new ForbiddenClientException();
+            }
+        }
+        if (Constants.GUEST_USER_ID.equals(principalUser.getId()) || isUserAdmin(principalUser)) {
+            throw new ClientException("DelegationNotAllowed", "Administrators and guest accounts cannot participate in delegation");
+        }
+
+        java.util.Set<String> uniqueNames = new java.util.LinkedHashSet<>();
+        for (String raw : delegateUsernames) {
+            if (raw != null && !raw.trim().isEmpty()) {
+                uniqueNames.add(raw.trim());
+            }
+        }
+        if (uniqueNames.isEmpty()) {
+            throw new ClientException("ValidationError", "At least one delegate_username is required");
+        }
+
+        UserDelegationDao dao = new UserDelegationDao();
+        java.util.List<User> toCreate = new java.util.ArrayList<>();
+        int skippedCount = 0;
+        for (String dUsername : uniqueNames) {
+            User delegateUser = userDao.getActiveByUsername(dUsername);
+            if (delegateUser == null || delegateUser.getDisableDate() != null) {
+                throw new ClientException("UserNotFound", "Delegate user not found or disabled: " + dUsername);
+            }
+            if (Constants.GUEST_USER_ID.equals(delegateUser.getId()) || isUserAdmin(delegateUser)) {
+                throw new ClientException("DelegationNotAllowed", "Administrators and guest accounts cannot be assigned as delegates");
+            }
+            if (principalUser.getId().equals(delegateUser.getId())) {
+                throw new ClientException("DelegationNotAllowed", "Cannot assign yourself as your own delegate");
+            }
+            if (dao.findByPair(principalUser.getId(), delegateUser.getId()) != null) {
+                skippedCount++;
+                continue;
+            }
+            toCreate.add(delegateUser);
+        }
+
+        // All-or-nothing 10-delegate cap validation before writing any row
+        long existingCount = dao.countByPrincipalId(principalUser.getId());
+        if (existingCount + toCreate.size() > UserDelegationDao.MAX_DELEGATES_PER_PRINCIPAL) {
+            long remaining = Math.max(0L, UserDelegationDao.MAX_DELEGATES_PER_PRINCIPAL - existingCount);
+            throw new ClientException("DelegationLimitReached",
+                    "Maximum number of delegates reached (" + UserDelegationDao.MAX_DELEGATES_PER_PRINCIPAL
+                            + ", remaining slots: " + remaining + ")");
+        }
+
+        boolean enabled = enabledParam == null || enabledParam;
+        String actorId = resolveAuditActorId();
+        JsonArrayBuilder idsArr = Json.createArrayBuilder();
+        for (User delegateUser : toCreate) {
+            UserDelegation entity = new UserDelegation()
+                    .setPrincipalUserId(principalUser.getId())
+                    .setDelegateUserId(delegateUser.getId())
+                    .setEnabled(enabled)
+                    .setStartDate(startDate)
+                    .setEndDate(endDate)
+                    .setNote(StringUtils.stripToNull(note))
+                    .setCreatedBy(actorId);
+            String id = dao.create(entity);
+            idsArr.add(id);
+            AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
+                    "Delegation created: " + principalUser.getUsername() + " -> " + delegateUser.getUsername()
+                            + " (enabled=" + enabled + ")");
+        }
+
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("created_count", toCreate.size())
+                .add("skipped_count", skippedCount)
+                .add("ids", idsArr)
+                .build()).build();
+    }
+
+    /**
      * Creates a new user delegation (self or ADMIN on behalf of a non-admin user).
      */
     @POST
@@ -145,8 +378,8 @@ public class DelegationResource extends BaseResource {
             throw new ForbiddenClientException();
         }
         checkNotDelegating();
-        checkNotImpersonating();
         checkNotApiKeyForSensitiveAction();
+        checkCanManageDelegation();
 
         ValidationUtil.validateRequired(delegateUsername, "delegate_username");
         note = ValidationUtil.validateLength(note, "note", 0, 200, true);
@@ -197,6 +430,7 @@ public class DelegationResource extends BaseResource {
         }
 
         boolean enabled = enabledParam == null || enabledParam;
+        String actorId = resolveAuditActorId();
         UserDelegation entity = new UserDelegation()
                 .setPrincipalUserId(principalUser.getId())
                 .setDelegateUserId(delegateUser.getId())
@@ -204,10 +438,10 @@ public class DelegationResource extends BaseResource {
                 .setStartDate(startDate)
                 .setEndDate(endDate)
                 .setNote(StringUtils.stripToNull(note))
-                .setCreatedBy(principal.getId());
+                .setCreatedBy(actorId);
         String id = dao.create(entity);
 
-        AuditLogUtil.create(principalUser, AuditLogType.UPDATE, principal.getId(),
+        AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
                 "Delegation created: " + principalUser.getUsername() + " -> " + delegateUser.getUsername()
                         + " (enabled=" + enabled + ")");
 
@@ -232,8 +466,8 @@ public class DelegationResource extends BaseResource {
             throw new ForbiddenClientException();
         }
         checkNotDelegating();
-        checkNotImpersonating();
         checkNotApiKeyForSensitiveAction();
+        checkCanManageDelegation();
 
         UserDelegationDao dao = new UserDelegationDao();
         UserDelegation existing = dao.getById(id);
@@ -277,7 +511,7 @@ public class DelegationResource extends BaseResource {
         User principalUser = userDao.getById(existing.getPrincipalUserId());
         User delegateUser = userDao.getById(existing.getDelegateUserId());
         if (principalUser != null) {
-            AuditLogUtil.create(principalUser, AuditLogType.UPDATE, principal.getId(),
+            AuditLogUtil.create(principalUser, AuditLogType.UPDATE, resolveAuditActorId(),
                     "Delegation updated: " + principalUser.getUsername() + " -> "
                             + (delegateUser != null ? delegateUser.getUsername() : existing.getDelegateUserId())
                             + " (enabled=" + existing.isEnabled() + ")");
@@ -299,8 +533,8 @@ public class DelegationResource extends BaseResource {
             throw new ForbiddenClientException();
         }
         checkNotDelegating();
-        checkNotImpersonating();
         checkNotApiKeyForSensitiveAction();
+        checkCanManageDelegation();
 
         UserDelegationDao dao = new UserDelegationDao();
         UserDelegation existing = dao.getById(id);
@@ -320,7 +554,7 @@ public class DelegationResource extends BaseResource {
         User principalUser = userDao.getById(existing.getPrincipalUserId());
         User delegateUser = userDao.getById(existing.getDelegateUserId());
         if (principalUser != null) {
-            AuditLogUtil.create(principalUser, AuditLogType.UPDATE, principal.getId(),
+            AuditLogUtil.create(principalUser, AuditLogType.UPDATE, resolveAuditActorId(),
                     "Delegation deleted: " + principalUser.getUsername() + " -> "
                             + (delegateUser != null ? delegateUser.getUsername() : existing.getDelegateUserId()));
         }
@@ -519,5 +753,33 @@ public class DelegationResource extends BaseResource {
             b.addNull("end_date");
         }
         return b;
+    }
+
+    /**
+     * Resolves the real actor user ID for audit logs and createdBy:
+     * uses the impersonator admin ID when operating under Admin Impersonation, otherwise principal.getId().
+     */
+    private String resolveAuditActorId() {
+        String impersonatorId = getImpersonatorUserId();
+        return !Strings.isNullOrEmpty(impersonatorId) ? impersonatorId : principal.getId();
+    }
+
+    /**
+     * Enforces the global USER_DELEGATION_SELF_MANAGE toggle for standard users.
+     * Administrators (both direct and impersonating) are always allowed to manage delegations.
+     */
+    private void checkCanManageDelegation() {
+        if (hasBaseFunction(BaseFunction.ADMIN) || isCurrentRequestImpersonating()) {
+            return;
+        }
+        if (!ConfigUtil.canUserSelfManageDelegation()) {
+            throw new WebApplicationException(
+                    Response.status(Response.Status.FORBIDDEN)
+                            .entity(Json.createObjectBuilder()
+                                    .add("type", "DelegationSelfManageDisabled")
+                                    .add("message", "Self-management of user delegations is disabled by the administrator")
+                                    .build())
+                            .build());
+        }
     }
 }

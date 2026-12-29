@@ -452,7 +452,8 @@ public class GroupResource extends BaseResource {
     @GET
     public Response list(
             @QueryParam("sort_column") Integer sortColumn,
-            @QueryParam("asc") Boolean asc) {
+            @QueryParam("asc") Boolean asc,
+            @QueryParam("org_only") Boolean orgOnly) {
         if (!authenticate() || Constants.GUEST_USER_ID.equals(principal.getName())) {
             throw new ForbiddenClientException();
         }
@@ -462,15 +463,19 @@ public class GroupResource extends BaseResource {
 
         GroupDao groupDao = new GroupDao();
         GroupCriteria criteria = new GroupCriteria();
-        boolean isAdmin = hasBaseFunction(BaseFunction.ADMIN);
+        boolean isOrgOnly = Boolean.TRUE.equals(orgOnly);
+        boolean isAdmin = hasBaseFunction(BaseFunction.ADMIN) || (isOrgOnly && isCurrentRequestImpersonating());
         com.sismics.docs.core.util.OrgScopeUtil.OrgScope orgScope = isAdmin
                 ? com.sismics.docs.core.util.OrgScopeUtil.OrgScope.UNRESTRICTED
                 : com.sismics.docs.core.util.OrgScopeUtil.computeForNonAdmin(principal.getId());
-        if (!isAdmin && !orgScope.isRestricted() && !ConfigUtil.canGroupViewAll()) {
+        if (!isAdmin && !isOrgOnly && !orgScope.isRestricted() && !ConfigUtil.canGroupViewAll()) {
             criteria.setUserId(principal.getId()).setRecursive(true);
         }
         List<GroupDto> groupDtoList = groupDao.findByCriteria(criteria, sortCriteria);
         for (GroupDto groupDto : groupDtoList) {
+            if (isOrgOnly && groupDto.getOrgLevel() <= 0) {
+                continue;
+            }
             if (!isAdmin && orgScope.isRestricted() && !orgScope.isGroupVisible(groupDto.getId(), groupDto.getOrgLevel())) {
                 continue;
             }

@@ -180,5 +180,10 @@ public enum ConfigType {
      * File version diff master toggle and enabled format categories.
      */
     FILE_DIFF_ENABLED,
-    FILE_DIFF_TYPES
+    FILE_DIFF_TYPES,
+
+    /**
+     * Allow non-admin users to self-manage their own delegates (default false).
+     */
+    USER_DELEGATION_SELF_MANAGE
 }

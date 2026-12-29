@@ -88,7 +88,7 @@ export function buildOrgHierarchyIndex(
   formatGroupDisplay: (name?: string | null, map?: Record<string, string> | null) => string,
 ): OrgHierarchyIndex {
   const orgGroups = groups.filter((g) => getGroupOrgLevel(g) > 0)
-  const hasCompanyGroups = orgGroups.some((g) => getGroupOrgLevel(g) === 4)
+  const hasCompanyGroups = orgGroups.length > 0
   if (!hasCompanyGroups) {
     return {
       hasCompanyGroups: false,
