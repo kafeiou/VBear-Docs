@@ -968,14 +968,14 @@
     },
     "workflow": {
       "title": "工作流程<small>配置</small>",
-      "add_workflow": "添加工作流程",
+      "add_workflow": "设计新流程",
       "name": "名称",
       "create_date": "创建日期",
       "edit": {
         "delete_workflow_title": "删除工作流程",
         "delete_workflow_message": "你真的想删除这个工作流程吗？当前正在运行的工作流程不会被删除",
         "edit_workflow_title": "<small>编辑</small>\"{name}\"",
-        "add_workflow_title": "<small>添加一个</small>工作流程",
+        "add_workflow_title": "设计新流程",
         "name": "名称",
         "name_placeholder": "步骤名称或说明",
         "drag_help": "拖放以重新排序步骤",

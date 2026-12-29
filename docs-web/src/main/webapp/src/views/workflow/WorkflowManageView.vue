@@ -444,8 +444,8 @@ onMounted(async () => {
 .wf-manage-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 16px;
   flex-wrap: wrap;
 }
 

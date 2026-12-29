@@ -2159,7 +2159,22 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  width: 100%;
   max-width: 580px;
+}
+
+.form-col :deep(.p-select),
+.form-col :deep(.p-multiselect) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.form-col :deep(.p-select-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .short-col {
@@ -2380,8 +2395,12 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .form-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+
+  .form-col {
+    max-width: 100%;
   }
 
   .form-label {

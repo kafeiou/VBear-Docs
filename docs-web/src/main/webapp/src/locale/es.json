@@ -968,14 +968,14 @@
     },
     "workflow": {
       "title": "Configuración flujo de trabajo",
-      "add_workflow": "Añadir flujo de trabajo",
+      "add_workflow": "Diseñar nuevo flujo",
       "name": "Nombre",
       "create_date": "Fecha creación",
       "edit": {
         "delete_workflow_title": "Eliminar flujo de trabajo",
         "delete_workflow_message": "¿Desea realmente eliminar este flujo de trabajo? Los flujos de trabajo ejecutándose actualmente no serán eliminados",
         "edit_workflow_title": "Editar \"{name}\"",
-        "add_workflow_title": "Añadir flujo de trabajo",
+        "add_workflow_title": "Diseñar nuevo flujo de trabajo",
         "name": "Nombre",
         "name_placeholder": "Nombre del paso o descripción",
         "drag_help": "Arrastre y suelte para reordenar el paso",

@@ -741,6 +741,8 @@ function confirmDeleteComment(c: CommentItem) {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .doc-card,
@@ -749,6 +751,8 @@ function confirmDeleteComment(c: CommentItem) {
   border: 1px solid var(--fbv-border-color);
   border-radius: 10px;
   padding: 18px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .doc-header {
@@ -763,6 +767,8 @@ function confirmDeleteComment(c: CommentItem) {
 .doc-title {
   margin: 0;
   font-size: 1.35rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .doc-subtitle {
@@ -802,6 +808,9 @@ function confirmDeleteComment(c: CommentItem) {
 .tab-bar {
   display: flex;
   gap: 4px;
+  flex-wrap: wrap;
+  overflow-x: auto;
+  max-width: 100%;
   border-bottom: 1px solid var(--fbv-border-color);
   margin-bottom: 14px;
   overflow-x: auto;
@@ -946,7 +955,7 @@ function confirmDeleteComment(c: CommentItem) {
 @media (max-width: 1120px) {
   .view-grid,
   .view-grid.has-reviewer {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
