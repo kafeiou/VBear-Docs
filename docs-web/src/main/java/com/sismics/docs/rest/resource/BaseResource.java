@@ -162,7 +162,45 @@ public abstract class BaseResource {
         return hasBaseFunction(BaseFunction.ADMIN)
                 && !isApiKeyAuth()
                 && !isCurrentRequestImpersonating()
+                && !isCurrentRequestDelegating()
                 && com.sismics.docs.core.util.ConfigUtil.isMaintenanceModeEnabled();
+    }
+
+    /**
+     * Returns true if the current request is executing inside an active user delegation session.
+     */
+    protected boolean isCurrentRequestDelegating() {
+        return principal instanceof UserPrincipal && ((UserPrincipal) principal).isDelegating();
+    }
+
+    /**
+     * Returns the real delegate actor user ID when delegating, or null for normal sessions.
+     */
+    protected String getDelegateActorId() {
+        return isCurrentRequestDelegating() ? ((UserPrincipal) principal).getDelegateActorId() : null;
+    }
+
+    /**
+     * Returns the real delegate actor username when delegating, or null for normal sessions.
+     */
+    protected String getDelegateActorUsername() {
+        return isCurrentRequestDelegating() ? ((UserPrincipal) principal).getDelegateActorUsername() : null;
+    }
+
+    /**
+     * Blocks sensitive personal-security actions (password, 2FA, API keys, delegation config,
+     * session revocation, profile edits, backup/restore) while acting as a delegate.
+     */
+    protected void checkNotDelegating() {
+        if (isCurrentRequestDelegating()) {
+            throw new jakarta.ws.rs.WebApplicationException(
+                    jakarta.ws.rs.core.Response.status(jakarta.ws.rs.core.Response.Status.FORBIDDEN)
+                            .entity(jakarta.json.Json.createObjectBuilder()
+                                    .add("type", "DelegationActionForbidden")
+                                    .add("message", "This action is not allowed while acting as a delegate")
+                                    .build())
+                            .build());
+        }
     }
 
     /**

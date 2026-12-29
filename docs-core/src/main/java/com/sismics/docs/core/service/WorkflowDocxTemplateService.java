@@ -907,6 +907,14 @@ public class WorkflowDocxTemplateService {
                     } else {
                         signer = validatorUsername;
                     }
+                    if (!Strings.isNullOrEmpty(step.getDelegatedForUserName())) {
+                        String principalDisplay = !Strings.isNullOrEmpty(step.getDelegatedForName())
+                                ? step.getDelegatedForName()
+                                : step.getDelegatedForUserName();
+                        String prefix = lang != null && lang.startsWith("zh") ? "代理 "
+                                : (lang != null && lang.startsWith("ja") ? "代理: " : "Delegate for ");
+                        signer = signer + " (" + prefix + principalDisplay + ")";
+                    }
                 }
                 action = localizeTransition(step.getTransition(), lang);
                 Date endDate = new Date(step.getEndDateTimestamp());

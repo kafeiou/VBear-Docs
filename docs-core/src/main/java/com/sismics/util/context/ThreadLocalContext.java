@@ -29,6 +29,13 @@ public class ThreadLocalContext {
     private List<Object> asyncEventList = Lists.newArrayList();
 
     /**
+     * Active user delegation context for the current request (null for normal sessions).
+     */
+    private String delegateActorId;
+    private String delegateActorUsername;
+    private String delegatePrincipalUsername;
+
+    /**
      * Private constructor.
      */
     private ThreadLocalContext() {
@@ -88,6 +95,24 @@ public class ThreadLocalContext {
      */
     public void addAsyncEvent(Object asyncEvent) {
         asyncEventList.add(asyncEvent);
+    }
+
+    public void setDelegateContext(String delegateActorId, String delegateActorUsername, String delegatePrincipalUsername) {
+        this.delegateActorId = delegateActorId;
+        this.delegateActorUsername = delegateActorUsername;
+        this.delegatePrincipalUsername = delegatePrincipalUsername;
+    }
+
+    public String getDelegateActorId() {
+        return delegateActorId;
+    }
+
+    public String getDelegateActorUsername() {
+        return delegateActorUsername;
+    }
+
+    public String getDelegatePrincipalUsername() {
+        return delegatePrincipalUsername;
     }
 
     /**

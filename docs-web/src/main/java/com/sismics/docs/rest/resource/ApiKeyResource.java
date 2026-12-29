@@ -57,6 +57,7 @@ public class ApiKeyResource extends BaseResource {
 
     private void checkCanManageApiKeys() {
         checkNotApiKeyForSensitiveAction();
+        checkNotDelegating();
         if (isImpersonatingSession()) {
             throw new WebApplicationException(
                     Response.status(Response.Status.FORBIDDEN)

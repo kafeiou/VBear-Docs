@@ -98,9 +98,12 @@ async function handleSave() {
     directory.invalidate()
     feedback.value = { severity: 'success', text: t('settings.account.updated') }
   } catch (err) {
+    const info = extractApiError(err)
     feedback.value = {
       severity: 'error',
-      text: extractApiError(err).message || t('settings.monitoring.reindex_phase_ERROR'),
+      text: info.type === 'DelegationActionForbidden'
+        ? t('delegation.action_forbidden')
+        : (info.message || t('settings.monitoring.reindex_phase_ERROR')),
     }
   } finally {
     saving.value = false

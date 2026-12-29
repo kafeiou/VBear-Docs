@@ -290,6 +290,11 @@ const router = createRouter({
               component: () => import('@/views/settings/SettingsAccountView.vue'),
             },
             {
+              path: 'delegation',
+              name: 'settings-delegation',
+              component: () => import('@/views/settings/SettingsDelegationView.vue'),
+            },
+            {
               path: 'security',
               name: 'settings-security',
               component: () => import('@/views/settings/SettingsSecurityView.vue'),

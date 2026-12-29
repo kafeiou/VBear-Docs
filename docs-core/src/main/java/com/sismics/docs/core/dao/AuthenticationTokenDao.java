@@ -142,4 +142,35 @@ public class AuthenticationTokenDao {
         q.setParameter("userId", userId);
         q.executeUpdate();
     }
+
+    /**
+     * Sentinel marker stored in AUT_DELEGATEID_C when a delegation session is actively revoked,
+     * so the next request still recognizes it as a revoked delegation token and returns 401 DelegationExpired.
+     */
+    public static final String REVOKED_DELEGATION_MARKER = "REVOKED";
+
+    /**
+     * Marks all active delegation tokens for a specific (principal, delegate) pair as revoked.
+     */
+    public void deleteDelegationTokensForPair(String principalUserId, String delegateUserId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery("update AuthenticationToken a set a.delegateUserId = :revoked "
+                + "where a.userId = :principalUserId and a.delegateUserId = :delegateUserId");
+        q.setParameter("revoked", REVOKED_DELEGATION_MARKER);
+        q.setParameter("principalUserId", principalUserId);
+        q.setParameter("delegateUserId", delegateUserId);
+        q.executeUpdate();
+    }
+
+    /**
+     * Marks all active delegation tokens where the specified user is either the principal or the delegate actor as revoked.
+     */
+    public void deleteDelegationTokensForUser(String userId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery("update AuthenticationToken a set a.delegateUserId = :revoked "
+                + "where a.delegateUserId is not null and (a.userId = :userId or a.delegateUserId = :userId)");
+        q.setParameter("revoked", REVOKED_DELEGATION_MARKER);
+        q.setParameter("userId", userId);
+        q.executeUpdate();
+    }
 }

@@ -7,17 +7,27 @@ import {
   revertImpersonation as apiRevertImpersonation,
   type UserInfo,
 } from '@/api/user'
+import {
+  listAvailableDelegations,
+  revertDelegation as apiRevertDelegation,
+  switchDelegation as apiSwitchDelegation,
+  type UserDelegationItem,
+} from '@/api/delegation'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserInfo>({ anonymous: true })
   const initialized = ref(false)
   const serverUnavailable = ref(false)
+  const availableDelegations = ref<UserDelegationItem[]>([])
 
   const isAnonymous = computed(() => !user.value || user.value.anonymous === true)
   const isAuthenticated = computed(() => !isAnonymous.value)
   const isAdmin = computed(() => Boolean(user.value?.base_functions?.includes('ADMIN')))
   const isImpersonating = computed(() => Boolean(user.value?.impersonating))
-  const isDirectAdmin = computed(() => isAdmin.value && !isImpersonating.value)
+  const isDelegating = computed(() => Boolean(user.value?.is_delegating))
+  const delegateActor = computed(() => user.value?.delegate_actor ?? null)
+  const delegationEndDate = computed(() => user.value?.delegation_end_date ?? null)
+  const isDirectAdmin = computed(() => isAdmin.value && !isImpersonating.value && !isDelegating.value)
 
   const canManageTags = computed(() => {
     if (!isAuthenticated.value) return false
@@ -70,6 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
       await logoutUser()
     } finally {
       user.value = { anonymous: true }
+      availableDelegations.value = []
       initialized.value = true
     }
   }
@@ -79,14 +90,45 @@ export const useAuthStore = defineStore('auth', () => {
     return await refreshUser(true)
   }
 
+  async function loadAvailableDelegations(): Promise<UserDelegationItem[]> {
+    if (!isAuthenticated.value || isAdmin.value || isDelegating.value || isImpersonating.value) {
+      availableDelegations.value = []
+      return []
+    }
+    try {
+      availableDelegations.value = await listAvailableDelegations()
+      return availableDelegations.value
+    } catch {
+      availableDelegations.value = []
+      return []
+    }
+  }
+
+  async function switchDelegation(principalUsername: string): Promise<UserInfo> {
+    await apiSwitchDelegation(principalUsername)
+    availableDelegations.value = []
+    return await refreshUser(true)
+  }
+
+  async function revertDelegation(): Promise<UserInfo> {
+    await apiRevertDelegation()
+    const refreshed = await refreshUser(true)
+    await loadAvailableDelegations()
+    return refreshed
+  }
+
   return {
     user,
     initialized,
     serverUnavailable,
+    availableDelegations,
     isAnonymous,
     isAuthenticated,
     isAdmin,
     isImpersonating,
+    isDelegating,
+    delegateActor,
+    delegationEndDate,
     isDirectAdmin,
     canManageTags,
     canManageWorkflows,
@@ -95,5 +137,8 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     revertImpersonation,
+    loadAvailableDelegations,
+    switchDelegation,
+    revertDelegation,
   }
 })

@@ -1434,6 +1434,10 @@ public class RouteResource extends BaseResource {
             }
         }
 
+        boolean isDelegating = isCurrentRequestDelegating();
+        String effectiveValidatorId = isDelegating ? getDelegateActorId() : principal.getId();
+        String delegatedForUserId = isDelegating ? principal.getId() : null;
+
         // Validate the step; if REJECTED, either return to an earlier step (preserving history) or terminate the route
         String completedParallelGroup = routeStepDto.getParallelGroup();
         boolean batchFinished = true;
@@ -1480,10 +1484,10 @@ public class RouteResource extends BaseResource {
             if (finalComment.length() > 500) {
                 finalComment = finalComment.substring(0, 500);
             }
-            routeStepDao.endRouteStep(routeStepDto.getId(), routeStepTransition, finalComment, principal.getId(), normalizedStepFormData);
+            routeStepDao.endRouteStep(routeStepDto.getId(), routeStepTransition, finalComment, effectiveValidatorId, normalizedStepFormData, delegatedForUserId);
             if (completedParallelGroup != null) {
                 routeStepDao.endParallelSiblings(routeStepDto.getRouteId(), completedParallelGroup, routeStepDto.getId(),
-                        RouteStepTransition.CANCELLED, null, principal.getId());
+                        RouteStepTransition.CANCELLED, null, effectiveValidatorId);
             }
 
             // Soft-delete unexecuted future placeholders, then clone [targetIdx .. end] as fresh pending steps
@@ -1515,17 +1519,17 @@ public class RouteResource extends BaseResource {
                 routeStepDao.create(cloned);
             }
         } else {
-            routeStepDao.endRouteStep(routeStepDto.getId(), routeStepTransition, comment, principal.getId(), normalizedStepFormData);
+            routeStepDao.endRouteStep(routeStepDto.getId(), routeStepTransition, comment, effectiveValidatorId, normalizedStepFormData, delegatedForUserId);
             if (routeStepTransition == RouteStepTransition.REJECTED) {
                 if (completedParallelGroup != null) {
                     routeStepDao.endParallelSiblings(routeStepDto.getRouteId(), completedParallelGroup, routeStepDto.getId(),
-                            RouteStepTransition.CANCELLED, null, principal.getId());
+                            RouteStepTransition.CANCELLED, null, effectiveValidatorId);
                 }
                 routeStepDao.cancelRemainingSteps(routeStepDto.getRouteId());
             } else if (completedParallelGroup != null) {
                 if ("ANY".equalsIgnoreCase(routeStepDto.getParallelMode())) {
                     routeStepDao.endParallelSiblings(routeStepDto.getRouteId(), completedParallelGroup, routeStepDto.getId(),
-                            RouteStepTransition.SKIPPED, "AUTO_SKIPPED_PARALLEL_ANY", principal.getId());
+                            RouteStepTransition.SKIPPED, "AUTO_SKIPPED_PARALLEL_ANY", effectiveValidatorId);
                 } else {
                     // ALL mode: check whether siblings in the same parallel group are still pending
                     List<RouteStepDto> remainingSameBatch = routeStepDao.getCurrentSteps(documentId);
@@ -1539,7 +1543,7 @@ public class RouteResource extends BaseResource {
         // Advance and dynamically evaluate subsequent steps once the current step/batch finishes
         if (routeStepTransition != RouteStepTransition.REJECTED && batchFinished) {
             advanceAndEvaluateNextSteps(documentId, routeStepDto.getRouteId(), routeStepDao,
-                    principal.getId(), isProxy, completedParallelGroup != null);
+                    principal.getId(), isProxy || isDelegating, completedParallelGroup != null);
         }
 
         List<RouteStepDto> nextBatch = routeStepDao.getCurrentSteps(documentId);
@@ -2991,6 +2995,8 @@ public class RouteResource extends BaseResource {
                     .add("transition", Strings.nullToEmpty(s.getTransition()))
                     .add("comment", Strings.nullToEmpty(s.getComment()))
                     .add("validator_username", Strings.nullToEmpty(s.getValidatorUserName()))
+                    .add("delegated_for_username", Strings.nullToEmpty(s.getDelegatedForUserName()))
+                    .add("delegated_for_name", Strings.nullToEmpty(s.getDelegatedForName()))
                     .add("form_fields", WorkflowFormUtil.parseArrayOrEmpty(s.getFormFields()))
                     .add("form_data", WorkflowFormUtil.parseObjectOrEmpty(s.getFormData()))
                     .add("reassign_logs", WorkflowFormUtil.parseArrayOrEmpty(s.getReassignLog()));

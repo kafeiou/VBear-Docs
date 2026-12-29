@@ -174,6 +174,7 @@ public class UserResource extends BaseResource {
         if (!authenticate() || principal.isGuest()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
 
         // Validate the input data
         password = ValidationUtil.validateLength(password, "password", 8, 50, true);
@@ -194,10 +195,11 @@ public class UserResource extends BaseResource {
         }
         user = userDao.update(user, principal.getId());
 
-        // If user is disabled, immediately revoke all active authentication tokens
+        // If user is disabled, immediately revoke all active authentication tokens (including delegation tokens)
         if (user.getDisableDate() != null) {
             AuthenticationTokenDao authTokenDao = new AuthenticationTokenDao();
             authTokenDao.deleteByUserId(user.getId());
+            authTokenDao.deleteDelegationTokensForUser(user.getId());
         }
 
         // Change the password
@@ -345,10 +347,11 @@ public class UserResource extends BaseResource {
         }
         user = userDao.update(user, principal.getId());
 
-        // If user is disabled, immediately revoke all active authentication tokens
+        // If user is disabled, immediately revoke all active authentication tokens (including delegation tokens)
         if (user.getDisableDate() != null) {
             AuthenticationTokenDao authTokenDao = new AuthenticationTokenDao();
             authTokenDao.deleteByUserId(user.getId());
+            authTokenDao.deleteDelegationTokensForUser(user.getId());
         }
 
         // Change the password
@@ -576,6 +579,7 @@ public class UserResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
 
         // Ensure that the admin or guest users are not deleted
         if (hasBaseFunction(BaseFunction.ADMIN) || principal.isGuest()) {
@@ -676,7 +680,8 @@ public class UserResource extends BaseResource {
                     documentList.size() + "," + tagList.size() + "," + fileList.size());
         }
 
-        // Delete the user
+        // Delete the user and revoke any delegation tokens involving them
+        new AuthenticationTokenDao().deleteDelegationTokensForUser(user.getId());
         userDao.delete(user.getUsername(), principal.getId());
 
         sendDeletionEvents(documentList, fileList);
@@ -962,6 +967,21 @@ public class UserResource extends BaseResource {
                 }
             } else {
                 response.add("impersonating", false);
+            }
+
+            if (isCurrentRequestDelegating()) {
+                UserPrincipal up = (UserPrincipal) principal;
+                response.add("is_delegating", true)
+                        .add("delegate_actor", Json.createObjectBuilder()
+                                .add("username", JsonUtil.nullable(up.getDelegateActorUsername()))
+                                .add("name", JsonUtil.nullable(up.getDelegateActorName())));
+                if (up.getDelegationEndDate() != null) {
+                    response.add("delegation_end_date", up.getDelegationEndDate());
+                } else {
+                    response.addNull("delegation_end_date");
+                }
+            } else {
+                response.add("is_delegating", false);
             }
         }
 
@@ -1256,6 +1276,7 @@ public class UserResource extends BaseResource {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
 
         // Get the value of the session token
         String authToken = getAuthToken();
@@ -1266,6 +1287,9 @@ public class UserResource extends BaseResource {
         if (!principal.isGuest()) {
             AuthenticationTokenDao authenticationTokenDao = new AuthenticationTokenDao();
             for (AuthenticationToken authenticationToken : authenticationTokenDao.getByUserId(principal.getId())) {
+                if (AuthenticationTokenDao.REVOKED_DELEGATION_MARKER.equals(authenticationToken.getDelegateUserId())) {
+                    continue;
+                }
                 JsonObjectBuilder session = Json.createObjectBuilder()
                         .add("create_date", authenticationToken.getCreationDate().getTime())
                         .add("ip", JsonUtil.nullable(authenticationToken.getIp()))
@@ -1303,6 +1327,7 @@ public class UserResource extends BaseResource {
         if (!authenticate() || principal.isGuest()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
 
         // Get the value of the session token
         String authToken = getAuthToken();
@@ -1375,6 +1400,7 @@ public class UserResource extends BaseResource {
         if (!authenticate() || principal.isGuest()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
         checkNotImpersonatingForSensitiveAction();
 
         // Create a new TOTP key
@@ -1413,6 +1439,7 @@ public class UserResource extends BaseResource {
         if (!authenticate() || principal.isGuest()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
 
         // Get the user
         UserDao userDao = new UserDao();
@@ -1455,6 +1482,7 @@ public class UserResource extends BaseResource {
         if (!authenticate() || principal.isGuest()) {
             throw new ForbiddenClientException();
         }
+        checkNotDelegating();
         checkNotImpersonatingForSensitiveAction();
 
         // Validate the input data

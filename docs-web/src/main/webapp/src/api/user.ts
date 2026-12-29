@@ -23,6 +23,9 @@ export interface UserInfo {
   can_manage_workflows?: boolean
   impersonating?: boolean
   impersonator?: string | { username: string; name?: string }
+  is_delegating?: boolean
+  delegate_actor?: { username?: string; name?: string }
+  delegation_end_date?: number | null
   job_title?: string
   job_rank?: number
   [key: string]: unknown
