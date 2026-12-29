@@ -968,14 +968,14 @@
     },
     "workflow": {
       "title": "Configuração de fluxo de trabalho",
-      "add_workflow": "Adicionar um fluxo de trabalho",
+      "add_workflow": "Criar novo fluxo",
       "name": "Nome",
       "create_date": "Data de criação",
       "edit": {
         "delete_workflow_title": "Excluir fluxo de trabalho",
         "delete_workflow_message": "Tem certeza de que deseja excluir este fluxo de trabalho? Os fluxos de trabalho em execução não serão excluídos",
         "edit_workflow_title": "Editar \"{name}\"",
-        "add_workflow_title": "Adicionar um fluxo de trabalho",
+        "add_workflow_title": "Criar novo fluxo de trabalho",
         "name": "Nome",
         "name_placeholder": "Nome ou descrição da etapa",
         "drag_help": "Arrastar e soltar para reordenar a etapa",

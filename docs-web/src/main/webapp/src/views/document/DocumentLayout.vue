@@ -415,7 +415,7 @@ onMounted(async () => {
 <style scoped>
 .doc-shell {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: clamp(340px, 24vw, 440px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }

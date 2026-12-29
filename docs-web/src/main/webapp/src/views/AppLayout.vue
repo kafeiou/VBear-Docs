@@ -42,7 +42,15 @@ const themeStore = useThemeStore()
 const workspaceStore = useWorkspaceStore()
 
 const activeLocale = ref(getActiveLocale())
+const mobileNavOpen = ref(false)
 const revertingImpersonation = ref(false)
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileNavOpen.value = false
+  },
+)
 const switchingDelegation = ref(false)
 const revertingDelegation = ref(false)
 const delegationPopover = ref<InstanceType<typeof Popover> | null>(null)
@@ -420,7 +428,7 @@ async function handleRevertImpersonation() {
 <template>
   <div class="app-shell">
     <!-- Top Navigation Bar (Aligned 1:1 with FormosaBearV Layout) -->
-    <header class="app-navbar">
+    <header class="app-navbar" :class="{ 'mobile-open': mobileNavOpen }">
       <div class="nav-left">
         <RouterLink to="/tagadmin" class="nav-brand" data-testid="nav-brand">
           <img :src="'api/theme/image/logo?v=3.03'" alt="Logo" class="nav-logo" />
@@ -429,6 +437,17 @@ async function handleRevertImpersonation() {
           </span>
           <span v-else class="nav-brand-custom">{{ themeStore.appName }}</span>
         </RouterLink>
+
+        <button
+          type="button"
+          class="nav-item nav-btn mobile-nav-toggle"
+          :aria-expanded="mobileNavOpen"
+          aria-label="Toggle navigation"
+          data-testid="mobile-nav-toggle"
+          @click="mobileNavOpen = !mobileNavOpen"
+        >
+          <i :class="mobileNavOpen ? 'pi pi-times' : 'pi pi-bars'" />
+        </button>
 
         <nav class="nav-links" aria-label="Main navigation">
           <RouterLink to="/tagadmin" class="nav-item" :class="{ active: isNavActive('/tagadmin') }">
@@ -933,6 +952,12 @@ async function handleRevertImpersonation() {
   font-family: inherit;
 }
 
+.mobile-nav-toggle {
+  display: none;
+  margin-left: auto;
+  padding: 7px 10px;
+}
+
 .nav-item:hover {
   background: var(--fbv-surface-alt);
   color: var(--fbv-text);
@@ -983,13 +1008,55 @@ async function handleRevertImpersonation() {
   flex: 1;
   padding: 16px 20px;
   width: 100%;
-  max-width: 1600px;
+  max-width: none;
   margin: 0 auto;
 }
 
 @media (max-width: 1024px) {
   .nav-label-desktop {
     display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-navbar {
+    padding: 6px 12px;
+    gap: 6px;
+    min-height: 50px;
+  }
+
+  .nav-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .mobile-nav-toggle {
+    display: inline-flex;
+  }
+
+  .app-navbar:not(.mobile-open) .nav-links,
+  .app-navbar:not(.mobile-open) .nav-right {
+    display: none;
+  }
+
+  .app-navbar.mobile-open .nav-links {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 6px;
+    border-top: 1px solid var(--fbv-border);
+  }
+
+  .app-navbar.mobile-open .nav-right {
+    width: 100%;
+    padding: 6px 0 4px;
+    border-top: 1px solid var(--fbv-border);
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .app-main {
+    padding: 12px;
   }
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -6,6 +7,14 @@ import { useAuthStore } from '@/stores/auth'
 const { t } = useI18n()
 const route = useRoute()
 const authStore = useAuthStore()
+const mobileMenuOpen = ref(false)
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileMenuOpen.value = false
+  },
+)
 
 const personalLinks = [
   { to: '/settings/account', labelKey: 'settings.menu_user_account', icon: 'pi pi-user' },
@@ -34,11 +43,32 @@ const generalLinks = [
 function isActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`)
 }
+
+const activeMenuItem = computed(() => {
+  const all = authStore.isAdmin ? [...personalLinks, ...generalLinks] : personalLinks
+  return all.find((item) => isActive(item.to)) || personalLinks[0]
+})
 </script>
 
 <template>
   <div class="settings-shell" data-testid="settings-layout">
-    <aside class="settings-sidebar">
+    <aside class="settings-sidebar" :class="{ 'is-open': mobileMenuOpen }">
+      <button
+        type="button"
+        class="settings-mobile-toggle"
+        :aria-expanded="mobileMenuOpen"
+        data-testid="settings-mobile-menu-toggle"
+        @click="mobileMenuOpen = !mobileMenuOpen"
+      >
+        <span class="settings-mobile-toggle-left">
+          <i class="pi pi-bars" />
+          <i :class="activeMenuItem.icon" />
+          <span>{{ t(activeMenuItem.labelKey) }}</span>
+        </span>
+        <i :class="mobileMenuOpen ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" />
+      </button>
+
+      <div class="settings-panels">
       <div class="menu-panel">
         <div class="menu-heading">{{ t('settings.menu_personal_settings') }}</div>
         <nav class="menu-list">
@@ -72,6 +102,7 @@ function isActive(to: string): boolean {
           </RouterLink>
         </nav>
       </div>
+      </div>
     </aside>
 
     <section class="settings-main">
@@ -91,7 +122,36 @@ function isActive(to: string): boolean {
 .settings-sidebar {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+.settings-panels {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
+}
+
+.settings-mobile-toggle {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--fbv-surface);
+  border: 1px solid var(--fbv-border);
+  border-radius: 10px;
+  color: var(--fbv-text);
+  font-weight: 600;
+  font-size: 0.92rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.settings-mobile-toggle-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .menu-panel {
@@ -146,7 +206,16 @@ function isActive(to: string): boolean {
 
 @media (max-width: 860px) {
   .settings-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .settings-mobile-toggle {
+    display: flex;
+  }
+
+  .settings-sidebar:not(.is-open) .settings-panels {
+    display: none;
   }
 }
 </style>

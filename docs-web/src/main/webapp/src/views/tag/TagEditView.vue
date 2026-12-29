@@ -714,7 +714,6 @@ onMounted(() => {
   border: 1px solid var(--fbv-border);
   border-radius: 8px;
   padding: 18px 20px;
-  max-width: 820px;
 }
 
 .readonly-desc {
@@ -751,7 +750,7 @@ onMounted(() => {
 
 .form-control-col {
   min-width: 0;
-  max-width: 480px;
+  max-width: 640px;
 }
 
 .order-col {
@@ -762,7 +761,12 @@ onMounted(() => {
   display: flex;
   align-items: stretch;
   gap: 8px;
-  max-width: 220px;
+  max-width: 260px;
+}
+
+.color-field :deep(.p-inputtext) {
+  flex: 1;
+  min-width: 0;
 }
 
 .color-swatch {

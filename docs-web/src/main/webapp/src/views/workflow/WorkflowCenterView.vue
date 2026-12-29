@@ -1277,8 +1277,8 @@ onMounted(async () => {
 .wf-center-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -1295,6 +1295,19 @@ onMounted(async () => {
   gap: 4px;
   border-bottom: 1px solid var(--fbv-border);
   overflow-x: auto;
+}
+
+@media (max-width: 960px) {
+  .wf-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 2px;
+  }
+
+  .wf-tab {
+    padding: 7px 10px;
+    font-size: 0.86rem;
+  }
 }
 
 .wf-tab {

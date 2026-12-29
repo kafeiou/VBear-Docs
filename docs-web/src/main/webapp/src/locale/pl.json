@@ -968,14 +968,14 @@
     },
     "workflow": {
       "title": "Konfiguracja przepływu",
-      "add_workflow": "Dodaj przepływ",
+      "add_workflow": "Zaprojektuj przepływ",
       "name": "Nazwa",
       "create_date": "Data utworzenia",
       "edit": {
         "delete_workflow_title": "Usuń przepływ",
         "delete_workflow_message": "Naprawdę chcesz usunąć ten przepływ? Uruchomione przepływy nie mogą zostać usunięte",
         "edit_workflow_title": "Edytuj \"{name}\"",
-        "add_workflow_title": "Dodaj przepływ",
+        "add_workflow_title": "Zaprojektuj nowy przepływ",
         "name": "Nazwa",
         "name_placeholder": "Nazwa kroku lub opis",
         "drag_help": "Przeciągnij i upuść aby, zmienić kolejność",

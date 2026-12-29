@@ -321,9 +321,59 @@ defineExpose({ reload: () => load(1) })
   color: var(--p-primary-color);
   text-decoration: none;
   font-weight: 500;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .audit-link:hover {
   text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .audit-filters {
+    width: 100%;
+  }
+
+  .audit-filters :deep(.p-select) {
+    min-width: 0 !important;
+    flex: 1 1 130px;
+  }
+
+  .audit-table-scroll {
+    overflow-x: visible;
+  }
+
+  .audit-table,
+  .audit-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .audit-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 9px 4px;
+  }
+
+  .audit-table td {
+    padding: 0;
+  }
+
+  .col-date,
+  .col-user {
+    width: auto;
+    font-size: 0.8rem;
+  }
+
+  .col-detail {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 }
 </style>

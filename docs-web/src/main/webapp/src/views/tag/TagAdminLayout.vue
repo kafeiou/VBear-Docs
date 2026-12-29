@@ -1036,7 +1036,7 @@ onMounted(async () => {
 <style scoped>
 .tag-admin-layout {
   display: grid;
-  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  grid-template-columns: clamp(340px, 24vw, 440px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
