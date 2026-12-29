@@ -1,6 +1,7 @@
 package com.sismics.docs.core.service;
 
 import com.google.common.base.Strings;
+import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.OnlyOfficeJwtUtil;
 import jakarta.json.Json;
@@ -12,6 +13,8 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
@@ -19,25 +22,50 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509ExtendedTrustManager;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.net.Socket;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
+import java.util.Date;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
- * HTTP/HTTPS client service for OnlyOffice Document Server connectivity verification
- * and SSRF-safe edited file retrieval, with opt-in self-signed SSL/TLS support.
+ * HTTP/HTTPS client service for OnlyOffice Document Server connectivity verification,
+ * SSRF-safe edited file retrieval, and on-demand Office-to-PDF conversion,
+ * with opt-in self-signed SSL/TLS support.
  */
 public final class OnlyOfficeService {
+    private static final Logger log = LoggerFactory.getLogger(OnlyOfficeService.class);
     private static final MediaType JSON_MEDIA_TYPE = MediaType.get("application/json; charset=utf-8");
     private static final int MAX_URL_LENGTH = 250;
     private static final int MAX_SECRET_LENGTH = 128;
+
+    public static final long MAX_PDF_CONVERSION_BYTES = 100L * 1024L * 1024L; // 100 MB
+    public static final long PDF_CONVERSION_TIMEOUT_MS = 120_000L; // 120 seconds
+    public static final long PDF_CONVERSION_POLL_INTERVAL_MS = 1_500L;
+    private static final long CONVERSION_TOKEN_TTL_SECONDS = 300L; // 5 minutes
+    private static final Semaphore CONVERSION_SEMAPHORE = new Semaphore(4);
+
+    /**
+     * Extensions that prefer OnlyOffice high-fidelity PDF conversion when OnlyOffice is operational
+     * (legacy binary Office formats & OpenDocument spreadsheets/presentations/RTF).
+     */
+    private static final Set<String> PREFER_ONLYOFFICE_PDF_EXTS = Set.of("doc", "xls", "ppt", "ods", "odp", "rtf");
+
+    /**
+     * Modern formats that use local Java FormatHandlers first and fall back to OnlyOffice on local error.
+     */
+    private static final Set<String> FALLBACK_ONLYOFFICE_PDF_EXTS = Set.of("docx", "xlsx", "pptx", "odt");
 
     private OnlyOfficeService() {
     }
@@ -292,6 +320,274 @@ public final class OnlyOfficeService {
             }
             Files.copy(resp.body().byteStream(), targetFile, StandardCopyOption.REPLACE_EXISTING);
             return Files.size(targetFile);
+        }
+    }
+
+    /**
+     * Returns true if this filename's extension should prefer OnlyOffice high-fidelity PDF conversion
+     * when OnlyOffice is operational (falling back to local FormatHandler if unavailable).
+     */
+    public static boolean prefersOnlyOfficePdf(String fileName) {
+        String ext = OnlyOfficeJwtUtil.getExtension(fileName);
+        return PREFER_ONLYOFFICE_PDF_EXTS.contains(ext);
+    }
+
+    /**
+     * Returns true if this filename's extension can be converted to PDF via OnlyOffice ConvertService.
+     */
+    public static boolean supportsOnlyOfficePdf(String fileName) {
+        String ext = OnlyOfficeJwtUtil.getExtension(fileName);
+        return PREFER_ONLYOFFICE_PDF_EXTS.contains(ext) || FALLBACK_ONLYOFFICE_PDF_EXTS.contains(ext);
+    }
+
+    /**
+     * Resolves the callback base URL that OnlyOffice Document Server uses to fetch files from FormosaBearV
+     * without an active HTTP servlet request (e.g. background rebuild tasks).
+     */
+    public static String resolveCallbackBaseUrl(ConfigUtil.OnlyOfficeConfig cfg) {
+        return resolveCallbackBaseUrl(cfg, null, null, 0, null);
+    }
+
+    /**
+     * Resolves the callback base URL that OnlyOffice Document Server uses to fetch files from FormosaBearV.
+     */
+    public static String resolveCallbackBaseUrl(
+            ConfigUtil.OnlyOfficeConfig cfg,
+            String scheme,
+            String serverName,
+            int serverPort,
+            String contextPath) {
+        if (cfg != null && !Strings.isNullOrEmpty(cfg.getCallbackUrl())) {
+            return cfg.getCallbackUrl();
+        }
+        String baseUrl = ConfigUtil.getBaseUrl();
+        if (!Strings.isNullOrEmpty(baseUrl)) {
+            return baseUrl;
+        }
+        if (!Strings.isNullOrEmpty(scheme) && !Strings.isNullOrEmpty(serverName)) {
+            String ctx = Strings.nullToEmpty(contextPath);
+            boolean defaultPort = serverPort <= 0
+                    || ("http".equalsIgnoreCase(scheme) && serverPort == 80)
+                    || ("https".equalsIgnoreCase(scheme) && serverPort == 443);
+            return scheme + "://" + serverName + (defaultPort ? "" : ":" + serverPort) + ctx;
+        }
+        return "http://localhost:8080";
+    }
+
+    /**
+     * Converts a stored document file to PDF using OnlyOffice Document Server's {@code /ConvertService.ashx}.
+     * Never throws on conversion/network failure; logs a warning and returns {@code false} for graceful fallback.
+     */
+    public static boolean convertFileToPdf(
+            File file,
+            ConfigUtil.OnlyOfficeConfig cfg,
+            String callbackBaseUrl,
+            Path targetPdf) {
+        if (file == null || cfg == null || !cfg.isOperational()
+                || Strings.isNullOrEmpty(callbackBaseUrl)
+                || Strings.isNullOrEmpty(file.getDocumentId())
+                || targetPdf == null) {
+            return false;
+        }
+        String ext = OnlyOfficeJwtUtil.getExtension(file.getName());
+        if (!supportsOnlyOfficePdf(file.getName())) {
+            return false;
+        }
+        Long fileSize = file.getSize();
+        if (fileSize != null && fileSize > MAX_PDF_CONVERSION_BYTES) {
+            log.warn("Skipping OnlyOffice PDF conversion for {} ({} bytes exceeds 100 MB limit)",
+                    file.getName(), fileSize);
+            return false;
+        }
+
+        boolean acquired = false;
+        try {
+            acquired = CONVERSION_SEMAPHORE.tryAcquire(15, TimeUnit.SECONDS);
+            if (!acquired) {
+                log.warn("OnlyOffice PDF conversion concurrency limit reached; skipping for file {}", file.getId());
+                return false;
+            }
+            String token = OnlyOfficeJwtUtil.signFileAccessToken(
+                    file.getId(),
+                    file.getDocumentId(),
+                    file.getUserId(),
+                    "view",
+                    CONVERSION_TOKEN_TTL_SECONDS,
+                    cfg.getJwtSecret());
+            String encodedToken = URLEncoder.encode(token, StandardCharsets.UTF_8);
+            String base = callbackBaseUrl.endsWith("/")
+                    ? callbackBaseUrl.substring(0, callbackBaseUrl.length() - 1)
+                    : callbackBaseUrl;
+            String downloadUrl = base + "/api/onlyoffice/download/" + file.getId() + "?token=" + encodedToken;
+            String key = buildConversionKey(file.getId(), file.getCreateDate());
+            String targetBase = !Strings.isNullOrEmpty(cfg.getInternalUrl())
+                    ? cfg.getInternalUrl()
+                    : cfg.getPublicUrl();
+
+            return convertViaEndpoint(
+                    targetBase,
+                    downloadUrl,
+                    ext,
+                    file.getName() != null ? file.getName() : ("file." + ext),
+                    key,
+                    cfg,
+                    targetPdf,
+                    PDF_CONVERSION_TIMEOUT_MS,
+                    PDF_CONVERSION_POLL_INTERVAL_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (Exception e) {
+            log.warn("OnlyOffice PDF conversion failed for file {} ({}): {}", file.getId(), file.getName(), e.getMessage());
+            deleteQuietly(targetPdf);
+            return false;
+        } finally {
+            if (acquired) {
+                CONVERSION_SEMAPHORE.release();
+            }
+        }
+    }
+
+    /**
+     * Executes the OnlyOffice {@code /ConvertService.ashx} request (with polling until {@code endConvert=true}
+     * or timeout) and downloads the verified PDF into {@code targetPdf}.
+     */
+    public static boolean convertViaEndpoint(
+            String targetBase,
+            String downloadUrl,
+            String fileExt,
+            String title,
+            String key,
+            ConfigUtil.OnlyOfficeConfig cfg,
+            Path targetPdf,
+            long timeoutMs,
+            long pollIntervalMs) {
+        if (Strings.isNullOrEmpty(targetBase) || Strings.isNullOrEmpty(downloadUrl)
+                || Strings.isNullOrEmpty(fileExt) || cfg == null || targetPdf == null) {
+            return false;
+        }
+        String normalizedBase = targetBase.endsWith("/") ? targetBase.substring(0, targetBase.length() - 1) : targetBase;
+        long deadline = System.currentTimeMillis() + Math.max(1000L, timeoutMs);
+
+        JsonObject unsignedPayload = Json.createObjectBuilder()
+                .add("async", false)
+                .add("filetype", fileExt)
+                .add("key", key)
+                .add("outputtype", "pdf")
+                .add("title", title != null ? title : ("file." + fileExt))
+                .add("url", downloadUrl)
+                .build();
+        String jwt = OnlyOfficeJwtUtil.signJwt(unsignedPayload, cfg.getJwtSecret());
+        JsonObject requestPayload = Json.createObjectBuilder()
+                .add("async", false)
+                .add("filetype", fileExt)
+                .add("key", key)
+                .add("outputtype", "pdf")
+                .add("title", title != null ? title : ("file." + fileExt))
+                .add("url", downloadUrl)
+                .add("token", jwt)
+                .build();
+        String bodyStr = requestPayload.toString();
+
+        while (System.currentTimeMillis() < deadline) {
+            long remainingSec = Math.max(5L, (deadline - System.currentTimeMillis()) / 1000L);
+            OkHttpClient client = buildHttpClient(cfg.isTrustSelfSigned(), (int) Math.min(60L, remainingSec));
+            Request req = new Request.Builder()
+                    .url(normalizedBase + "/ConvertService.ashx")
+                    .header("Accept", "application/json")
+                    .header("Authorization", "Bearer " + jwt)
+                    .post(RequestBody.create(bodyStr, JSON_MEDIA_TYPE))
+                    .build();
+            try (Response resp = client.newCall(req).execute()) {
+                ResponseBody body = resp.body();
+                String respText = body != null ? body.string().trim() : "";
+                if (!resp.isSuccessful()) {
+                    log.warn("OnlyOffice ConvertService HTTP {} for {}: {}", resp.code(), title, truncate(respText, 200));
+                    return false;
+                }
+                JsonObject json;
+                try (JsonReader reader = Json.createReader(new StringReader(respText))) {
+                    json = reader.readObject();
+                } catch (Exception e) {
+                    log.warn("OnlyOffice ConvertService returned non-JSON for {}: {}", title, truncate(respText, 200));
+                    return false;
+                }
+                if (json.containsKey("error") && !json.isNull("error")) {
+                    int errCode = json.getInt("error", 0);
+                    if (errCode != 0) {
+                        log.warn("OnlyOffice ConvertService error code {} for {}", errCode, title);
+                        return false;
+                    }
+                }
+                boolean endConvert = json.getBoolean("endConvert", false);
+                if (endConvert) {
+                    String fileUrl = json.containsKey("fileUrl") && !json.isNull("fileUrl")
+                            ? json.getString("fileUrl", "").trim() : "";
+                    if (fileUrl.isEmpty()) {
+                        log.warn("OnlyOffice ConvertService completed without fileUrl for {}", title);
+                        return false;
+                    }
+                    downloadEditedFile(fileUrl, cfg, targetPdf);
+                    if (!hasPdfMagicHeader(targetPdf)) {
+                        log.warn("OnlyOffice ConvertService output is not a valid PDF for {}", title);
+                        deleteQuietly(targetPdf);
+                        return false;
+                    }
+                    return true;
+                }
+            } catch (Exception e) {
+                log.warn("OnlyOffice ConvertService call failed for {}: {}", title, e.getMessage());
+                deleteQuietly(targetPdf);
+                return false;
+            }
+
+            long sleepMs = Math.min(Math.max(100L, pollIntervalMs), Math.max(0L, deadline - System.currentTimeMillis()));
+            if (sleepMs <= 0) {
+                break;
+            }
+            try {
+                Thread.sleep(sleepMs);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        log.warn("OnlyOffice ConvertService timed out after {}ms for {}", timeoutMs, title);
+        deleteQuietly(targetPdf);
+        return false;
+    }
+
+    static boolean hasPdfMagicHeader(Path path) {
+        if (path == null || !Files.exists(path)) {
+            return false;
+        }
+        try (InputStream is = Files.newInputStream(path)) {
+            byte[] header = new byte[5];
+            int n = is.read(header);
+            return n == 5
+                    && header[0] == '%'
+                    && header[1] == 'P'
+                    && header[2] == 'D'
+                    && header[3] == 'F'
+                    && header[4] == '-';
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static String buildConversionKey(String fileId, Date createDate) {
+        long ts = createDate != null ? createDate.getTime() : 0L;
+        String raw = "conv-" + (fileId == null ? "unknown" : fileId) + "-" + ts;
+        String sanitized = raw.replaceAll("[^0-9a-zA-Z._-]", "_");
+        return sanitized.length() > 128 ? sanitized.substring(0, 128) : sanitized;
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path != null) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException ignored) {
+            }
         }
     }
 

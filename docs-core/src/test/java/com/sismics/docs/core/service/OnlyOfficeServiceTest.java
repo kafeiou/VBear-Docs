@@ -178,6 +178,128 @@ public class OnlyOfficeServiceTest {
         }
     }
 
+    @Test
+    public void testConvertServicePollingMagicHeaderAndErrors() throws Exception {
+        final String secret = "conv-secret-2026";
+        final byte[] validPdf = "%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF".getBytes(StandardCharsets.UTF_8);
+        final byte[] invalidPdf = "NOT-A-PDF-HTML-ERROR".getBytes(StandardCharsets.UTF_8);
+        final java.util.concurrent.atomic.AtomicInteger callCount = new java.util.concurrent.atomic.AtomicInteger(0);
+
+        Assert.assertTrue(OnlyOfficeService.prefersOnlyOfficePdf("report.doc"));
+        Assert.assertTrue(OnlyOfficeService.prefersOnlyOfficePdf("sheet.xls"));
+        Assert.assertTrue(OnlyOfficeService.prefersOnlyOfficePdf("deck.ppt"));
+        Assert.assertTrue(OnlyOfficeService.prefersOnlyOfficePdf("notes.rtf"));
+        Assert.assertFalse(OnlyOfficeService.prefersOnlyOfficePdf("modern.docx"));
+        Assert.assertTrue(OnlyOfficeService.supportsOnlyOfficePdf("modern.docx"));
+        Assert.assertFalse(OnlyOfficeService.supportsOnlyOfficePdf("photo.png"));
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        final String[] mode = { "POLL_OK" };
+        final String[] baseRef = new String[1];
+
+        server.createContext("/ConvertService.ashx", exchange -> {
+            Assert.assertEquals("application/json", exchange.getRequestHeaders().getFirst("Accept"));
+            String auth = exchange.getRequestHeaders().getFirst("Authorization");
+            Assert.assertNotNull(auth);
+            Assert.assertTrue(auth.startsWith("Bearer "));
+            JsonObject claims = OnlyOfficeJwtUtil.verifyJwt(auth.substring(7).trim(), secret);
+            Assert.assertEquals("pdf", claims.getString("outputtype"));
+
+            String resp;
+            if ("POLL_OK".equals(mode[0])) {
+                int n = callCount.incrementAndGet();
+                if (n == 1) {
+                    resp = "{\"endConvert\":false,\"percent\":50}";
+                } else {
+                    resp = "{\"endConvert\":true,\"percent\":100,\"fileUrl\":\"" + baseRef[0] + "/cache/output.pdf\"}";
+                }
+            } else if ("BAD_MAGIC".equals(mode[0])) {
+                resp = "{\"endConvert\":true,\"percent\":100,\"fileUrl\":\"" + baseRef[0] + "/cache/notpdf.bin\"}";
+            } else {
+                resp = "{\"error\":-5}";
+            }
+            byte[] out = resp.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, out.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(out);
+            }
+        });
+        server.createContext("/cache/output.pdf", exchange -> {
+            exchange.sendResponseHeaders(200, validPdf.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(validPdf);
+            }
+        });
+        server.createContext("/cache/notpdf.bin", exchange -> {
+            exchange.sendResponseHeaders(200, invalidPdf.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(invalidPdf);
+            }
+        });
+
+        server.start();
+        try {
+            baseRef[0] = "http://127.0.0.1:" + server.getAddress().getPort();
+            ConfigUtil.OnlyOfficeConfig cfg = new ConfigUtil.OnlyOfficeConfig(
+                    true, baseRef[0], baseRef[0], "", secret, false);
+
+            // 1. Poll once (endConvert=false) then succeed & verify %PDF- bytes
+            Path outOk = Files.createTempFile("oo-conv-ok-", ".pdf");
+            try {
+                boolean ok = OnlyOfficeService.convertViaEndpoint(
+                        baseRef[0], "http://localhost:8080/api/onlyoffice/download/f1?token=t",
+                        "doc", "QRS827.doc", "conv-f1-1", cfg, outOk, 10_000L, 100L);
+                Assert.assertTrue(ok);
+                Assert.assertEquals(2, callCount.get());
+                Assert.assertArrayEquals(validPdf, Files.readAllBytes(outOk));
+            } finally {
+                Files.deleteIfExists(outOk);
+            }
+
+            // 2. Non-PDF response payload rejected and temp file deleted
+            mode[0] = "BAD_MAGIC";
+            Path outBad = Files.createTempFile("oo-conv-bad-", ".pdf");
+            try {
+                boolean ok = OnlyOfficeService.convertViaEndpoint(
+                        baseRef[0], "http://localhost:8080/api/onlyoffice/download/f2?token=t",
+                        "doc", "broken.doc", "conv-f2-1", cfg, outBad, 10_000L, 100L);
+                Assert.assertFalse(ok);
+                Assert.assertFalse(Files.exists(outBad));
+            } finally {
+                Files.deleteIfExists(outBad);
+            }
+
+            // 3. Password-protected error (-5) fails cleanly without throwing
+            mode[0] = "ERROR_PWD";
+            Path outErr = Files.createTempFile("oo-conv-err-", ".pdf");
+            try {
+                boolean ok = OnlyOfficeService.convertViaEndpoint(
+                        baseRef[0], "http://localhost:8080/api/onlyoffice/download/f3?token=t",
+                        "doc", "locked.doc", "conv-f3-1", cfg, outErr, 10_000L, 100L);
+                Assert.assertFalse(ok);
+            } finally {
+                Files.deleteIfExists(outErr);
+            }
+
+            // 4. Oversized (> 100 MB) file rejected before contacting OnlyOffice
+            com.sismics.docs.core.model.jpa.File huge = new com.sismics.docs.core.model.jpa.File();
+            huge.setId("f-huge");
+            huge.setDocumentId("d-1");
+            huge.setUserId("admin");
+            huge.setName("huge.doc");
+            huge.setSize(OnlyOfficeService.MAX_PDF_CONVERSION_BYTES + 1L);
+            Path outHuge = Files.createTempFile("oo-conv-huge-", ".pdf");
+            try {
+                Assert.assertFalse(OnlyOfficeService.convertFileToPdf(huge, cfg, "http://localhost:8080", outHuge));
+            } finally {
+                Files.deleteIfExists(outHuge);
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static SSLContext createSelfSignedSslContext() throws Exception {
         // Generate an ephemeral self-signed PKCS12 keystore via JDK keytool for authentic TLS testing
         Path ksPath = Files.createTempFile("vbear-selfsigned-", ".p12");

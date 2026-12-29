@@ -65,7 +65,7 @@
     "search_workflow": "Flujo de trabajo asignado a mi",
     "search_clear": "Limpiar",
     "any_language": "Cualquier idioma",
-    "add_document": "Añadir un documento",
+    "add_document": "Añadir doc",
     "import_eml": "Importar desde un correo (formato EML)",
     "tags": "Etiquetas",
     "no_tags": "Ninguna etiqueta",
@@ -401,7 +401,7 @@
   },
   "tag": {
     "new_tag": "Nueva etiqueta",
-    "add_tag": "Añadir etiqueta",
+    "add_tag": "Añadir tag",
     "root_tag_option": "Sin padre (Etiqueta raíz)",
     "search": "Buscar",
     "expand_all": "Expandir todo",

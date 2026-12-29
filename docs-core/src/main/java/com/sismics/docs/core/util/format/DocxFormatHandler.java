@@ -136,7 +136,29 @@ public class DocxFormatHandler implements FormatHandler {
         }
     }
 
+    private static void ensureTableCellMargins(XWPFTable table) {
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblPr tblPr =
+                table.getCTTbl().getTblPr() != null ? table.getCTTbl().getTblPr() : table.getCTTbl().addNewTblPr();
+        if (tblPr.isSetTblCellMar()) {
+            return;
+        }
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTblCellMar mar = tblPr.addNewTblCellMar();
+        BigInteger vertical = BigInteger.valueOf(80);
+        BigInteger horizontal = BigInteger.valueOf(100);
+        org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth.Enum dxa =
+                org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth.DXA;
+        mar.addNewTop().setW(vertical);
+        mar.getTop().setType(dxa);
+        mar.addNewBottom().setW(vertical);
+        mar.getBottom().setType(dxa);
+        mar.addNewLeft().setW(horizontal);
+        mar.getLeft().setType(dxa);
+        mar.addNewRight().setW(horizontal);
+        mar.getRight().setType(dxa);
+    }
+
     private static void ensureTableGrid(XWPFTable table) {
+        ensureTableCellMargins(table);
         if (table.getCTTbl().getTblGrid() == null) {
             int maxCols = 0;
             for (XWPFTableRow row : table.getRows()) {

@@ -39,11 +39,11 @@ const managerDisplay = computed(() => {
 })
 
 const fontPresets = computed(() => [
-  { size: 12, label: `${t('settings.config.font_small')} (12px)` },
-  { size: 14, label: `${t('settings.config.font_normal')} (14px)` },
-  { size: 16, label: `${t('settings.config.font_medium')} (16px)` },
-  { size: 18, label: `${t('settings.config.font_large')} (18px)` },
-  { size: 20, label: `${t('settings.config.font_xlarge')} (20px)` },
+  { size: 14, label: `${t('settings.config.font_small')} (14px)` },
+  { size: 16, label: `${t('settings.config.font_normal')} (16px)` },
+  { size: 18, label: `${t('settings.config.font_medium')} (18px)` },
+  { size: 20, label: `${t('settings.config.font_large')} (20px)` },
+  { size: 22, label: `${t('settings.config.font_xlarge')} (22px)` },
 ])
 
 const nameError = computed(() => (form.name.length > 100 ? 'too_long' : ''))

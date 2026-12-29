@@ -1527,8 +1527,16 @@ public class FileResource extends BaseResource {
         UserDao userDao = new UserDao();
         User user = userDao.getById(file.getUserId());
 
+        ConfigUtil.OnlyOfficeConfig ooCfg = ConfigUtil.getOnlyOfficeConfig();
+        String ooCallbackBase = resolveOnlyOfficeCallbackBaseUrl(ooCfg);
+        boolean allowOnlyOfficeConvert = principal != null
+                && !principal.isAnonymous()
+                && !principal.isGuest()
+                && !"guest".equalsIgnoreCase(principal.getName())
+                && Strings.isNullOrEmpty(shareId);
+
         try {
-            java.nio.file.Path pdfFile = PdfUtil.getOrCreatePdfFile(file, user);
+            java.nio.file.Path pdfFile = PdfUtil.getOrCreatePdfFile(file, user, ooCfg, ooCallbackBase, allowOnlyOfficeConvert);
             if (pdfFile == null || !Files.exists(pdfFile)) {
                 throw new NotFoundException();
             }
@@ -1562,6 +1570,8 @@ public class FileResource extends BaseResource {
                     .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                     .header(HttpHeaders.EXPIRES, "0")
                     .build();
+        } catch (WebApplicationException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error generating PDF preview for file: " + fileId, e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).build();

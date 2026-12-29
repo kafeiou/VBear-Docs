@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import { fetchThemeInfo, type ThemeInfo } from '@/api/app'
 
 const DARK_MODE_KEY = 'fbv-dark-mode'
-const FONT_SIZE_KEY = 'formosaFontSize'
+const LEGACY_FONT_SIZE_KEY = 'formosaFontSize'
+const FONT_SIZE_KEY = 'formosaFontSizeV2'
 const TAG_TREE_DOC_COLOR_LIGHT_KEY = 'formosaTagTreeDocColorLight'
 const TAG_TREE_DOC_COLOR_DARK_KEY = 'formosaTagTreeDocColorDark'
 const SHOW_VERSION_MIMETYPE_KEY = 'showVersionMimetype'
@@ -12,8 +13,8 @@ const DOC_DATE_DISPLAY_MODE_KEY = 'docDateDisplayMode'
 const DEFAULT_TAG_TREE_DOC_COLOR_LIGHT = '#8b5a2b'
 const DEFAULT_TAG_TREE_DOC_COLOR_DARK = '#d4a373'
 const MIN_FONT_SIZE = 12
-const MAX_FONT_SIZE = 22
-const DEFAULT_FONT_SIZE = 14
+const MAX_FONT_SIZE = 24
+const DEFAULT_FONT_SIZE = 16
 
 function isValidHexColor(val: string | null | undefined): val is string {
   return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())
@@ -123,6 +124,17 @@ export const useThemeStore = defineStore('theme', () => {
       if (rawFont) {
         const parsed = parseInt(rawFont, 10)
         if (!Number.isNaN(parsed)) savedFont = parsed
+      } else {
+        // One-time migration from legacy 14px baseline:
+        // upgrade unmodified 14px users smoothly to the standard 16px (100%) baseline,
+        // while preserving any explicit user preference (< 14 or > 14).
+        const legacyRaw = localStorage.getItem(LEGACY_FONT_SIZE_KEY)
+        if (legacyRaw) {
+          const legacyParsed = parseInt(legacyRaw, 10)
+          if (!Number.isNaN(legacyParsed) && legacyParsed !== 14) {
+            savedFont = legacyParsed
+          }
+        }
       }
       savedLightColor = localStorage.getItem(TAG_TREE_DOC_COLOR_LIGHT_KEY) || DEFAULT_TAG_TREE_DOC_COLOR_LIGHT
       savedDarkColor = localStorage.getItem(TAG_TREE_DOC_COLOR_DARK_KEY) || DEFAULT_TAG_TREE_DOC_COLOR_DARK

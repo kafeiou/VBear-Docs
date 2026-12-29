@@ -1,13 +1,18 @@
 package com.sismics.docs.core.util.indexing;
 
+import com.google.common.base.Strings;
 import com.sismics.docs.core.dao.UserDao;
 import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.model.jpa.User;
+import com.sismics.docs.core.service.OnlyOfficeService;
+import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.EncryptionUtil;
+import com.sismics.docs.core.util.PdfUtil;
 import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.docs.core.util.format.FormatHandler;
 import com.sismics.docs.core.util.format.FormatHandlerUtil;
+import com.sismics.docs.core.util.format.PdfFormatHandler;
 import com.sismics.util.ImageUtil;
 import com.sismics.util.Scalr;
 import com.sismics.util.context.ThreadLocalContext;
@@ -73,13 +78,21 @@ public class PreviewRebuildService {
         if (types.contains("pdf") && MimeType.APPLICATION_PDF.equals(mimeType)) {
             return true;
         }
-        if (types.contains("docx") && (MimeType.OFFICE_DOCUMENT.equals(mimeType) || MimeType.OPEN_DOCUMENT_TEXT.equals(mimeType))) {
+        if (types.contains("docx") && (MimeType.OFFICE_DOCUMENT.equals(mimeType)
+                || MimeType.OPEN_DOCUMENT_TEXT.equals(mimeType)
+                || MimeType.OFFICE_DOCUMENT_LEGACY.equals(mimeType)
+                || "application/rtf".equals(mimeType)
+                || "text/rtf".equals(mimeType))) {
             return true;
         }
-        if (types.contains("xlsx") && MimeType.OFFICE_SHEET.equals(mimeType)) {
+        if (types.contains("xlsx") && (MimeType.OFFICE_SHEET.equals(mimeType)
+                || MimeType.OFFICE_SHEET_LEGACY.equals(mimeType)
+                || "application/vnd.oasis.opendocument.spreadsheet".equals(mimeType))) {
             return true;
         }
-        if (types.contains("pptx") && MimeType.OFFICE_PRESENTATION.equals(mimeType)) {
+        if (types.contains("pptx") && (MimeType.OFFICE_PRESENTATION.equals(mimeType)
+                || MimeType.OFFICE_PRESENTATION_LEGACY.equals(mimeType)
+                || "application/vnd.oasis.opendocument.presentation".equals(mimeType))) {
             return true;
         }
         if (types.contains("text") && (
@@ -97,6 +110,10 @@ public class PreviewRebuildService {
     }
 
     public static boolean tryStart(Set<String> types) {
+        return tryStart(types, null);
+    }
+
+    public static boolean tryStart(Set<String> types, String onlyOfficeCallbackBaseUrl) {
         if (!RUNNING.compareAndSet(false, true)) {
             return false;
         }
@@ -129,7 +146,7 @@ public class PreviewRebuildService {
                 total.set(fileIds.size());
                 for (String fid : fileIds) {
                     try {
-                        boolean ok = rebuildSingleFile(fid);
+                        boolean ok = rebuildSingleFile(fid, onlyOfficeCallbackBaseUrl);
                         if (ok) {
                             succeeded.incrementAndGet();
                         } else {
@@ -156,7 +173,7 @@ public class PreviewRebuildService {
         return true;
     }
 
-    private static boolean rebuildSingleFile(String fileId) throws Exception {
+    private static boolean rebuildSingleFile(String fileId, String onlyOfficeCallbackBaseUrl) throws Exception {
         final boolean[] ok = { false };
         TransactionUtil.handle(() -> {
             EntityManager em = ThreadLocalContext.get().getEntityManager();
@@ -168,18 +185,62 @@ public class PreviewRebuildService {
             if (user == null) {
                 return;
             }
-            FormatHandler handler = FormatHandlerUtil.find(file.getMimeType());
-            if (handler == null) {
-                return;
-            }
             try {
                 Path storageDir = DirectoryUtil.getStorageDirectory(file);
                 Path storedFile = storageDir.resolve(file.getName());
                 if (!Files.exists(storedFile)) {
                     return;
                 }
-                Path unencrypted = EncryptionUtil.decryptFile(storedFile, user.getPrivateKey());
-                BufferedImage image = handler.generateThumbnail(unencrypted);
+
+                // Clear stale cached _pdf so rebuild produces fresh output
+                Path cachedPdfPath = storageDir.resolve(file.getName() + "_pdf");
+                Files.deleteIfExists(cachedPdfPath);
+
+                BufferedImage image = null;
+
+                // When OnlyOffice is operational, prefer OnlyOffice high-fidelity PDF conversion for Office files
+                // (both legacy .doc/.xls/.ppt/.ods/.odp/.rtf and modern .docx/.xlsx/.pptx/.odt) so _pdf, _web,
+                // and _thumb all match native Office layout cleanly.
+                ConfigUtil.OnlyOfficeConfig ooCfg = ConfigUtil.getOnlyOfficeConfig();
+                String effectiveCallbackBase = !Strings.isNullOrEmpty(onlyOfficeCallbackBaseUrl)
+                        ? onlyOfficeCallbackBaseUrl
+                        : OnlyOfficeService.resolveCallbackBaseUrl(ooCfg);
+                if (ooCfg.isOperational()
+                        && !Strings.isNullOrEmpty(effectiveCallbackBase)
+                        && !Strings.isNullOrEmpty(file.getDocumentId())
+                        && OnlyOfficeService.supportsOnlyOfficePdf(file.getName())) {
+                    Path tempPdf = Files.createTempFile("rebuild_oo_", ".pdf");
+                    try {
+                        if (OnlyOfficeService.convertFileToPdf(file, ooCfg, effectiveCallbackBase, tempPdf)) {
+                            PdfUtil.persistPdfCache(tempPdf, cachedPdfPath, user);
+                            image = new PdfFormatHandler().generateThumbnail(tempPdf);
+                        }
+                    } catch (Throwable ooErr) {
+                        log.warn("OnlyOffice preview rebuild fallback to local handler for {} ({}): {}",
+                                file.getId(), file.getName(), ooErr.getMessage());
+                    } finally {
+                        Files.deleteIfExists(tempPdf);
+                    }
+                }
+
+                // Fallback (or non-Office files): pure-Java local FormatHandler
+                if (image == null) {
+                    FormatHandler handler = FormatHandlerUtil.find(file.getMimeType());
+                    if (handler == null) {
+                        return;
+                    }
+                    Path unencrypted = ConfigUtil.isFileEncrypt()
+                            ? EncryptionUtil.decryptFile(storedFile, user.getPrivateKey())
+                            : storedFile;
+                    try {
+                        image = handler.generateThumbnail(unencrypted);
+                    } finally {
+                        if (ConfigUtil.isFileEncrypt() && unencrypted != null && !unencrypted.equals(storedFile)) {
+                            Files.deleteIfExists(unencrypted);
+                        }
+                    }
+                }
+
                 if (image == null) {
                     return;
                 }
@@ -188,11 +249,15 @@ public class PreviewRebuildService {
                 image.flush();
 
                 Path webPath = storageDir.resolve(file.getName() + "_web");
-                try (OutputStream os = EncryptionUtil.encryptOutputStream(Files.newOutputStream(webPath), user.getPrivateKey())) {
+                try (OutputStream os = ConfigUtil.isFileEncrypt()
+                        ? EncryptionUtil.encryptOutputStream(Files.newOutputStream(webPath), user.getPrivateKey())
+                        : Files.newOutputStream(webPath)) {
                     ImageUtil.writeJpeg(web, os);
                 }
                 Path thumbPath = storageDir.resolve(file.getName() + "_thumb");
-                try (OutputStream os = EncryptionUtil.encryptOutputStream(Files.newOutputStream(thumbPath), user.getPrivateKey())) {
+                try (OutputStream os = ConfigUtil.isFileEncrypt()
+                        ? EncryptionUtil.encryptOutputStream(Files.newOutputStream(thumbPath), user.getPrivateKey())
+                        : Files.newOutputStream(thumbPath)) {
                     ImageUtil.writeJpeg(thumb, os);
                 }
                 ok[0] = true;

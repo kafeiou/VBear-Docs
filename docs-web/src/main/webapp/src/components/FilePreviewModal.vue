@@ -57,6 +57,7 @@ const authStore = useAuthStore()
 const currentIndex = ref(0)
 const loading = ref(false)
 const loadError = ref('')
+const pdfUnavailable = ref(false)
 const webImgError = ref(false)
 const imageScale = ref(1.0)
 
@@ -126,7 +127,16 @@ const watermarkStyle = computed(() => buildWatermarkStyle(appStore.info, authSto
 const isMd = computed(() => isMarkdownFile(currentFile.value?.mimetype, currentFile.value?.name))
 const isHtml = computed(() => isHtmlFile(currentFile.value?.mimetype, currentFile.value?.name))
 const isTextReader = computed(() => isTextReaderFile(currentFile.value?.mimetype, currentFile.value?.name))
-const isPdfDoc = computed(() => !showOcrText.value && !isTextReader.value && isPdfConvertible(currentFile.value?.mimetype, currentFile.value?.name))
+const isPdfDoc = computed(
+  () =>
+    !showOcrText.value
+    && !isTextReader.value
+    && isPdfConvertible(
+      currentFile.value?.mimetype,
+      currentFile.value?.name,
+      Boolean(appStore.info?.onlyoffice_enabled),
+    ),
+)
 const isVideo = computed(() => !showOcrText.value && isVideoMime(currentFile.value?.mimetype))
 const isAudio = computed(() => !showOcrText.value && isAudioMime(currentFile.value?.mimetype))
 const isWebPreview = computed(() => !showOcrText.value && !isTextReader.value && !isPdfDoc.value && !isVideo.value && !isAudio.value)
@@ -228,6 +238,7 @@ async function renderPdfPage(num: number) {
   if (mySeq !== pdfRenderSeq || !pdfDocInstance || !pdfCanvas.value) return
 
   const page = (await pdfDocInstance.getPage(num)) as {
+    rotate?: number
     getViewport: (o: { scale: number; rotation?: number }) => { width: number; height: number }
     render: (o: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => {
       cancel: () => void
@@ -236,7 +247,8 @@ async function renderPdfPage(num: number) {
   }
   if (mySeq !== pdfRenderSeq || !pdfCanvas.value) return
 
-  const viewport = page.getViewport({ scale: pdfScale.value, rotation: pdfRotation.value })
+  const effectiveRotation = ((page.rotate || 0) + pdfRotation.value) % 360
+  const viewport = page.getViewport({ scale: pdfScale.value, rotation: effectiveRotation })
   const canvas = pdfCanvas.value
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -264,6 +276,7 @@ async function loadPdfDocument() {
   const myLoadSeq = ++pdfLoadSeq
   loading.value = true
   loadError.value = ''
+  pdfUnavailable.value = false
   try {
     const pdfjs = await import('pdfjs-dist')
     const workerUrl = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
@@ -284,7 +297,15 @@ async function loadPdfDocument() {
     await fitPdfWidth()
   } catch (err) {
     if (myLoadSeq !== pdfLoadSeq) return
-    loadError.value = err instanceof Error ? err.message : 'PDF preview failed'
+    const status = (err as { status?: number })?.status
+    const errName = (err as { name?: string })?.name || ''
+    const errMsg = err instanceof Error ? err.message : ''
+    if (status === 404 || errName === 'MissingPDFException' || errMsg.includes('(404)')) {
+      pdfUnavailable.value = true
+      loadError.value = ''
+    } else {
+      loadError.value = errMsg || 'PDF preview failed'
+    }
     loading.value = false
   }
 }
@@ -310,6 +331,7 @@ async function loadTextPage(page: number) {
 async function loadActiveFile() {
   await cleanupPdf()
   loadError.value = ''
+  pdfUnavailable.value = false
   webImgError.value = false
   imageScale.value = 1.0
   textContent.value = ''
@@ -320,7 +342,7 @@ async function loadActiveFile() {
 
   if (isTextReader.value) {
     await loadTextPage(1)
-  } else if (isPdfConvertible(f.mimetype, f.name)) {
+  } else if (isPdfConvertible(f.mimetype, f.name, Boolean(appStore.info?.onlyoffice_enabled))) {
     await loadPdfDocument()
   }
 }
@@ -359,9 +381,11 @@ async function fitPdfWidth() {
   if (!pdfDocInstance) return
   try {
     const page = (await pdfDocInstance.getPage(pdfPageNum.value)) as {
+      rotate?: number
       getViewport: (o: { scale: number; rotation?: number }) => { width: number; height: number }
     }
-    const baseVp = page.getViewport({ scale: 1.0, rotation: pdfRotation.value })
+    const effectiveRotation = ((page.rotate || 0) + pdfRotation.value) % 360
+    const baseVp = page.getViewport({ scale: 1.0, rotation: effectiveRotation })
     const containerWidth = (pdfStageRef.value?.clientWidth || 840) - 36
     const ratio = containerWidth / Math.max(1, baseVp.width)
     pdfScale.value = Math.min(2.0, Math.max(0.6, Number(ratio.toFixed(2))))
@@ -391,7 +415,10 @@ async function toggleContentMode() {
     if (showOcrText.value) {
       await cleanupPdf()
       await loadTextPage(1)
-    } else if (currentFile.value && isPdfConvertible(currentFile.value.mimetype, currentFile.value.name)) {
+    } else if (
+      currentFile.value
+      && isPdfConvertible(currentFile.value.mimetype, currentFile.value.name, Boolean(appStore.info?.onlyoffice_enabled))
+    ) {
       await loadPdfDocument()
     }
   }
@@ -564,9 +591,15 @@ onUnmounted(() => {
 
       <div v-else class="preview-body">
         <!-- PDF / Office Canvas -->
-        <div v-if="isPdfDoc" class="pdf-canvas-wrap">
+        <div v-if="isPdfDoc && !pdfUnavailable" class="pdf-canvas-wrap">
           <canvas ref="pdfCanvas" draggable="false" data-testid="pdf-preview-canvas" />
           <div v-if="watermarkStyle" class="preview-watermark-overlay" :style="watermarkStyle" data-testid="preview-watermark" />
+        </div>
+
+        <!-- Friendly fallback when PDF conversion is unavailable (HTTP 404) -->
+        <div v-else-if="isPdfDoc && pdfUnavailable" class="unsupported-box" data-testid="pdf-unavailable-box">
+          <i class="pi pi-file" style="font-size: 3rem; margin-bottom: 12px;" />
+          <p>{{ t('file.view.not_found') }}</p>
         </div>
 
         <!-- Text / Markdown / HTML / OCR Reader -->

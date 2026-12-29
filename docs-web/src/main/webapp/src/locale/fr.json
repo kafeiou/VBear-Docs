@@ -65,7 +65,7 @@
     "search_workflow": "Workflow assigné à moi",
     "search_clear": "Vider",
     "any_language": "Toutes les langues",
-    "add_document": "Ajouter un document",
+    "add_document": "Ajouter doc",
     "import_eml": "Importer depuis un email (format EML)",
     "tags": "Tags",
     "no_tags": "Aucun tag",
@@ -401,7 +401,7 @@
   },
   "tag": {
     "new_tag": "Nouveau tag",
-    "add_tag": "Ajouter une étiquette",
+    "add_tag": "Ajouter tag",
     "root_tag_option": "Aucun parent (Tag racine)",
     "search": "Rechercher",
     "expand_all": "Tout développer",

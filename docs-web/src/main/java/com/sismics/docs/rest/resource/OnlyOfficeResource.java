@@ -555,23 +555,7 @@ public class OnlyOfficeResource extends BaseResource {
     }
 
     private String resolveCallbackBaseUrl(ConfigUtil.OnlyOfficeConfig cfg) {
-        if (!cfg.getCallbackUrl().isEmpty()) {
-            return cfg.getCallbackUrl();
-        }
-        String baseUrl = ConfigUtil.getBaseUrl();
-        if (!Strings.isNullOrEmpty(baseUrl)) {
-            return baseUrl;
-        }
-        if (request != null) {
-            String scheme = request.getScheme();
-            String host = request.getServerName();
-            int port = request.getServerPort();
-            String ctx = Strings.nullToEmpty(request.getContextPath());
-            boolean defaultPort = ("http".equalsIgnoreCase(scheme) && port == 80)
-                    || ("https".equalsIgnoreCase(scheme) && port == 443);
-            return scheme + "://" + host + (defaultPort ? "" : ":" + port) + ctx;
-        }
-        return "http://localhost:8080";
+        return resolveOnlyOfficeCallbackBaseUrl(cfg);
     }
 
     private String extractBearerToken() {

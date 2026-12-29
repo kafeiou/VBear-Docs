@@ -267,6 +267,17 @@ public abstract class BaseResource {
     }
     
     /**
+     * Resolves the callback base URL that OnlyOffice Document Server uses to fetch files from FormosaBearV.
+     */
+    protected String resolveOnlyOfficeCallbackBaseUrl(com.sismics.docs.core.util.ConfigUtil.OnlyOfficeConfig cfg) {
+        if (request != null) {
+            return com.sismics.docs.core.service.OnlyOfficeService.resolveCallbackBaseUrl(
+                    cfg, request.getScheme(), request.getServerName(), request.getServerPort(), request.getContextPath());
+        }
+        return com.sismics.docs.core.service.OnlyOfficeService.resolveCallbackBaseUrl(cfg);
+    }
+
+    /**
      * Returns a list of ACL target ID.
      * 
      * @param shareId Share ID (optional)

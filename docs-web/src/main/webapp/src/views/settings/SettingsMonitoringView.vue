@@ -52,9 +52,9 @@ let previewPollTimer: ReturnType<typeof setInterval> | null = null
 
 const previewTypeOptions = computed(() => [
   { value: 'pdf', label: 'PDF' },
-  { value: 'docx', label: 'Word (.docx)' },
-  { value: 'xlsx', label: 'Excel (.xlsx)' },
-  { value: 'pptx', label: 'PowerPoint (.pptx)' },
+  { value: 'docx', label: 'Word (.doc / .docx / .odt)' },
+  { value: 'xlsx', label: 'Excel (.xls / .xlsx / .ods)' },
+  { value: 'pptx', label: 'PowerPoint (.ppt / .pptx / .odp)' },
   { value: 'text', label: t('settings.monitoring.preview_type_text') },
   { value: 'image', label: t('settings.monitoring.preview_type_image') },
 ])
@@ -428,7 +428,7 @@ onUnmounted(() => {
         <div class="progress-head">
           <strong>{{ t('settings.monitoring.preview_rebuild_progress_title') }}</strong>
           <Tag
-            :value="`${t(`settings.monitoring.reindex_phase_${previewStatus.phase}`)} (${previewStatus.percent ?? 0}%)`"
+            :value="`${t(`settings.monitoring.reindex_phase_${previewStatus.phase === 'RUNNING' ? 'INDEXING_FILES' : previewStatus.phase}`)} (${previewStatus.percent ?? 0}%)`"
             :severity="previewStatus.running ? 'info' : previewStatus.phase === 'DONE' ? 'success' : 'danger'"
           />
         </div>
