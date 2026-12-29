@@ -14,6 +14,15 @@ import { i18n, setLocale } from './i18n'
 import { detectInitialLocale } from './constants/locales'
 import { useThemeStore } from './stores/theme'
 import { useAppStore } from './stores/app'
+import { triggerSafeReload, triggerSafeReloadOnChunkError } from './utils/chunkRecovery'
+
+// Recover cleanly when a browser/tab holds stale hashed JS/CSS chunks right after a Docker/Portable upgrade
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault()
+    triggerSafeReload()
+  })
+}
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -49,8 +58,12 @@ void (async () => {
   void appStore.refresh()
   try {
     await router.isReady()
-  } catch {
-    // Mount even if initial guard encountered a transient issue
+  } catch (err) {
+    // If initial route chunk 404'd due to stale cached index.html after an upgrade, reload once cleanly
+    if (triggerSafeReloadOnChunkError(err)) {
+      return
+    }
+    // Otherwise mount even if initial guard encountered a transient issue
   }
   app.mount('#app')
 })()
