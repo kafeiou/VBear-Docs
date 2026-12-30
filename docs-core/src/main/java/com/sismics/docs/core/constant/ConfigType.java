@@ -190,5 +190,15 @@ public enum ConfigType {
     /**
      * Enable personal private tag space (auto-provisioned owner-only root tag) for non-guest users (default true).
      */
-    PERSONAL_TAG_SPACE_ENABLED
+    PERSONAL_TAG_SPACE_ENABLED,
+
+    /**
+     * Allow unauthenticated intranet queries to GET /api/route/pending_count from configured TCP CIDR allowlist (default false).
+     */
+    PENDING_COUNT_INTRANET_ENABLED,
+
+    /**
+     * Comma/newline-separated IPv4/IPv6 IP or CIDR allowlist for unauthenticated intranet pending_count queries.
+     */
+    PENDING_COUNT_INTRANET_CIDRS
 }

@@ -850,7 +850,15 @@
       "title_personal_tag_space": "個人標籤空間",
       "message_personal_tag_space": "啟用後，每位非訪客帳號皆會自動擁有僅限本人可見的「個人空間」根標籤並可於底下建立個人子標籤。關閉後既有個人標籤與文件仍維持可見，但不再為新帳號自動建立，並禁止於個人空間下新增子標籤。",
       "enable_personal_tag_space": "啟用個人標籤空間",
-      "disable_personal_tag_space": "停用個人標籤空間"
+      "disable_personal_tag_space": "停用個人標籤空間",
+      "pending_intranet_title": "桌面待簽核小工具（內網免登入查詢）",
+      "pending_intranet_desc": "允許受信任內網電腦上的 VBear 系統匣小工具（vbear-tray.jar）僅帶入工號即可查詢待簽核件數（含本人與有效代理），無需發放個人密碼或 API Key。",
+      "pending_intranet_enable_label": "內網免認證查詢",
+      "pending_intranet_enable_cb": "允許白名單網段免登入呼叫 /api/route/pending_count",
+      "pending_intranet_security_note": "預設關閉。系統僅驗證真實 TCP 來源 IP（絕不信任 X-Forwarded-For），免登入回應自動隱藏 Email 且僅回傳待簽核統計數字。",
+      "pending_intranet_cidrs_label": "允許來源網段（CIDR 白名單）",
+      "pending_intranet_cidrs_help": "以逗號或換行分隔 IPv4／IPv6 單一 IP 或 CIDR；為資安考量禁止 0.0.0.0/0 與 ::/0 全網開放。",
+      "pending_intranet_fill_suggested": "填入常見私有內網 CIDR"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "帳號",

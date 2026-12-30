@@ -191,7 +191,8 @@ public class AppResource extends BaseResource {
                 .add("org_levels", parseConfigJsonObject(getOptionalConfigString(ConfigType.ORG_LEVELS)))
                 .add("job_ranks", parseConfigJsonObject(getOptionalConfigString(ConfigType.JOB_RANKS)))
                 .add("job_rank_titles", parseConfigJsonObject(getOptionalConfigString(ConfigType.JOB_RANK_TITLES)))
-                .add("webhook_allow_loopback", ConfigUtil.getConfigBooleanValue(ConfigType.WEBHOOK_ALLOW_LOOPBACK, false));
+                .add("webhook_allow_loopback", ConfigUtil.getConfigBooleanValue(ConfigType.WEBHOOK_ALLOW_LOOPBACK, false))
+                .add("pending_count_intranet_enabled", ConfigUtil.isPendingCountIntranetEnabled());
         if (globalQuota > 0) {
             response.add("global_storage_quota", globalQuota);
         }
@@ -1371,6 +1372,63 @@ public class AppResource extends BaseResource {
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("status", "ok")
                 .add("webhook_allow_loopback", ConfigUtil.getConfigBooleanValue(ConfigType.WEBHOOK_ALLOW_LOOPBACK, false))
+                .build()).build();
+    }
+
+    /**
+     * Returns configuration for unauthenticated intranet pending_count access (Admin only).
+     */
+    @GET
+    @Path("config_pending_count_intranet")
+    public Response getConfigPendingCountIntranet() {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("enabled", ConfigUtil.isPendingCountIntranetEnabled())
+                .add("cidrs", ConfigUtil.getPendingCountIntranetCidrs())
+                .add("suggested_cidrs", com.sismics.docs.core.util.IntranetCidrUtil.DEFAULT_SUGGESTED_CIDRS)
+                .build()).build();
+    }
+
+    /**
+     * Updates configuration for unauthenticated intranet pending_count access (Admin only).
+     */
+    @POST
+    @Path("config_pending_count_intranet")
+    public Response updateConfigPendingCountIntranet(
+            @FormParam("enabled") Boolean enabled,
+            @FormParam("cidrs") String cidrs) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        String normalizedCidrs;
+        try {
+            normalizedCidrs = com.sismics.docs.core.util.IntranetCidrUtil.normalizeAllowlist(cidrs);
+        } catch (IllegalArgumentException e) {
+            throw new ClientException("ValidationError", e.getMessage());
+        }
+
+        boolean nextEnabled = Boolean.TRUE.equals(enabled);
+        if (nextEnabled && normalizedCidrs.isEmpty()) {
+            throw new ClientException("ValidationError",
+                    "CIDR allowlist is required when intranet pending_count access is enabled");
+        }
+
+        ConfigDao configDao = new ConfigDao();
+        configDao.update(ConfigType.PENDING_COUNT_INTRANET_ENABLED, String.valueOf(nextEnabled));
+        configDao.update(ConfigType.PENDING_COUNT_INTRANET_CIDRS, normalizedCidrs);
+        ConfigUtil.resetCache();
+
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("enabled", nextEnabled)
+                .add("cidrs", normalizedCidrs)
+                .add("suggested_cidrs", com.sismics.docs.core.util.IntranetCidrUtil.DEFAULT_SUGGESTED_CIDRS)
                 .build()).build();
     }
 

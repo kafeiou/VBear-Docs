@@ -214,6 +214,37 @@ public class RouteDao {
     }
 
     /**
+     * Returns the distinct active route IDs whose current step (or parallel batch) targets any ID in {@code targetIdList}.
+     *
+     * @param targetIdList User and group target IDs
+     * @return Distinct pending route IDs
+     */
+    @SuppressWarnings("unchecked")
+    public Set<String> findPendingRouteIds(List<String> targetIdList) {
+        if (targetIdList == null || targetIdList.isEmpty()) {
+            return Collections.emptySet();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createNativeQuery(
+                "select distinct r.RTE_ID_C "
+                        + "from T_ROUTE r "
+                        + "join T_DOCUMENT d on d.DOC_ID_C = r.RTE_IDDOCUMENT_C and d.DOC_DELETEDATE_D is null "
+                        + "join T_ROUTE_STEP rs on rs.RTP_IDROUTE_C = r.RTE_ID_C and rs.RTP_ENDDATE_D is null and rs.RTP_DELETEDATE_D is null "
+                        + "where r.RTE_DELETEDATE_D is null "
+                        + "and " + ACTIVE_STEP_BATCH_PREDICATE + " "
+                        + "and rs.RTP_IDTARGET_C in (:targetIdList)");
+        q.setParameter("targetIdList", targetIdList);
+        List<Object> rows = q.getResultList();
+        Set<String> ids = new LinkedHashSet<>(rows.size());
+        for (Object row : rows) {
+            if (row != null) {
+                ids.add(row.toString());
+            }
+        }
+        return ids;
+    }
+
+    /**
      * Counts distinct active routes that have at least one unfinished UNASSIGNED step.
      */
     public long countUnassignedRoutes() {

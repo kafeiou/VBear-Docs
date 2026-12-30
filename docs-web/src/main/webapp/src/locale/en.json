@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Personal Tag Space",
       "message_personal_tag_space": "When enabled, every non-guest user automatically receives a private Personal Space root tag and may create personal subtags underneath. When disabled, existing personal tags and documents remain visible, but new personal spaces and subtags cannot be created.",
       "enable_personal_tag_space": "Enable Personal Tag Space",
-      "disable_personal_tag_space": "Disable Personal Tag Space"
+      "disable_personal_tag_space": "Disable Personal Tag Space",
+      "pending_intranet_title": "Desktop Tray Client (Intranet Pending Count Access)",
+      "pending_intranet_desc": "Allows the VBear desktop system-tray client (vbear-tray.jar) on trusted intranet PCs to query pending workflow counts (self and active delegations) by employee ID without issuing personal passwords or API keys.",
+      "pending_intranet_enable_label": "Intranet Query",
+      "pending_intranet_enable_cb": "Allow allowlisted intranet CIDRs to call /api/route/pending_count without login",
+      "pending_intranet_security_note": "Disabled by default. Only the real TCP source IP is checked (X-Forwarded-For is never trusted). Unauthenticated responses omit email and return pending counts only.",
+      "pending_intranet_cidrs_label": "Allowed Source CIDRs",
+      "pending_intranet_cidrs_help": "Comma- or newline-separated IPv4/IPv6 IPs or CIDRs. Wildcards 0.0.0.0/0 and ::/0 are strictly rejected.",
+      "pending_intranet_fill_suggested": "Fill Private LAN CIDRs"
     },
     "menu_personal_settings": "Personal settings",
     "menu_user_account": "User account",

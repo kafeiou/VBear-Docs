@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Osobista przestrzeń tagów",
       "message_personal_tag_space": "Po włączeniu każdy użytkownik (poza gościem) otrzymuje prywatny tag główny i może tworzyć osobiste podtagi. Po wyłączeniu istniejące tagi i dokumenty pozostają widoczne, lecz tworzenie nowych jest zablokowane.",
       "enable_personal_tag_space": "Włącz przestrzeń osobistą",
-      "disable_personal_tag_space": "Wyłącz przestrzeń osobistą"
+      "disable_personal_tag_space": "Wyłącz przestrzeń osobistą",
+      "pending_intranet_title": "Klient zasobnika pulpitu (Intranetowe sprawdzanie zadań)",
+      "pending_intranet_desc": "Umożliwia klientowi zasobnika VBear (vbear-tray.jar) w zaufanej sieci wewnętrznej sprawdzanie liczby oczekujących akceptacji (własnych i aktywnych zastępstw) po identyfikatorze bez hasła i klucza API.",
+      "pending_intranet_enable_label": "Dostęp intranetowy",
+      "pending_intranet_enable_cb": "Zezwalaj dozwolonym zakresom CIDR na wywołanie /api/route/pending_count bez logowania",
+      "pending_intranet_security_note": "Domyślnie wyłączone. Sprawdzany jest wyłącznie rzeczywisty adres TCP (X-Forwarded-For nigdy nie jest używany), a adres e-mail jest ukrywany.",
+      "pending_intranet_cidrs_label": "Dozwolone źródłowe CIDR",
+      "pending_intranet_cidrs_help": "Adresy IP lub CIDR IPv4/IPv6 oddzielone przecinkiem lub nową linią. 0.0.0.0/0 oraz ::/0 są zabronione.",
+      "pending_intranet_fill_suggested": "Wypełnij prywatne CIDR LAN"
     },
     "menu_personal_settings": "Ustawienia prywatności",
     "menu_user_account": "Konto użytkownika",

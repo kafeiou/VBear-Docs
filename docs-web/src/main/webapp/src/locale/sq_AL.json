@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Hapësira personale e etiketave",
       "message_personal_tag_space": "Kur aktivizohet, çdo përdorues (përveç vizitorit) merr automatikisht një etiketë rrënjë private dhe mund të krijojë nën-etiketa personale. Kur çaktivizohet, etiketat dhe dokumentet ekzistuese mbeten të dukshme, por nuk lejohet krijimi i ri.",
       "enable_personal_tag_space": "Aktivizo hapësirën personale",
-      "disable_personal_tag_space": "Çaktivizo hapësirën personale"
+      "disable_personal_tag_space": "Çaktivizo hapësirën personale",
+      "pending_intranet_title": "Klienti në shiritin e sistemit (Kërkim intranet pa hyrje)",
+      "pending_intranet_desc": "Lejon klientin VBear (vbear-tray.jar) në rrjetin e brendshëm të pyesë numrin e miratimeve në pritje (personale dhe delegime aktive) me ID punonjësi pa fjalëkalim ose çelës API.",
+      "pending_intranet_enable_label": "Kërkim intranet",
+      "pending_intranet_enable_cb": "Lejo diapazonet CIDR të listuara të thërrasin /api/route/pending_count pa hyrje",
+      "pending_intranet_security_note": "Çaktivizuar si parazgjedhje. Kontrollohet vetëm IP reale TCP (X-Forwarded-For nuk besohet kurrë) dhe email-i fshihet.",
+      "pending_intranet_cidrs_label": "CIDR burimore të lejuara",
+      "pending_intranet_cidrs_help": "IP ose CIDR IPv4/IPv6 të ndara me presje ose rresht të ri. 0.0.0.0/0 dhe ::/0 refuzohen.",
+      "pending_intranet_fill_suggested": "Plotëso CIDR private LAN"
     },
     "menu_personal_settings": "Cilësimet personale",
     "menu_user_account": "Llogaria e përdoruesit",

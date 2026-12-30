@@ -23,6 +23,7 @@ import {
   getNotificationConfig,
   getOcrConfig,
   getOnlyOfficeConfig,
+  getPendingCountIntranetConfig,
   getFileDiffConfig,
   getSmtpConfig,
   getWorkflowManagerGroups,
@@ -32,6 +33,7 @@ import {
   saveNotificationConfig,
   saveOcrConfig,
   saveOnlyOfficeConfig,
+  savePendingCountIntranetConfig,
   saveSmtpConfig,
   saveWatermarkConfig,
   saveWorkflowManagerGroups,
@@ -56,6 +58,7 @@ import {
   type OcrConfigData,
   type OnlyOfficeConfigData,
   type OnlyOfficeTestResult,
+  type PendingCountIntranetConfigData,
   type FileDiffConfigData,
   type SmtpConfigData,
   type SystemWebhookItem,
@@ -274,6 +277,14 @@ const newWebhook = reactive({
   event: 'DOCUMENT_CREATED',
   url: '',
 })
+
+// Desktop Tray Client (Intranet CIDR Allowlist for Pending Count)
+const pendingIntranetConfig = reactive<PendingCountIntranetConfigData>({
+  enabled: false,
+  cidrs: '',
+  suggested_cidrs: '127.0.0.1/32, ::1/128, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16',
+})
+const savingPendingIntranet = ref(false)
 const webhookEvents = [
   'DOCUMENT_CREATED',
   'DOCUMENT_UPDATED',
@@ -880,6 +891,27 @@ async function handleDeleteWebhook(w: SystemWebhookItem) {
   }
 }
 
+async function handleSavePendingIntranetConfig() {
+  savingPendingIntranet.value = true
+  try {
+    const saved = await savePendingCountIntranetConfig({
+      enabled: pendingIntranetConfig.enabled,
+      cidrs: pendingIntranetConfig.cidrs,
+    })
+    Object.assign(pendingIntranetConfig, saved)
+    await appStore.refresh()
+    showSavedToast()
+  } catch (err) {
+    showErrorToast(err)
+  } finally {
+    savingPendingIntranet.value = false
+  }
+}
+
+function applySuggestedIntranetCidrs() {
+  pendingIntranetConfig.cidrs = pendingIntranetConfig.suggested_cidrs
+}
+
 onMounted(async () => {
   document.addEventListener('click', onDocumentClick)
   await Promise.all([
@@ -904,6 +936,9 @@ onMounted(async () => {
     getNotificationConfig().then((nc) => {
       Object.assign(notifConfig, nc)
       smtp.workflow_email_enabled = nc.workflow_email_enabled
+    }).catch(() => {}),
+    getPendingCountIntranetConfig().then((cfg) => {
+      Object.assign(pendingIntranetConfig, cfg)
     }).catch(() => {}),
     listSystemWebhooks().then((list) => { webhooks.value = list }).catch(() => {}),
   ])
@@ -2082,6 +2117,72 @@ onUnmounted(() => {
           </tbody>
         </table>
       </div>
+    </section>
+
+    <!-- 10. Desktop Tray Client (Intranet CIDR Allowlist for Pending Count) -->
+    <section class="cfg-card" data-testid="config-pending-count-intranet">
+      <div class="section-head">
+        <h2><i class="pi pi-desktop" /> {{ t('settings.config.pending_intranet_title') }}</h2>
+        <Tag
+          v-if="app"
+          :value="app.pending_count_intranet_enabled ? t('settings.config.status_allowed') : t('settings.config.status_not_allowed')"
+          :severity="app.pending_count_intranet_enabled ? 'success' : 'secondary'"
+          data-testid="pending-intranet-status-tag"
+        />
+      </div>
+      <p class="desc-text">{{ t('settings.config.pending_intranet_desc') }}</p>
+
+      <form class="cfg-form" @submit.prevent="handleSavePendingIntranetConfig">
+        <div class="form-row">
+          <span class="form-label">{{ t('settings.config.pending_intranet_enable_label') }}</span>
+          <div class="form-col">
+            <label class="check-label">
+              <Checkbox
+                v-model="pendingIntranetConfig.enabled"
+                binary
+                data-testid="cfg-pending-intranet-enabled-cb"
+              />
+              <span>{{ t('settings.config.pending_intranet_enable_cb') }}</span>
+            </label>
+            <small class="help-text">{{ t('settings.config.pending_intranet_security_note') }}</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">{{ t('settings.config.pending_intranet_cidrs_label') }}</label>
+          <div class="form-col">
+            <Textarea
+              v-model="pendingIntranetConfig.cidrs"
+              rows="3"
+              fluid
+              :placeholder="pendingIntranetConfig.suggested_cidrs"
+              data-testid="cfg-pending-intranet-cidrs-input"
+            />
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px;">
+              <Button
+                type="button"
+                :label="t('settings.config.pending_intranet_fill_suggested')"
+                severity="secondary"
+                outlined
+                size="small"
+                @click="applySuggestedIntranetCidrs"
+              />
+              <small class="help-text">{{ t('settings.config.pending_intranet_cidrs_help') }}</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <Button
+            type="submit"
+            :label="t('save')"
+            icon="pi pi-check"
+            size="small"
+            :loading="savingPendingIntranet"
+            data-testid="cfg-pending-intranet-save-btn"
+          />
+        </div>
+      </form>
     </section>
 
     <OrgLabelsDialog v-model:visible="orgLabelsOpen" @saved="showSavedToast()" />

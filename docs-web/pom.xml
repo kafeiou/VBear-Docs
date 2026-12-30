@@ -234,6 +234,21 @@
               <outputDirectory>${project.build.directory}/moodle-exporter-classes</outputDirectory>
             </configuration>
           </execution>
+          <execution>
+            <id>compile-workflow-tray-client</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+            <configuration>
+              <release>21</release>
+              <encoding>UTF-8</encoding>
+              <compileSourceRoots>
+                <compileSourceRoot>${project.basedir}/../tools/workflow-tray-client</compileSourceRoot>
+              </compileSourceRoots>
+              <outputDirectory>${project.build.directory}/workflow-tray-client-classes</outputDirectory>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
 
@@ -341,6 +356,23 @@
               <archive>
                 <manifest>
                   <mainClass>MoodleExamExporter</mainClass>
+                </manifest>
+              </archive>
+            </configuration>
+          </execution>
+          <execution>
+            <id>package-workflow-tray-client</id>
+            <phase>package</phase>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+            <configuration>
+              <classifier>vbear-tray</classifier>
+              <classesDirectory>${project.build.directory}/workflow-tray-client-classes</classesDirectory>
+              <outputDirectory>${project.build.directory}</outputDirectory>
+              <archive>
+                <manifest>
+                  <mainClass>VBearTrayClient</mainClass>
                 </manifest>
               </archive>
             </configuration>
