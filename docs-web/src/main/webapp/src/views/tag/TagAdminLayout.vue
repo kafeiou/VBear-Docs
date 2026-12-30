@@ -612,17 +612,28 @@ function handleDropDocOnTag(
   const targetIsPersonal = Boolean(targetTag.personal_root || targetTag.is_personal || isPersonalTagItem(tags.value, targetTag.id))
   const isPublicToPersonal = Boolean(sourceTagId && !sourceIsPersonal && targetIsPersonal)
   const sourceReadOnly = Boolean(sourceTagObj && sourceTagObj.writable === false)
+  const sourceBlockDownloadLocked = Boolean(
+    sourceTagObj?.effective_block_download
+    && !canManageTags.value
+    && !(authStore.user?.username && draggedDoc.creator === authStore.user.username),
+  )
 
   docDropDialog.draggedDoc = draggedDoc
   docDropDialog.sourceTagId = sourceTagId
   docDropDialog.targetTag = targetTag
-  docDropDialog.copyOnly = isPublicToPersonal || sourceReadOnly
+  docDropDialog.copyOnly = isPublicToPersonal || sourceReadOnly || sourceBlockDownloadLocked
   if (sourceTagId) {
     const sourceName = sourceTagObj?.personal_root
       ? personalLabel
       : (getTagBreadcrumb(tags.value, sourceTagId, personalLabel) || sourceTagId)
     if (isPublicToPersonal) {
       docDropDialog.message = t('tag.dnd.confirm_doc_public_to_personal', {
+        doc: docTitle,
+        from: sourceName,
+        to: targetName,
+      })
+    } else if (sourceBlockDownloadLocked) {
+      docDropDialog.message = t('tag.dnd.confirm_doc_add_only_block_download', {
         doc: docTitle,
         from: sourceName,
         to: targetName,

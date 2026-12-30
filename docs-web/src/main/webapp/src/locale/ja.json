@@ -208,7 +208,9 @@
       "rename_error": "ファイル名の変更に失敗しました",
       "allow_download": "ファイルのダウンロードを許可",
       "allow_download_desc": "システム全体でダウンロードが禁止されている場合でも、チェックを入れると閲覧権限を持つユーザーはこのドキュメントのファイルとZIPをダウンロードできます",
-      "allow_download_help": "ドキュメント作成者、管理者、またはタグ編集権限を持つユーザーのみがこの設定を変更できます"
+      "allow_download_help": "ドキュメント作成者、管理者、またはタグ編集権限を持つユーザーのみがこの設定を変更できます",
+      "allow_download_blocked_by_tags": "ダウンロード禁止タグ「{tags}」によりロックされています。個別のダウンロード許可は無効化されます（元の設定は保持されます）。",
+      "allow_download_blocked_by_tag_generic": "タグのダウンロード禁止ルールによりロックされています。個別のダウンロード許可は無効化されます（元の設定は保持されます）。"
     },
     "default": {
       "upload_pending": "待機中...",
@@ -305,7 +307,8 @@
       "error_share_expired": "この共有リンクは有効期限が切れています。",
       "error_limit_reached": "この共有リンクのファイル数上限に達しました。",
       "error_quota_reached": "ドキュメント所有者のストレージ容量上限に達しているためアップロードできません。",
-      "error_upload_not_allowed": "この共有リンクではアップロードが許可されていません。"
+      "error_upload_not_allowed": "この共有リンクではアップロードが許可されていません。",
+      "export_disabled_by_tag_block": "この文書はダウンロード禁止タグに属しているため、共有リンクでのエクスポート／ダウンロードは無効です（オンラインプレビューのみ可）。"
     },
     "page_size_50": "50件 / ページ",
     "page_size_100": "100件 / ページ"
@@ -466,7 +469,12 @@
       "direct_acls_title": "このタグ固有のアクセス権限",
       "restore_inheritance_title": "権限継承の復元確認",
       "restore_inheritance_confirm": "権限継承を再開すると、このタグに設定されたカスタム権限はすべてクリアされ、親タグの権限に完全に従うようになります。元に戻しますか？",
-      "description": "説明"
+      "description": "説明",
+      "block_download": "ダウンロード禁止（サブタグを含む）",
+      "block_download_help": "このタグおよび継承中の子孫タグ配下の文書について、ダウンロード・エクスポート・共有ダウンロード・OnlyOffice 編集を禁止します（例外：管理者、tag_editor、文書作成者、ファイルアップロード者本人）。",
+      "block_download_inherited_from": "親タグ「{tag}」からダウンロード禁止制限を継承しています。",
+      "block_download_inherited_generic": "上位タグからダウンロード禁止制限を継承しています。",
+      "block_download_admin_only": "ダウンロード禁止設定の変更、または制限中タグの継承解除・移動・削除は管理者または tag_editor のみ実行できます。"
     },
     "expand_files": "ファイルを展開",
     "collapse_files": "ファイルを折りたたむ",
@@ -526,7 +534,8 @@
       "btn_add_tag": "このタグを追加",
       "confirm_doc_move_or_add": "ドキュメント「{doc}」を「{from}」から「{to}」へドロップしました。このタグへ移動（元タグを削除）しますか？それとも追加しますか？",
       "btn_move_tag": "このタグへ移動",
-      "confirm_doc_public_to_personal": "共有タグ「{from}」のドキュメント「{doc}」を「{to}」へドラッグしました。他の利用者が閲覧できなくなるのを防ぐため、元の共有タグ「{from}」を残したまま個人スペースに追加します。"
+      "confirm_doc_public_to_personal": "共有タグ「{from}」のドキュメント「{doc}」を「{to}」へドラッグしました。他の利用者が閲覧できなくなるのを防ぐため、元の共有タグ「{from}」を残したまま個人スペースに追加します。",
+      "confirm_doc_add_only_block_download": "文書「{doc}」はダウンロード禁止タグ「{from}」の保護下にあるため、「{from}」を外さずに「{to}」へ追加付与のみ可能です。"
     },
     "no_matching_tags": "一致するタグが見つかりません。",
     "expand_branch": "このタグを展開",
@@ -1852,7 +1861,10 @@
     "not_available": "このプラグインはインストールされていないか、現在無効になっています。"
   },
   "error": {
-    "ProtectedPluginTag": "このタグはインストール済みのプラグインによって保護されているため、プラグインをアンインストールするまで削除できません。"
+    "ProtectedPluginTag": "このタグはインストール済みのプラグインによって保護されているため、プラグインをアンインストールするまで削除できません。",
+    "BlockDownloadTagManageForbidden": "ダウンロード禁止設定の変更や制限中タグの継承解除・移動・削除は管理者または tag_editor のみ可能です。",
+    "BlockDownloadTagDetachForbidden": "ダウンロード禁止タグを文書から外せるのは管理者、tag_editor、または文書作成者のみです。",
+    "BlockDownloadShareExportForbidden": "ダウンロード禁止タグ配下の文書では、共有リンクのエクスポート／ダウンロードを有効にできません。"
   },
   "maintenance": {
     "reindex_title": "検索インデックスを再構築中",

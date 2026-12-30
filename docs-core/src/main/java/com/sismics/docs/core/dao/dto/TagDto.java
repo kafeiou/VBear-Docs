@@ -73,6 +73,26 @@ public class TagDto {
      */
     private boolean personalRoot = false;
 
+    /**
+     * Whether this tag directly blocks file downloads.
+     */
+    private boolean blockDownload = false;
+
+    /**
+     * Whether this tag is effectively download-blocked (directly or inherited from an ancestor).
+     */
+    private boolean effectiveBlockDownload = false;
+
+    /**
+     * Tag ID that originates the effective download block (either self or an ancestor).
+     */
+    private String blockDownloadSourceTagId;
+
+    /**
+     * Tag name that originates the effective download block.
+     */
+    private String blockDownloadSourceTagName;
+
     public String getId() {
         return id;
     }
@@ -187,6 +207,42 @@ public class TagDto {
 
     public TagDto setPersonalRoot(boolean personalRoot) {
         this.personalRoot = personalRoot;
+        return this;
+    }
+
+    public boolean isBlockDownload() {
+        return blockDownload;
+    }
+
+    public TagDto setBlockDownload(boolean blockDownload) {
+        this.blockDownload = blockDownload;
+        return this;
+    }
+
+    public boolean isEffectiveBlockDownload() {
+        return effectiveBlockDownload;
+    }
+
+    public TagDto setEffectiveBlockDownload(boolean effectiveBlockDownload) {
+        this.effectiveBlockDownload = effectiveBlockDownload;
+        return this;
+    }
+
+    public String getBlockDownloadSourceTagId() {
+        return blockDownloadSourceTagId;
+    }
+
+    public TagDto setBlockDownloadSourceTagId(String blockDownloadSourceTagId) {
+        this.blockDownloadSourceTagId = blockDownloadSourceTagId;
+        return this;
+    }
+
+    public String getBlockDownloadSourceTagName() {
+        return blockDownloadSourceTagName;
+    }
+
+    public TagDto setBlockDownloadSourceTagName(String blockDownloadSourceTagName) {
+        this.blockDownloadSourceTagName = blockDownloadSourceTagName;
         return this;
     }
 }

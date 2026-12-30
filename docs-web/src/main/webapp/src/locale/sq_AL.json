@@ -208,7 +208,9 @@
       "rename_error": "Riemërtimi i skedarit dështoi",
       "allow_download": "Lejo shkarkimin e skedarëve",
       "allow_download_desc": "Nëse shkarkimi global është i çaktivizuar, përdoruesit me qasje leximi mund të shkarkojnë skedarët dhe ZIP-in e këtij dokumenti",
-      "allow_download_help": "Vetëm krijuesi i dokumentit, administratorët ose përdoruesit me leje redaktimi të etiketës mund ta ndryshojnë këtë cilësim"
+      "allow_download_help": "Vetëm krijuesi i dokumentit, administratorët ose përdoruesit me leje redaktimi të etiketës mund ta ndryshojnë këtë cilësim",
+      "allow_download_blocked_by_tags": "Kyçur nga etiketa(t) me shkarkim të ndaluar: {tags}. Leja individuale e shkarkimit anashkalohet (vlera origjinale ruhet).",
+      "allow_download_blocked_by_tag_generic": "Kyçur nga një rregull etikete për ndalimin e shkarkimit. Leja individuale anashkalohet (vlera origjinale ruhet)."
     },
     "default": {
       "upload_pending": "Në pritje...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Kjo lidhje ndarjeje ka skaduar.",
       "error_limit_reached": "Është arritur numri maksimal i skedarëve për këtë lidhje.",
       "error_quota_reached": "Kuota e ruajtjes së pronarit të dokumentit është mbushur.",
-      "error_upload_not_allowed": "Ngarkimi nuk është aktivizuar për këtë lidhje ndarjeje."
+      "error_upload_not_allowed": "Ngarkimi nuk është aktivizuar për këtë lidhje ndarjeje.",
+      "export_disabled_by_tag_block": "Çaktivizuar sepse dokumenti i përket një etikete me shkarkim të bllokuar (parapamja online mbetet e disponueshme)."
     },
     "page_size_50": "50 për faqe",
     "page_size_100": "100 për faqe"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Lejet e drejtpërdrejta për këtë etiketë",
       "restore_inheritance_title": "Konfirmo rivendosjen e trashëgimisë së lejeve",
       "restore_inheritance_confirm": "Riaktivizimi i trashëgimisë do të pastrojë të gjitha lejet lokale të personalizuara në këtë etiketë dhe do t'ia kthejë kontrollin etiketave paraardhëse. Jeni të sigurt që dëshironi të rivendosni trashëgiminë?",
-      "description": "Përshkrimi"
+      "description": "Përshkrimi",
+      "block_download": "Ndalo shkarkimin (përfshin nën-etiketat)",
+      "block_download_help": "Bllokon shkarkimet e skedarëve, eksportet, shkarkimet e lidhjeve të ndara dhe redaktimin OnlyOffice për dokumentet nën këtë etiketë dhe nën-etiketat që trashëgojnë (përjashtohen: administratorët, tag_editor, krijuesi i dokumentit, ngarkuesi i skedarit).",
+      "block_download_inherited_from": "Kufizimi i shkarkimit u trashëgua nga etiketa prind \"{tag}\".",
+      "block_download_inherited_generic": "Kufizimi i shkarkimit u trashëgua nga një etiketë më e lartë.",
+      "block_download_admin_only": "Vetëm administratorët ose anëtarët tag_editor mund të ndryshojnë kufizimet e shkarkimit ose të zhvendosin/fshijnë etiketat e kufizuara."
     },
     "expand_files": "Zgjero skedarët",
     "collapse_files": "Palos skedarët",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Shto këtë etiketë",
       "confirm_doc_move_or_add": "Dokumenti \"{doc}\" u tërhoq nga \"{from}\" te \"{to}\". Dëshironi ta zhvendosni (duke hequr etiketën e vjetër) apo ta shtoni edhe këtë etiketë?",
       "btn_move_tag": "Zhvendos te kjo etiketë",
-      "confirm_doc_public_to_personal": "Dokumenti \"{doc}\" u tërhoq nga etiketa e përbashkët \"{from}\" te \"{to}\". Për të shmangur humbjen e qasjes nga kolegët, ai do të shtohet vetëm te Hapësira personale duke ruajtur \"{from}\"."
+      "confirm_doc_public_to_personal": "Dokumenti \"{doc}\" u tërhoq nga etiketa e përbashkët \"{from}\" te \"{to}\". Për të shmangur humbjen e qasjes nga kolegët, ai do të shtohet vetëm te Hapësira personale duke ruajtur \"{from}\".",
+      "confirm_doc_add_only_block_download": "\"{doc}\" është nën etiketën me shkarkim të bllokuar \"{from}\", ndaj mund t’i shtohet vetëm \"{to}\" pa hequr \"{from}\"."
     },
     "no_matching_tags": "Nuk u gjetën etiketa që përputhen.",
     "expand_branch": "Zgjero degën",
@@ -1852,7 +1861,10 @@
     "not_available": "Kjo shtojcë nuk është e instaluar ose aktualisht është e çaktivizuar."
   },
   "error": {
-    "ProtectedPluginTag": "Kjo etiketë mbrohet nga një shtojcë e instaluar dhe nuk mund të fshihet derisa shtojca të çinstalohet."
+    "ProtectedPluginTag": "Kjo etiketë mbrohet nga një shtojcë e instaluar dhe nuk mund të fshihet derisa shtojca të çinstalohet.",
+    "BlockDownloadTagManageForbidden": "Vetëm administratorët ose anëtarët tag_editor mund të ndryshojnë kufizimet e shkarkimit ose të zhvendosin/fshijnë etiketa të kufizuara.",
+    "BlockDownloadTagDetachForbidden": "Vetëm administratorët, tag_editor ose krijuesi i dokumentit mund të heqin një etiketë me shkarkim të bllokuar.",
+    "BlockDownloadShareExportForbidden": "Eksporti/shkarkimi në lidhjet e ndara nuk mund të aktivizohet për dokumentet nën një etiketë me shkarkim të bllokuar."
   },
   "maintenance": {
     "reindex_title": "Rindërtimi i indeksit të kërkimit në progres",

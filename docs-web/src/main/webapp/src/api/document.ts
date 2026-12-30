@@ -6,6 +6,8 @@ export interface DocumentTagRef {
   color?: string
   parent?: string
   personal_root?: boolean
+  block_download?: boolean
+  effective_block_download?: boolean
 }
 
 export interface DocumentRelationRef {
@@ -79,6 +81,9 @@ export interface DocumentDetail {
   allow_download?: boolean
   can_download?: boolean
   can_change_allow_download?: boolean
+  download_blocked_by_tag?: boolean
+  download_exempt?: boolean
+  download_blocking_tag_names?: string[]
   share_allow_export?: boolean
   share_allow_upload?: boolean
   share_upload_only?: boolean

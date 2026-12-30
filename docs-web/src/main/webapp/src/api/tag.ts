@@ -13,6 +13,10 @@ export interface TagItem {
   inherit_acl?: boolean
   hidden?: boolean
   effective_hidden?: boolean
+  block_download?: boolean
+  effective_block_download?: boolean
+  block_download_inherited_from?: string
+  can_manage_block_download?: boolean
   is_container?: boolean
   personal_root?: boolean
   is_personal?: boolean
@@ -71,6 +75,7 @@ export interface TagSavePayload {
   order?: number | null
   inherit_acl?: boolean
   hidden?: boolean
+  block_download?: boolean
 }
 
 export interface TagExportOptions {
@@ -112,6 +117,7 @@ export async function createTag(payload: TagSavePayload): Promise<{ id: string }
   if (payload.description) body.description = payload.description
   if (payload.order !== undefined && payload.order !== null) body.order = payload.order
   if (payload.inherit_acl !== undefined) body.inherit_acl = payload.inherit_acl
+  if (payload.block_download !== undefined) body.block_download = payload.block_download
   const { data } = await api.put<{ id: string }>('/tag', toFormBody(body))
   return data
 }
@@ -125,6 +131,7 @@ export async function updateTag(id: string, payload: TagSavePayload): Promise<{ 
   if (payload.order !== undefined && payload.order !== null) body.order = payload.order
   if (payload.inherit_acl !== undefined) body.inherit_acl = payload.inherit_acl
   if (payload.hidden !== undefined) body.hidden = payload.hidden
+  if (payload.block_download !== undefined) body.block_download = payload.block_download
   const { data } = await api.post<{ id: string }>(
     `/tag/${encodeURIComponent(id)}`,
     toFormBody(body),

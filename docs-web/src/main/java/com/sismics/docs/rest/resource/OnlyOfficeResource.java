@@ -137,8 +137,26 @@ public class OnlyOfficeResource extends BaseResource {
         boolean impersonating = isCurrentRequestImpersonating();
         boolean readOnlyMaintenance = SystemRestoreState.isBackingUp() || SystemRestoreState.isRestoring();
 
+        com.sismics.docs.core.util.DownloadPolicyService.Decision downloadDecision =
+                com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                        file.getDocumentId(),
+                        documentDto.getUserId(),
+                        documentDto.isAllowDownload(),
+                        file.getUserId(),
+                        principal != null ? principal.getId() : null,
+                        canManageTags(),
+                        false,
+                        true);
+        boolean lockedReadOnlyByTag = downloadDecision.isBlockedByTag() && !downloadDecision.isExempt();
+
         String effectiveMode;
-        if (isPdf) {
+        if (lockedReadOnlyByTag) {
+            if (isPdf) {
+                throw new ForbiddenClientException("BlockDownloadEditForbidden",
+                        "Online editing is disabled for documents under a download-restricted tag");
+            }
+            effectiveMode = "view";
+        } else if (isPdf) {
             if (!editTypeAllowed) {
                 throw new ClientException("OnlyOfficeFormatEditDisabled", "PDF editing is disabled in OnlyOffice configuration");
             }
@@ -198,10 +216,7 @@ public class OnlyOfficeResource extends BaseResource {
         }
 
         boolean isEditMode = "edit".equals(effectiveMode);
-        boolean canDownload = ConfigUtil.canFileDownload()
-                || hasBaseFunction(BaseFunction.ADMIN)
-                || (principal.getId() != null && principal.getId().equals(documentDto.getUserId()))
-                || documentDto.isAllowDownload();
+        boolean canDownload = downloadDecision.isAllowed();
 
         // Determine callback base URL reachable by OnlyOffice Document Server
         String callbackBase = resolveCallbackBaseUrl(cfg);

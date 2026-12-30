@@ -79,6 +79,7 @@ public class TagDao {
             tag.setInheritAcl(true);
             tag.setHidden(false);
             tag.setPersonalRoot(true);
+            tag.setBlockDownload(false);
             String actor = actorUserId != null ? actorUserId : userId;
             String id = create(tag, actor);
 
@@ -456,6 +457,7 @@ public class TagDao {
         tagDb.setInheritAcl(tag.isInheritAcl());
         tagDb.setHidden(tag.isHidden());
         tagDb.setPersonalRoot(tag.isPersonalRoot());
+        tagDb.setBlockDownload(tag.isBlockDownload());
         
         // Create audit log
         AuditLogUtil.create(tagDb, AuditLogType.UPDATE, userId);
@@ -614,7 +616,7 @@ public class TagDao {
         Map<String, Object> parameterMap = new HashMap<>();
         List<String> criteriaList = new ArrayList<>();
 
-        StringBuilder sb = new StringBuilder("select distinct t.TAG_ID_C as c0, t.TAG_NAME_C as c1, t.TAG_COLOR_C as c2, t.TAG_IDPARENT_C as c3, u.USE_USERNAME_C as c4, t.TAG_ORDER_N as c5, t.TAG_CREATEDATE_D as c6, t.TAG_INHERIT_ACL_B as c7, t.TAG_HIDDEN_B as c8, t.TAG_DESCRIPTION_C as c9, coalesce(t.TAG_ORDER_N, 999999999) as c10, t.TAG_PERSONAL_ROOT_B as c11 ");
+        StringBuilder sb = new StringBuilder("select distinct t.TAG_ID_C as c0, t.TAG_NAME_C as c1, t.TAG_COLOR_C as c2, t.TAG_IDPARENT_C as c3, u.USE_USERNAME_C as c4, t.TAG_ORDER_N as c5, t.TAG_CREATEDATE_D as c6, t.TAG_INHERIT_ACL_B as c7, t.TAG_HIDDEN_B as c8, t.TAG_DESCRIPTION_C as c9, coalesce(t.TAG_ORDER_N, 999999999) as c10, t.TAG_PERSONAL_ROOT_B as c11, t.TAG_BLOCK_DOWNLOAD_B as c12 ");
         sb.append(" from T_TAG t ");
         sb.append(" join T_USER u on t.TAG_IDUSER_C = u.USE_ID_C ");
 
@@ -666,6 +668,7 @@ public class TagDao {
 
         // Assemble results
         Set<String> effectiveHiddenIds = getEffectiveHiddenTagIds();
+        Map<String, BlockDownloadSource> effectiveBlockDownloadMap = getEffectiveBlockDownloadMap();
         List<TagDto> tagDtoList = new ArrayList<>();
         for (Object[] o : l) {
             int i = 0;
@@ -678,15 +681,22 @@ public class TagDao {
                     .setOrder(o[i] == null ? null : ((Number) o[i]).intValue());
             i++;
             tagDto.setCreateDate(QueryUtil.toDate(o[i++]));
-            tagDto.setInheritAcl(o[i] == null ? true : (Boolean) o[i]);
+            tagDto.setInheritAcl(o[i] == null ? true : toBoolean(o[i]));
             i++;
-            tagDto.setHidden(o[i] != null && (Boolean) o[i]);
+            tagDto.setHidden(toBoolean(o[i]));
             i++;
             tagDto.setDescription((String) o[i]);
             i += 2; // skip c10 (coalesce order)
-            tagDto.setPersonalRoot(o[i] != null && (Boolean) o[i]);
+            tagDto.setPersonalRoot(toBoolean(o[i++]));
+            tagDto.setBlockDownload(toBoolean(o[i]));
             boolean effHidden = tagDto.isHidden() || effectiveHiddenIds.contains(tagDto.getId());
             tagDto.setEffectiveHidden(effHidden);
+            BlockDownloadSource blockSource = effectiveBlockDownloadMap.get(tagDto.getId());
+            tagDto.setEffectiveBlockDownload(blockSource != null);
+            if (blockSource != null) {
+                tagDto.setBlockDownloadSourceTagId(blockSource.getSourceTagId());
+                tagDto.setBlockDownloadSourceTagName(blockSource.getSourceTagName());
+            }
             if (criteria.getHidden() != null && criteria.getHidden().booleanValue() != effHidden) {
                 continue;
             }
@@ -730,6 +740,135 @@ public class TagDao {
             }
         }
         return effectiveHidden;
+    }
+
+    /**
+     * Source tag information for an effectively download-blocked tag.
+     */
+    public static final class BlockDownloadSource {
+        private final String sourceTagId;
+        private final String sourceTagName;
+
+        public BlockDownloadSource(String sourceTagId, String sourceTagName) {
+            this.sourceTagId = sourceTagId;
+            this.sourceTagName = sourceTagName;
+        }
+
+        public String getSourceTagId() {
+            return sourceTagId;
+        }
+
+        public String getSourceTagName() {
+            return sourceTagName;
+        }
+    }
+
+    private static boolean toBoolean(Object val) {
+        if (val instanceof Boolean) {
+            return (Boolean) val;
+        }
+        if (val instanceof Number) {
+            return ((Number) val).intValue() != 0;
+        }
+        return val != null && Boolean.parseBoolean(String.valueOf(val));
+    }
+
+    /**
+     * Computes the map of all active public tag IDs that are effectively download-blocked
+     * (directly via {@code TAG_BLOCK_DOWNLOAD_B = true} or inherited from an ancestor tag).
+     * Traversal stops at any tag with {@code TAG_INHERIT_ACL_B = false} (broken inheritance boundary).
+     * Personal space tags are always excluded.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, BlockDownloadSource> getEffectiveBlockDownloadMap() {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<Object[]> rows = em.createNativeQuery(
+                "select t.TAG_ID_C, t.TAG_IDPARENT_C, t.TAG_INHERIT_ACL_B, t.TAG_BLOCK_DOWNLOAD_B, t.TAG_PERSONAL_ROOT_B, t.TAG_NAME_C " +
+                        "from T_TAG t where t.TAG_DELETEDATE_D is null")
+                .getResultList();
+        Map<String, String> parentMap = new HashMap<>();
+        Map<String, Boolean> inheritMap = new HashMap<>();
+        Map<String, Boolean> blockMap = new HashMap<>();
+        Map<String, Boolean> personalRootMap = new HashMap<>();
+        Map<String, String> nameMap = new HashMap<>();
+        for (Object[] row : rows) {
+            String id = (String) row[0];
+            parentMap.put(id, (String) row[1]);
+            inheritMap.put(id, row[2] == null ? true : toBoolean(row[2]));
+            blockMap.put(id, toBoolean(row[3]));
+            personalRootMap.put(id, toBoolean(row[4]));
+            nameMap.put(id, (String) row[5]);
+        }
+
+        // Identify all personal space tags (root + descendants) so they never participate in download blocking
+        Set<String> personalIds = new HashSet<>();
+        for (String id : parentMap.keySet()) {
+            Set<String> visited = new HashSet<>();
+            String curr = id;
+            while (curr != null && visited.add(curr)) {
+                if (Boolean.TRUE.equals(personalRootMap.get(curr))) {
+                    personalIds.add(id);
+                    break;
+                }
+                curr = parentMap.get(curr);
+            }
+        }
+
+        Map<String, BlockDownloadSource> effective = new HashMap<>();
+        for (String id : parentMap.keySet()) {
+            if (personalIds.contains(id)) {
+                continue;
+            }
+            Set<String> visited = new HashSet<>();
+            String curr = id;
+            while (curr != null && visited.add(curr)) {
+                if (Boolean.TRUE.equals(blockMap.get(curr))) {
+                    effective.put(id, new BlockDownloadSource(curr, nameMap.get(curr)));
+                    break;
+                }
+                if (!Boolean.TRUE.equals(inheritMap.get(curr))) {
+                    // Broken inheritance boundary: stop traversing upward
+                    break;
+                }
+                curr = parentMap.get(curr);
+            }
+        }
+        return effective;
+    }
+
+    /**
+     * Returns true if the given active tag is effectively download-blocked.
+     */
+    public boolean isTagEffectivelyDownloadBlocked(String tagId) {
+        if (tagId == null || tagId.isEmpty()) {
+            return false;
+        }
+        return getEffectiveBlockDownloadMap().containsKey(tagId);
+    }
+
+    /**
+     * Batch-loads active bound tag IDs for the given document IDs (prevents N+1 queries during export).
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Set<String>> getActiveTagIdsByDocumentIds(Collection<String> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createNativeQuery(
+                "select dt.DOT_IDDOCUMENT_C, dt.DOT_IDTAG_C " +
+                        "from T_DOCUMENT_TAG dt " +
+                        "join T_TAG t on t.TAG_ID_C = dt.DOT_IDTAG_C and t.TAG_DELETEDATE_D is null " +
+                        "where dt.DOT_DELETEDATE_D is null and dt.DOT_IDDOCUMENT_C in (:docIds)");
+        q.setParameter("docIds", documentIds);
+        List<Object[]> rows = q.getResultList();
+        Map<String, Set<String>> map = new HashMap<>();
+        for (Object[] row : rows) {
+            String docId = (String) row[0];
+            String tagId = (String) row[1];
+            map.computeIfAbsent(docId, k -> new HashSet<>()).add(tagId);
+        }
+        return map;
     }
 
     /**

@@ -21,9 +21,11 @@ const props = withDefaults(
   defineProps<{
     modelValue: ShareSettingsFormModel
     currentFileCount?: number
+    downloadBlockedByTag?: boolean
   }>(),
   {
     currentFileCount: undefined,
+    downloadBlockedByTag: false,
   },
 )
 
@@ -52,6 +54,16 @@ watch(
       form.value.require_uploader_name = false
     }
   },
+)
+
+watch(
+  () => props.downloadBlockedByTag,
+  (blocked) => {
+    if (blocked) {
+      form.value.allow_export = false
+    }
+  },
+  { immediate: true },
 )
 
 const capAlreadyReached = computed(() => {
@@ -88,11 +100,11 @@ function clearExpireDate() {
       />
     </div>
 
-    <label class="check-row" :class="{ disabled: form.upload_only }">
+    <label class="check-row" :class="{ disabled: form.upload_only || props.downloadBlockedByTag }">
       <Checkbox
         v-model="form.allow_export"
         binary
-        :disabled="form.upload_only"
+        :disabled="form.upload_only || props.downloadBlockedByTag"
         input-id="share-allow-export"
         data-testid="share-field-allow-export"
       />
@@ -100,9 +112,11 @@ function clearExpireDate() {
         <div class="check-title">{{ t('document.share.allow_export') }}</div>
         <div class="field-help">
           {{
-            form.upload_only
-              ? t('document.share.export_disabled_by_upload_only')
-              : t('document.share.allow_export_help')
+            props.downloadBlockedByTag
+              ? t('document.share.export_disabled_by_tag_block')
+              : (form.upload_only
+                  ? t('document.share.export_disabled_by_upload_only')
+                  : t('document.share.allow_export_help'))
           }}
         </div>
       </div>

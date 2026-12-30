@@ -208,7 +208,9 @@
       "rename_error": "Falha ao renomear o arquivo",
       "allow_download": "Permitir download de arquivos",
       "allow_download_desc": "Se o download global estiver desativado, os usuários com acesso de leitura ainda poderão baixar arquivos e ZIP deste documento",
-      "allow_download_help": "Apenas o criador do documento, administradores ou usuários com permissões de edição de tags podem alterar esta configuração"
+      "allow_download_help": "Apenas o criador do documento, administradores ou usuários com permissões de edição de tags podem alterar esta configuração",
+      "allow_download_blocked_by_tags": "Bloqueado pela(s) tag(s) sem download: {tags}. A permissão individual é ignorada (valor original preservado).",
+      "allow_download_blocked_by_tag_generic": "Bloqueado por uma restrição de download de tag. A permissão individual é ignorada (valor original preservado)."
     },
     "default": {
       "upload_pending": "Pendente...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Este link de compartilhamento expirou.",
       "error_limit_reached": "O limite máximo de arquivos para este link foi atingido.",
       "error_quota_reached": "A cota de armazenamento do proprietário do documento foi atingida.",
-      "error_upload_not_allowed": "O envio não está habilitado para este link de compartilhamento."
+      "error_upload_not_allowed": "O envio não está habilitado para este link de compartilhamento.",
+      "export_disabled_by_tag_block": "Desativado porque este documento pertence a uma tag com download bloqueado (pré-visualização online disponível)."
     },
     "page_size_50": "50 por página",
     "page_size_100": "100 por página"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Permissões diretas para esta etiqueta",
       "restore_inheritance_title": "Confirmar restauro da herança de permissões",
       "restore_inheritance_confirm": "Reativar a herança irá limpar todas as permissões locais personalizadas nesta etiqueta e devolver o controlo às etiquetas antecessoras. Tem certeza de que pretende restaurar a herança?",
-      "description": "Descrição"
+      "description": "Descrição",
+      "block_download": "Bloquear downloads (inclui subtags)",
+      "block_download_help": "Bloqueia downloads, exportações, downloads de compartilhamento e edição no OnlyOffice para documentos nesta tag e subtags herdadas (isentos: administradores, tag_editor, criador do documento, autor do arquivo).",
+      "block_download_inherited_from": "Restrição de download herdada da tag pai \"{tag}\".",
+      "block_download_inherited_generic": "Restrição de download herdada de uma tag superior.",
+      "block_download_admin_only": "Apenas administradores ou tag_editor podem alterar restrições de download ou mover/excluir tags restritas."
     },
     "expand_files": "Expandir arquivos",
     "collapse_files": "Recolher arquivos",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Adicionar esta tag",
       "confirm_doc_move_or_add": "O documento \"{doc}\" foi arrastado de \"{from}\" para \"{to}\". Deseja movê-lo (remover a tag anterior) ou adicionar também esta tag?",
       "btn_move_tag": "Mover para esta tag",
-      "confirm_doc_public_to_personal": "O documento \"{doc}\" foi arrastado da etiqueta compartilhada \"{from}\" para \"{to}\". Para evitar que os colegas percam o acesso, ele será apenas adicionado ao seu Espaço Pessoal mantendo \"{from}\"."
+      "confirm_doc_public_to_personal": "O documento \"{doc}\" foi arrastado da etiqueta compartilhada \"{from}\" para \"{to}\". Para evitar que os colegas percam o acesso, ele será apenas adicionado ao seu Espaço Pessoal mantendo \"{from}\".",
+      "confirm_doc_add_only_block_download": "\"{doc}\" está sob a tag com download bloqueado \"{from}\", portanto só pode adicionar \"{to}\" sem remover \"{from}\"."
     },
     "no_matching_tags": "Nenhuma etiqueta correspondente encontrada.",
     "expand_branch": "Expandir ramo",
@@ -1852,7 +1861,10 @@
     "not_available": "Este plugin não está instalado ou está desativado no momento."
   },
   "error": {
-    "ProtectedPluginTag": "Esta tag é protegida por um plugin instalado e não pode ser excluída até que o plugin seja desinstalado."
+    "ProtectedPluginTag": "Esta tag é protegida por um plugin instalado e não pode ser excluída até que o plugin seja desinstalado.",
+    "BlockDownloadTagManageForbidden": "Apenas administradores ou tag_editor podem alterar restrições de download ou mover/excluir tags restritas.",
+    "BlockDownloadTagDetachForbidden": "Apenas administradores, tag_editor ou o criador do documento podem remover uma tag com download bloqueado.",
+    "BlockDownloadShareExportForbidden": "Não é possível ativar exportação/download em links compartilhados para documentos sob uma tag restrita."
   },
   "maintenance": {
     "reindex_title": "Reconstrução do índice em andamento",

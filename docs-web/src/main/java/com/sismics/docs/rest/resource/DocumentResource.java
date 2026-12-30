@@ -245,10 +245,18 @@ public class DocumentResource extends BaseResource {
             return Response.ok().entity(dropboxDoc.build()).build();
         }
 
-        boolean canDownload = shareAllowExport && (ConfigUtil.canFileDownload() ||
-                hasBaseFunction(BaseFunction.ADMIN) ||
-                (principal.getId() != null && principal.getId().equals(documentDto.getUserId())) ||
-                documentDto.isAllowDownload());
+        boolean isShareRequest = activeShare != null;
+        com.sismics.docs.core.util.DownloadPolicyService.Decision downloadDecision =
+                com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                        documentId,
+                        documentDto.getUserId(),
+                        documentDto.isAllowDownload(),
+                        null,
+                        principal != null ? principal.getId() : null,
+                        !isShareRequest && canManageTags(),
+                        isShareRequest,
+                        shareAllowExport);
+        boolean canDownload = downloadDecision.isAllowed();
 
         JsonObjectBuilder document = createDocumentObjectBuilder(documentDto)
                 .add("creator_id", JsonUtil.nullable(documentDto.getUserId()))
@@ -267,7 +275,9 @@ public class DocumentResource extends BaseResource {
                 .add("share_upload_only", false)
                 .add("share_require_uploader_name", shareRequireUploaderName)
                 .add("share_upload_limit_reached", shareUploadLimitReached)
-                .add("can_download", canDownload);
+                .add("can_download", canDownload)
+                .add("download_blocked_by_tag", downloadDecision.isBlockedByTag())
+                .add("download_exempt", downloadDecision.isExempt());
         if (activeShare != null) {
             if (activeShare.getExpireDate() != null) {
                 document.add("share_expire_date", activeShare.getExpireDate().getTime());
@@ -447,6 +457,20 @@ public class DocumentResource extends BaseResource {
             }
         }
         document.add("can_change_allow_download", canChangeAllowDownload);
+        // Expose only viewer-visible blocking tag names to prevent CWE-200 disclosure of inaccessible/hidden ancestor names
+        JsonArrayBuilder blockingTagNames = Json.createArrayBuilder();
+        if (downloadDecision.isBlockedByTag() && tagDtoList != null) {
+            Set<String> seenNames = new java.util.LinkedHashSet<>();
+            for (TagDto visibleTag : tagDtoList) {
+                if (visibleTag.isEffectiveBlockDownload()
+                        && !visibleTag.isEffectiveHidden()
+                        && visibleTag.getName() != null
+                        && seenNames.add(visibleTag.getName())) {
+                    blockingTagNames.add(visibleTag.getName());
+                }
+            }
+        }
+        document.add("download_blocking_tag_names", blockingTagNames);
 
         return Response.ok().entity(document.build()).build();
     }
@@ -504,14 +528,21 @@ public class DocumentResource extends BaseResource {
             throw new NotFoundException();
         }
 
-        // Check download permission
-        if (!ConfigUtil.canFileDownload()) {
-            boolean allowed = hasBaseFunction(BaseFunction.ADMIN) ||
-                    (principal.getId() != null && principal.getId().equals(documentDto.getUserId())) ||
-                    documentDto.isAllowDownload();
-            if (!allowed) {
-                throw new ForbiddenClientException();
-            }
+        // Check download permission (unified DownloadPolicyService + share export check)
+        boolean isShareExport = activeShare != null;
+        boolean shareAllowsExport = !isShareExport || (activeShare.isAllowExport() && !activeShare.isUploadOnly());
+        com.sismics.docs.core.util.DownloadPolicyService.Decision exportDecision =
+                com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                        documentId,
+                        documentDto.getUserId(),
+                        documentDto.isAllowDownload(),
+                        null,
+                        principal != null ? principal.getId() : null,
+                        !isShareExport && canManageTags(),
+                        isShareExport,
+                        shareAllowsExport);
+        if (!exportDecision.isAllowed()) {
+            throw new ForbiddenClientException();
         }
 
         // Get files
@@ -1339,6 +1370,10 @@ public class DocumentResource extends BaseResource {
         }
 
         Set<String> effectiveHiddenIds = preserveHidden ? tagDao.getEffectiveHiddenTagIds() : Collections.emptySet();
+        Map<String, TagDao.BlockDownloadSource> effectiveBlockMap = tagDao.getEffectiveBlockDownloadMap();
+        Document docForDetachCheck = new DocumentDao().getById(documentId);
+        boolean canDetachBlockedTag = canManageTags()
+                || (docForDetachCheck != null && principal.getId() != null && principal.getId().equals(docForDetachCheck.getUserId()));
         for (String existingId : existingTagIds) {
             if (!finalTagIds.contains(existingId)) {
                 if (preserveHidden && effectiveHiddenIds.contains(existingId)) {
@@ -1349,6 +1384,9 @@ public class DocumentResource extends BaseResource {
                 } else if (!aclDao.checkPermission(existingId, PermType.WRITE, targetIdList)) {
                     // User has READ-only access to this tag and attempted to remove it
                     throw new ForbiddenClientException();
+                } else if (effectiveBlockMap.containsKey(existingId) && !canDetachBlockedTag) {
+                    throw new ForbiddenClientException("BlockDownloadTagDetachForbidden",
+                            "Only administrators, tag_editor members, or the document creator can detach a download-restricted tag");
                 }
             }
         }
@@ -1398,7 +1436,9 @@ public class DocumentResource extends BaseResource {
                     .add("id", tagDto.getId())
                     .add("name", tagDto.getName())
                     .add("color", tagDto.getColor())
-                    .add("personal_root", tagDto.isPersonalRoot());
+                    .add("personal_root", tagDto.isPersonalRoot())
+                    .add("block_download", tagDto.isBlockDownload())
+                    .add("effective_block_download", tagDto.isEffectiveBlockDownload());
             if (tagDto.getCreator() != null) {
                 b.add("creator", tagDto.getCreator());
             }

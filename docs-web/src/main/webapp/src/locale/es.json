@@ -208,7 +208,9 @@
       "rename_error": "Error al renombrar el archivo",
       "allow_download": "Permitir descarga de archivos",
       "allow_download_desc": "Si la descarga global está deshabilitada, los usuarios con acceso de lectura aún pueden descargar archivos y ZIP de este documento",
-      "allow_download_help": "Solo el creador del documento, los administradores o los usuarios con permisos de edición de etiqueta pueden cambiar esta configuración"
+      "allow_download_help": "Solo el creador del documento, los administradores o los usuarios con permisos de edición de etiqueta pueden cambiar esta configuración",
+      "allow_download_blocked_by_tags": "Bloqueado por etiqueta(s) sin descarga: {tags}. El permiso individual de descarga queda anulado (se conserva el valor original).",
+      "allow_download_blocked_by_tag_generic": "Bloqueado por una restricción de descarga de etiqueta. El permiso individual queda anulado (se conserva el valor original)."
     },
     "default": {
       "upload_pending": "Pendiente...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Este enlace compartido ha expirado.",
       "error_limit_reached": "Se alcanzó el número máximo de archivos para este enlace.",
       "error_quota_reached": "Se alcanzó la cuota de almacenamiento del propietario del documento.",
-      "error_upload_not_allowed": "La subida no está habilitada para este enlace compartido."
+      "error_upload_not_allowed": "La subida no está habilitada para este enlace compartido.",
+      "export_disabled_by_tag_block": "Desactivado porque el documento pertenece a una etiqueta con descarga bloqueada (la vista previa sigue disponible)."
     },
     "page_size_50": "50 por página",
     "page_size_100": "100 por página"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Permisos directos para esta etiqueta",
       "restore_inheritance_title": "Confirmar restauración de herencia de permisos",
       "restore_inheritance_confirm": "Volver a habilitar la herencia borrará todos los permisos locales personalizados de esta etiqueta y devolverá el control a las etiquetas ancestrales. ¿Está seguro de que desea restaurar la herencia?",
-      "description": "Descripción"
+      "description": "Descripción",
+      "block_download": "Bloquear descargas (incluye subetiquetas)",
+      "block_download_help": "Bloquea descargas, exportaciones, descargas de enlaces compartidos y edición en OnlyOffice para documentos bajo esta etiqueta y subetiquetas heredadas (exentos: administradores, tag_editor, creador del documento, autor del archivo).",
+      "block_download_inherited_from": "Restricción de descarga heredada de la etiqueta padre \"{tag}\".",
+      "block_download_inherited_generic": "Restricción de descarga heredada de una etiqueta superior.",
+      "block_download_admin_only": "Solo los administradores o tag_editor pueden cambiar restricciones de descarga o mover/eliminar etiquetas restringidas."
     },
     "expand_files": "Expandir archivos",
     "collapse_files": "Contraer archivos",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Agregar esta etiqueta",
       "confirm_doc_move_or_add": "Se arrastró el documento \"{doc}\" de \"{from}\" a \"{to}\". ¿Desea moverlo (quitar la etiqueta anterior) o agregar también esta etiqueta?",
       "btn_move_tag": "Mover a esta etiqueta",
-      "confirm_doc_public_to_personal": "El documento \"{doc}\" se arrastró desde la etiqueta compartida \"{from}\" a \"{to}\". Para evitar que otros usuarios pierdan el acceso, solo se agregará a su Espacio personal conservando \"{from}\"."
+      "confirm_doc_public_to_personal": "El documento \"{doc}\" se arrastró desde la etiqueta compartida \"{from}\" a \"{to}\". Para evitar que otros usuarios pierdan el acceso, solo se agregará a su Espacio personal conservando \"{from}\".",
+      "confirm_doc_add_only_block_download": "\"{doc}\" pertenece a la etiqueta con descarga bloqueada \"{from}\", por lo que solo puede añadirse \"{to}\" sin quitar \"{from}\"."
     },
     "no_matching_tags": "No se encontraron etiquetas coincidentes.",
     "expand_branch": "Expandir rama",
@@ -1852,7 +1861,10 @@
     "not_available": "Este complemento no está instalado o está desactivado actualmente."
   },
   "error": {
-    "ProtectedPluginTag": "Esta etiqueta está protegida por un complemento instalado y no puede eliminarse hasta desinstalarlo."
+    "ProtectedPluginTag": "Esta etiqueta está protegida por un complemento instalado y no puede eliminarse hasta desinstalarlo.",
+    "BlockDownloadTagManageForbidden": "Solo los administradores o tag_editor pueden modificar restricciones de descarga o mover/eliminar etiquetas restringidas.",
+    "BlockDownloadTagDetachForbidden": "Solo los administradores, tag_editor o el creador del documento pueden quitar una etiqueta con descarga bloqueada.",
+    "BlockDownloadShareExportForbidden": "No se puede habilitar la exportación/descarga en enlaces compartidos para documentos bajo una etiqueta restringida."
   },
   "maintenance": {
     "reindex_title": "Reconstrucción del índice en curso",

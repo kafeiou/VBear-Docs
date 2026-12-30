@@ -306,20 +306,28 @@ export function canDownloadFile(
   shareAllowExport?: boolean,
 ): boolean {
   if (shareAllowExport !== undefined) {
-    return shareAllowExport
-  }
-  if (!appInfo || appInfo.file_download !== false) {
+    if (!shareAllowExport) return false
+    if (doc?.download_blocked_by_tag) return false
+    if (doc?.can_download !== undefined) return doc.can_download
     return true
+  }
+  if (file?.creator && userInfo?.username && file.creator === userInfo.username) {
+    return true
+  }
+  if (doc && doc.can_download !== undefined) {
+    return doc.can_download
   }
   if (userInfo?.base_functions?.includes('ADMIN')) {
     return true
   }
   if (doc) {
-    if (doc.can_download !== undefined) return doc.can_download
     if (userInfo?.username && doc.creator && userInfo.username === doc.creator) return true
+    if (doc.download_blocked_by_tag) return false
+    if (!appInfo || appInfo.file_download !== false) return true
     if (doc.allow_download) return true
+    return false
   }
-  if (file?.creator && userInfo?.username && file.creator === userInfo.username) {
+  if (!appInfo || appInfo.file_download !== false) {
     return true
   }
   return false

@@ -208,7 +208,9 @@
       "rename_error": "Zmiana nazwy pliku nie powiodła się",
       "allow_download": "Zezwól na pobieranie plików",
       "allow_download_desc": "Jeśli globalne pobieranie jest wyłączone, użytkownicy z prawem do odczytu nadal mogą pobierać pliki i archiwum ZIP tego dokumentu",
-      "allow_download_help": "Tylko twórca dokumentu, administratorzy lub użytkownicy z uprawnieniami do edycji etykiet mogą zmienić to ustawienie"
+      "allow_download_help": "Tylko twórca dokumentu, administratorzy lub użytkownicy z uprawnieniami do edycji etykiet mogą zmienić to ustawienie",
+      "allow_download_blocked_by_tags": "Zablokowane przez tag(i) bez pobierania: {tags}. Indywidualne zezwolenie na pobieranie jest nieaktywne (oryginalna wartość zachowana).",
+      "allow_download_blocked_by_tag_generic": "Zablokowane przez regułę blokady pobierania tagu. Indywidualne zezwolenie jest nieaktywne (oryginalna wartość zachowana)."
     },
     "default": {
       "upload_pending": "Oczekiwanie...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Ten link udostępniania wygasł.",
       "error_limit_reached": "Osiągnięto maksymalną liczbę plików dla tego linku.",
       "error_quota_reached": "Wyczerpano limit przestrzeni dyskowej właściciela dokumentu.",
-      "error_upload_not_allowed": "Przesyłanie nie jest włączone dla tego linku."
+      "error_upload_not_allowed": "Przesyłanie nie jest włączone dla tego linku.",
+      "export_disabled_by_tag_block": "Wyłączone, ponieważ dokument należy do tagu z blokadą pobierania (podgląd online pozostaje dostępny)."
     },
     "page_size_50": "50 na stronę",
     "page_size_100": "100 na stronę"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Bezpośrednie uprawnienia dla tej etykiety",
       "restore_inheritance_title": "Potwierdź przywrócenie dziedziczenia uprawnień",
       "restore_inheritance_confirm": "Ponowne włączenie dziedziczenia usunie wszystkie lokalne uprawnienia niestandardowe dla tej etykiety i przywróci kontrolę etykietom nadrzędnym. Czy na pewno chcesz przywrócić dziedziczenie?",
-      "description": "Opis"
+      "description": "Opis",
+      "block_download": "Zablokuj pobieranie (wraz z podtagami)",
+      "block_download_help": "Blokuje pobieranie plików, eksport, pobieranie z linków udostępniania i edycję OnlyOffice dla dokumentów pod tym tagiem i dziedziczącymi podtagami (wyjątki: administratorzy, tag_editor, twórca dokumentu, autor pliku).",
+      "block_download_inherited_from": "Blokada pobierania odziedziczona po tagu nadrzędnym „{tag}”.",
+      "block_download_inherited_generic": "Blokada pobierania odziedziczona po tagu nadrzędnym.",
+      "block_download_admin_only": "Tylko administratorzy lub tag_editor mogą zmieniać blokadę pobierania albo przenosić/usuwać zablokowane tagi."
     },
     "expand_files": "Rozwiń pliki",
     "collapse_files": "Zwiń pliki",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Dodaj ten tag",
       "confirm_doc_move_or_add": "Dokument \"{doc}\" przeciągnięto z \"{from}\" do \"{to}\". Przenieść go (usuwając stary tag) czy dodać również ten tag?",
       "btn_move_tag": "Przenieś do tego tagu",
-      "confirm_doc_public_to_personal": "Dokument „{doc}” został przeciągnięty ze wspólnej etykiety „{from}” do „{to}”. Aby współpracownicy nie utracili dostępu, zostanie tylko dodany do Przestrzeni osobistej z zachowaniem „{from}”."
+      "confirm_doc_public_to_personal": "Dokument „{doc}” został przeciągnięty ze wspólnej etykiety „{from}” do „{to}”. Aby współpracownicy nie utracili dostępu, zostanie tylko dodany do Przestrzeni osobistej z zachowaniem „{from}”.",
+      "confirm_doc_add_only_block_download": "Dokument „{doc}” należy do tagu z blokadą pobierania „{from}”, więc można jedynie dodatkowo przypisać „{to}” bez usuwania „{from}”."
     },
     "no_matching_tags": "Nie znaleziono pasujących tagów.",
     "expand_branch": "Rozwiń gałąź",
@@ -1852,7 +1861,10 @@
     "not_available": "Ta wtyczka nie jest zainstalowana lub jest obecnie wyłączona."
   },
   "error": {
-    "ProtectedPluginTag": "Ten tag jest chroniony przez zainstalowaną wtyczkę i nie można go usunąć przed jej odinstalowaniem."
+    "ProtectedPluginTag": "Ten tag jest chroniony przez zainstalowaną wtyczkę i nie można go usunąć przed jej odinstalowaniem.",
+    "BlockDownloadTagManageForbidden": "Tylko administratorzy lub tag_editor mogą zmieniać blokadę pobierania albo przenosić/usuwać zablokowane tagi.",
+    "BlockDownloadTagDetachForbidden": "Tylko administratorzy, tag_editor lub twórca dokumentu mogą odpiąć tag z blokadą pobierania.",
+    "BlockDownloadShareExportForbidden": "Nie można włączyć eksportu/pobierania w linku udostępniania dla dokumentów pod tagiem z blokadą pobierania."
   },
   "maintenance": {
     "reindex_title": "Trwa przebudowa indeksu wyszukiwania",

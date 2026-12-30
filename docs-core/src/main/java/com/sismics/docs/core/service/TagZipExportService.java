@@ -192,13 +192,14 @@ public class TagZipExportService {
         UserDao userDao = new UserDao();
         Map<String, Document> docCache = new HashMap<>();
         Map<String, String> privateKeyCache = new HashMap<>();
+        Map<String, TagDao.BlockDownloadSource> effectiveBlockDownloadMap = tagDao.getEffectiveBlockDownloadMap();
         Set<String> usedZipEntries = new HashSet<>();
         Set<String> visitedTags = new HashSet<>();
 
         traverseTag(rootTag, "", "", 0, childrenMap, visitedTags,
                 tagDao, documentDao, fileDao, userDao, targetIdList,
                 principalId, isAdmin, globalDownload, fileEncrypt, includeVersions, baseDataDir,
-                docCache, privateKeyCache, usedZipEntries, plan);
+                docCache, privateKeyCache, effectiveBlockDownloadMap, usedZipEntries, plan);
 
         return plan;
     }
@@ -209,6 +210,7 @@ public class TagZipExportService {
                              List<String> targetIdList, String principalId, boolean isAdmin,
                              boolean globalDownload, boolean fileEncrypt, boolean includeVersions, Path baseDataDir,
                              Map<String, Document> docCache, Map<String, String> privateKeyCache,
+                             Map<String, TagDao.BlockDownloadSource> effectiveBlockDownloadMap,
                              Set<String> usedZipEntries, ExportPlan plan) {
         if (!visitedTags.add(tag.getId())) {
             return;
@@ -237,6 +239,7 @@ public class TagZipExportService {
                     }
                 }
 
+                Map<String, Set<String>> docTagsMap = tagDao.getActiveTagIdsByDocumentIds(docIds);
                 Set<String> usedDocFoldersInTag = new HashSet<>();
                 AclDao aclDao = includeVersions && !isAdmin ? new AclDao() : null;
                 for (TagDao.TreeDocumentItem item : directDocs) {
@@ -246,10 +249,19 @@ public class TagZipExportService {
                     }
                     boolean docIncludeVersions = includeVersions
                             && (isAdmin || (aclDao != null && aclDao.checkPermission(doc.getId(), PermType.WRITE, targetIdList)));
-                    boolean downloadAllowed = globalDownload
-                            || isAdmin
-                            || (principalId != null && principalId.equals(doc.getUserId()))
-                            || doc.isAllowDownload();
+                    Set<String> docTagIds = docTagsMap.getOrDefault(doc.getId(), Collections.emptySet());
+                    boolean downloadAllowed = com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                            doc.getId(),
+                            doc.getUserId(),
+                            doc.isAllowDownload(),
+                            null,
+                            principalId,
+                            isAdmin,
+                            false,
+                            true,
+                            effectiveBlockDownloadMap,
+                            docTagIds
+                    ).isAllowed();
 
                     String docTitle = Strings.isNullOrEmpty(doc.getTitle()) ? doc.getId() : doc.getTitle();
                     String baseDocFolder = sanitizePathSegment(docTitle, "doc_" + doc.getId().substring(0, Math.min(8, doc.getId().length())));
@@ -294,7 +306,9 @@ public class TagZipExportService {
                         long fileSize = (file.getSize() != null && file.getSize() > 0) ? file.getSize() : 0L;
 
                         String displayEntryPath = zipFolderPath + "/" + docFolder + "/" + safeFileName;
-                        if (!downloadAllowed) {
+                        boolean fileDownloadAllowed = downloadAllowed
+                                || (principalId != null && principalId.equals(file.getUserId()));
+                        if (!fileDownloadAllowed) {
                             plannedDoc.files.add(new PlannedFile(
                                     file.getId(), rawName, fileSize,
                                     FileStatus.SKIPPED_DOWNLOAD_DISABLED,
@@ -343,7 +357,7 @@ public class TagZipExportService {
             traverseTag(child, displayPath, zipFolderPath, depth + 1, childrenMap, visitedTags,
                     tagDao, documentDao, fileDao, userDao, targetIdList,
                     principalId, isAdmin, globalDownload, fileEncrypt, includeVersions, baseDataDir,
-                    docCache, privateKeyCache, usedZipEntries, plan);
+                    docCache, privateKeyCache, effectiveBlockDownloadMap, usedZipEntries, plan);
         }
     }
 
