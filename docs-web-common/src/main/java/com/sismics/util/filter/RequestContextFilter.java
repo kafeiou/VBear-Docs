@@ -89,64 +89,86 @@ public class RequestContextFilter implements Filter {
         }
         ThreadLocalContext context = ThreadLocalContext.get();
         context.setEntityManager(em);
-        EntityTransaction tx = em.getTransaction();
-        tx.begin();
-        
+
+        boolean shouldFireEvents = false;
         try {
+            EntityTransaction tx = em.getTransaction();
+            tx.begin();
+
             addCacheHeaders(response);
             filterChain.doFilter(request, response);
-        } catch (Exception e) {
-            ThreadLocalContext.cleanup();
-            
-            // IOException are thrown if the client closes the connection before completion
-            if (!(e instanceof IOException)) {
-                log.error("An exception occured, rolling back current transaction", e);
 
-                // If an unprocessed error comes up from the application layers (Jersey...), rollback the transaction (should not happen)
-                if (em.isOpen()) {
-                    if (em.getTransaction() != null && em.getTransaction().isActive()) {
-                        em.getTransaction().rollback();
-                    }
-                    
-                    try {
-                        em.close();
-                    } catch (Exception ce) {
-                        log.error("Error closing entity manager", ce);
-                    }
-                }
-                throw new ServletException(e);
-            }
-        }
-
-        // No error processing the request : commit / rollback the current transaction depending on the HTTP code
-        if (em.isOpen()) {
-            if (em.getTransaction() != null && em.getTransaction().isActive()) {
-                HttpServletResponse r = (HttpServletResponse) response;
-                int statusClass = r.getStatus() / 100;
-                if (statusClass == 2 || statusClass == 3) {
-                    try {
-                        em.getTransaction().commit();
-                    } catch (Exception e) {
-                        log.error("Error during commit", e);
-                        r.sendError(500);
+            // No error processing the request : commit / rollback the current transaction depending on the HTTP code
+            if (em.isOpen()) {
+                EntityTransaction activeTx = em.getTransaction();
+                if (activeTx != null && activeTx.isActive()) {
+                    HttpServletResponse r = (HttpServletResponse) response;
+                    int statusClass = r.getStatus() / 100;
+                    if (statusClass == 2 || statusClass == 3) {
+                        try {
+                            activeTx.commit();
+                            shouldFireEvents = true;
+                        } catch (Exception e) {
+                            log.error("Error during commit", e);
+                            if (!r.isCommitted()) {
+                                r.sendError(500);
+                            }
+                        }
+                    } else {
+                        activeTx.rollback();
+                        shouldFireEvents = true;
                     }
                 } else {
-                    em.getTransaction().rollback();
+                    shouldFireEvents = true;
                 }
-                
+            } else {
+                shouldFireEvents = true;
+            }
+        } catch (Throwable t) {
+            // IOException are thrown if the client closes the connection before completion
+            if (t instanceof IOException) {
+                // Client aborted mid-stream; rollback any open transaction in finally
+                shouldFireEvents = true;
+            } else {
+                log.error("An exception occured, rolling back current transaction", t);
+                if (t instanceof Error) {
+                    throw (Error) t;
+                }
+                if (t instanceof ServletException) {
+                    throw (ServletException) t;
+                }
+                throw new ServletException(t);
+            }
+        } finally {
+            if (em.isOpen()) {
+                try {
+                    EntityTransaction activeTx = em.getTransaction();
+                    if (activeTx != null && activeTx.isActive()) {
+                        activeTx.rollback();
+                    }
+                } catch (Exception re) {
+                    log.error("Error rolling back transaction in finally", re);
+                }
                 try {
                     em.close();
-                } catch (Exception e) {
-                    log.error("Error closing entity manager", e);
+                } catch (Exception ce) {
+                    log.error("Error closing entity manager", ce);
                 }
             }
+            context.setEntityManager(null);
+
+            if (shouldFireEvents) {
+                // Fire all pending async events after request transaction commit.
+                // This way, all modifications done during this request are available in the listeners.
+                try {
+                    context.fireAllAsyncEvents();
+                } catch (Exception fe) {
+                    log.error("Error firing async events", fe);
+                }
+            }
+
+            ThreadLocalContext.cleanup();
         }
-
-        // Fire all pending async events after request transaction commit.
-        // This way, all modifications done during this request are available in the listeners.
-        context.fireAllAsyncEvents();
-
-        ThreadLocalContext.cleanup();
     }
 
     private boolean handleRestoreMaintenanceGate(ServletRequest request, ServletResponse response) throws IOException {

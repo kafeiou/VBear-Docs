@@ -4,7 +4,6 @@ import com.google.common.eventbus.AllowConcurrentEvents;
 import com.google.common.eventbus.Subscribe;
 import com.sismics.docs.core.event.DocumentDeletedAsyncEvent;
 import com.sismics.docs.core.model.context.AppContext;
-import com.sismics.docs.core.util.TransactionUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,9 +30,7 @@ public class DocumentDeletedAsyncListener {
             log.info("Document deleted event: " + event.toString());
         }
 
-        TransactionUtil.handle(() -> {
-            // Update index
-            AppContext.getInstance().getIndexingHandler().deleteDocument(event.getDocumentId());
-        });
+        // Update Lucene index directly without opening an unnecessary DB transaction
+        AppContext.getInstance().getIndexingHandler().deleteDocument(event.getDocumentId());
     }
 }

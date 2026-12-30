@@ -62,6 +62,20 @@ public class TestAppResource extends BaseJerseyTest {
         Assert.assertEquals("eng", json.getString("default_language"));
         Assert.assertTrue(json.containsKey("global_storage_current"));
         Assert.assertTrue(json.getJsonNumber("active_user_count").longValue() > 0);
+        Assert.assertFalse(json.containsKey("db_pool"));
+
+        // Admin application info exposes live HikariCP db_pool telemetry
+        JsonObject adminApp = target().path("/app").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertTrue(adminApp.containsKey("db_pool"));
+        JsonObject dbPool = adminApp.getJsonObject("db_pool");
+        Assert.assertEquals("HikariCP", dbPool.getString("provider"));
+        Assert.assertTrue(dbPool.getInt("max") >= 5);
+        Assert.assertTrue(dbPool.getInt("active") >= 0);
+        Assert.assertTrue(dbPool.getInt("idle") >= 0);
+        Assert.assertTrue(dbPool.getInt("total") >= 0);
+        Assert.assertTrue(dbPool.getInt("waiting") >= 0);
 
         // Rebuild Lucene index (with OCR mode MISSING) and verify status endpoint
         Response response = target().path("/app/batch/reindex").request()

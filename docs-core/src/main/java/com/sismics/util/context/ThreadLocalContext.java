@@ -119,6 +119,9 @@ public class ThreadLocalContext {
      * Fire all pending async events.
      */
     public void fireAllAsyncEvents() {
+        if (asyncEventList.isEmpty()) {
+            return;
+        }
         AppContext appContext = AppContext.getInstance();
         Iterator<Object> iterator = asyncEventList.iterator();
         while (iterator.hasNext()) {
