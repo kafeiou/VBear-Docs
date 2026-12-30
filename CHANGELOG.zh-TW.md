@@ -9,8 +9,9 @@
 ## [v4.0.0-SNAPSHOT]
 
 ### 新增與優化 (Added & Improved)
-- **刪除文件關聯標籤提醒對話框與「標籤設定／文件設定」16 國語系分頁調整（`DocumentView.vue`、16 國語系）**：
+- **刪除文件／附件關聯標籤與回收桶歸屬提醒＋「標籤設定／文件設定」16 國語系分頁調整（`FileResource.java`、`app.ts`、`DocumentView.vue`、`DocumentViewContent.vue`、`TestFileResource.java`、16 國語系）**：
   - 將刪除文件確認升級為結構化防呆對話框：僅依後端權限過濾後的 `doc.tags` 顯示目前操作者自己可見的關聯標籤晶片（個人空間根標籤同步呈現屋子圖示與多語系「個人空間」，絕不外洩他人個人空間或無權限機密標籤），並依未貼標籤／單一標籤／多重標籤分級強化警示，提醒若僅想自特定標籤移出請改至「**標籤設定**」移除即可。
+  - 於刪除文件（`DocumentView.vue`）與刪除單一附件檔案（`DocumentViewContent.vue`）同步加入即時 `file_delete` 模式與回收桶歸屬說明：系統為永久刪除模式時顯示紅色不可還原警示；系統為回收桶模式時，本人刪自己項目不額外干擾，非建立者刪除他人文件／檔案時明確提示將移至建立者「`{creator}`」（或檔案上傳者與文件建立者）的回收桶；後端 `GET /api/file/list` 僅對已登入非訪客請求補回傳檔案上傳者 `creator`，匿名公開分享頁嚴格不回傳。
   - 將標籤文件管理內之雙分頁名稱於全部 16 國語系調整為「**標籤設定**」（`Tag Settings`）與「**文件設定**」（`Document Settings`），讓標籤關聯與文件操作職責更直覺清晰。
 - **全寬桌機版面、多裝置響應式（桌機／平板／手機）零破版強化與工作流程「設計新流程」文案調整（`AppLayout.vue`、`TagAdminLayout.vue`、`TagEditView.vue`、`DocumentLayout.vue`、`DocumentView.vue`、`WorkflowCenterView.vue`、`WorkflowManageView.vue`、`SettingsLayout.vue`、`SettingsUsersView.vue`、`SettingsGroupsView.vue`、`SettingsConfigView.vue`、`AuditLogTable.vue`、`AppFooter.vue`、16 國語系）**：
   - **桌機全寬鋪滿與頁首主按鈕靠左對齊**：解除 `.app-main` 原 `1600px` 寬度限制以對齊頂部全寬導覽列，將 `TagAdminLayout` 與 `DocumentLayout` 左欄調整為自適應 `clamp(340px, 24vw, 440px)`，移除 `TagEditView` 卡片 `820px` 上限並修復 `.color-field` 內部撐寬問題；將工作流程中心、工作流程管理、使用者管理、群組管理頁首主要按鈕改為緊鄰標題左側（改善大螢幕動線），放寬頁尾語系選單寬度消除省略號截斷，並將 16 國語系建立流程範本按鈕／標題統一調整為「**設計新流程**」（英文 `Design Workflow`），與「發起工作流程」明確區隔。

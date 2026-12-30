@@ -34,6 +34,7 @@ export interface AppInfo {
   file_diff_types?: string[]
   file_encrypt?: boolean
   file_encrypt_locked?: boolean
+  file_delete?: boolean
   file_download?: boolean
   group_view_all?: boolean
   user_delegation_self_manage?: boolean

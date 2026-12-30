@@ -377,10 +377,45 @@ async function submitRename() {
   }
 }
 
-function confirmDeleteFile(file: FileItem) {
+async function confirmDeleteFile(file: FileItem) {
+  try {
+    await appStore.refresh()
+  } catch {
+    // Fall back to cached appStore.info
+  }
+  const baseMsg = t('document.view.content.delete_file_message')
+  let extraNotice = ''
+  if (appStore.info?.file_delete) {
+    extraNotice = t('document.view.content.delete_file_permanent_warning')
+  } else {
+    const currentUsername = authStore.user?.username || ''
+    const fileCreator = file.creator || ''
+    const docCreator = props.document.creator || ''
+    const isFileCreator = Boolean(fileCreator && currentUsername && fileCreator === currentUsername)
+    const isDocCreator = Boolean(docCreator && currentUsername && docCreator === currentUsername)
+    if (!isFileCreator && !isDocCreator) {
+      if (fileCreator && docCreator && fileCreator !== docCreator) {
+        extraNotice = t('document.view.content.delete_file_trash_dual_owners_notice', {
+          fileCreator: directory.formatUserDisplay(fileCreator),
+          docCreator: directory.formatUserDisplay(docCreator, props.document.creator_name),
+        })
+      } else {
+        const ownerUsername = fileCreator || docCreator
+        if (ownerUsername) {
+          const ownerDisplay = ownerUsername === docCreator
+            ? directory.formatUserDisplay(docCreator, props.document.creator_name)
+            : directory.formatUserDisplay(ownerUsername)
+          extraNotice = t('document.view.content.delete_file_trash_creator_notice', {
+            creator: ownerDisplay,
+          })
+        }
+      }
+    }
+  }
+  const fullMessage = extraNotice ? `${baseMsg} ${extraNotice}` : baseMsg
   confirm.require({
     header: t('document.view.content.delete_file_title'),
-    message: t('document.view.content.delete_file_message'),
+    message: fullMessage,
     icon: 'pi pi-exclamation-triangle',
     acceptLabel: t('delete'),
     rejectLabel: t('cancel'),

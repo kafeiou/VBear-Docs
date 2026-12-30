@@ -1271,4 +1271,82 @@ public class TestFileResource extends BaseJerseyTest {
         Assert.assertEquals(Status.OK, Status.fromStatusCode(dlResp.getStatus()));
         Assert.assertArrayEquals(content, ByteStreams.toByteArray((InputStream) dlResp.getEntity()));
     }
+
+    /**
+     * Verify GET /file/list exposes the uploader's username ("creator") for authenticated non-guest callers
+     * (supporting accurate Trash ownership notices) while strictly omitting it on anonymous public shares.
+     */
+    @Test
+    public void testFileListCreatorVisibilityAndShareIsolation() throws Exception {
+        clientUtil.createUser("fl_owner");
+        clientUtil.createUser("fl_collab");
+        String ownerToken = clientUtil.login("fl_owner");
+        String collabToken = clientUtil.login("fl_collab");
+
+        String docId = clientUtil.createDocument(ownerToken);
+        target().path("/acl").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                .put(Entity.form(new Form()
+                        .param("source", docId)
+                        .param("perm", "WRITE")
+                        .param("target", "fl_collab")
+                        .param("type", "USER")), JsonObject.class);
+
+        String ownerFileId;
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.field("id", docId);
+            mp.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream("owner-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    "owner_doc.txt"));
+            ownerFileId = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                    .put(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE), JsonObject.class)
+                    .getString("id");
+        }
+
+        String collabFileId;
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.field("id", docId);
+            mp.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream("collab-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                    "collab_doc.txt"));
+            collabFileId = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
+                    .put(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE), JsonObject.class)
+                    .getString("id");
+        }
+
+        // 1. Authenticated /file/list returns creator username for each file
+        JsonObject authList = target().path("/file/list")
+                .queryParam("id", docId)
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, collabToken)
+                .get(JsonObject.class);
+        JsonArray authFiles = authList.getJsonArray("files");
+        Assert.assertEquals(2, authFiles.size());
+        java.util.Map<String, String> creatorsById = new java.util.HashMap<>();
+        for (int i = 0; i < authFiles.size(); i++) {
+            JsonObject f = authFiles.getJsonObject(i);
+            creatorsById.put(f.getString("id"), f.getString("creator"));
+        }
+        Assert.assertEquals("fl_owner", creatorsById.get(ownerFileId));
+        Assert.assertEquals("fl_collab", creatorsById.get(collabFileId));
+
+        // 2. Anonymous share link /file/list?share=... MUST NOT leak creator usernames
+        String shareId = target().path("/share").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, ownerToken)
+                .put(Entity.form(new Form().param("id", docId).param("name", "PublicRead")), JsonObject.class)
+                .getString("id");
+        JsonObject shareList = target().path("/file/list")
+                .queryParam("id", docId)
+                .queryParam("share", shareId)
+                .request()
+                .get(JsonObject.class);
+        JsonArray shareFiles = shareList.getJsonArray("files");
+        Assert.assertEquals(2, shareFiles.size());
+        for (int i = 0; i < shareFiles.size(); i++) {
+            Assert.assertFalse("Anonymous share must not expose file creator",
+                    shareFiles.getJsonObject(i).containsKey("creator"));
+        }
+    }
 }

@@ -694,12 +694,27 @@ public class FileResource extends BaseResource {
         }
 
         FileDao fileDao = new FileDao();
+        boolean includeCreator = authenticated
+                && !principal.isGuest()
+                && !"guest".equalsIgnoreCase(principal.getName())
+                && Strings.isNullOrEmpty(shareId);
+        UserDao userDao = includeCreator ? new UserDao() : null;
+        java.util.Map<String, String> userNameCache = includeCreator ? new java.util.HashMap<>() : null;
         JsonArrayBuilder files = Json.createArrayBuilder();
         for (File fileDb : fileDao.getByDocumentId(principal.getId(), documentId)) {
             JsonObjectBuilder fb = RestUtil.fileToJsonObjectBuilder(fileDb);
             if (Strings.isNullOrEmpty(shareId)) {
                 fb.add("editing_users_count",
                         com.sismics.docs.core.util.OnlyOfficeSessionTracker.getEditingUserCount(fileDb.getId()));
+            }
+            if (includeCreator && !Strings.isNullOrEmpty(fileDb.getUserId())) {
+                String creatorUsername = userNameCache.computeIfAbsent(fileDb.getUserId(), uid -> {
+                    User u = userDao.getById(uid);
+                    return u != null ? u.getUsername() : "";
+                });
+                if (!creatorUsername.isEmpty()) {
+                    fb.add("creator", creatorUsername);
+                }
             }
             files.add(fb);
         }
