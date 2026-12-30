@@ -52,6 +52,20 @@ describe('canDownloadFile', () => {
     expect(canDownloadFile(restrictedApp, normalUser, null, { creator: 'bob', allow_download: true })).toBe(true)
     expect(canDownloadFile(restrictedApp, normalUser, null, { creator: 'bob', allow_download: false })).toBe(false)
   })
+
+  it('enforces tag block_download hard lock even when global file_download and allow_download are true', () => {
+    expect(
+      canDownloadFile(openApp, normalUser, { creator: 'bob' }, { creator: 'bob', allow_download: true, download_blocked_by_tag: true, can_download: false }),
+    ).toBe(false)
+    // File uploader remains exempt
+    expect(
+      canDownloadFile(openApp, normalUser, { creator: 'alice' }, { creator: 'bob', allow_download: false, download_blocked_by_tag: true, can_download: false }),
+    ).toBe(true)
+    // External share cannot bypass tag block_download even if shareAllowExport is true
+    expect(
+      canDownloadFile(openApp, normalUser, null, { creator: 'bob', allow_download: true, download_blocked_by_tag: true, can_download: false }, true),
+    ).toBe(false)
+  })
 })
 
 describe('buildWatermarkStyle', () => {

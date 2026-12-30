@@ -208,7 +208,9 @@
       "rename_error": "Échec du renommage du fichier",
       "allow_download": "Autoriser le téléchargement de fichiers",
       "allow_download_desc": "Si le téléchargement global est désactivé, les utilisateurs disposant d'un accès en lecture peuvent toujours télécharger les fichiers et le ZIP de ce document",
-      "allow_download_help": "Seul le créateur du document, les administrateurs ou les utilisateurs disposant des droits d'édition sur le tag peuvent modifier ce paramètre"
+      "allow_download_help": "Seul le créateur du document, les administrateurs ou les utilisateurs disposant des droits d'édition sur le tag peuvent modifier ce paramètre",
+      "allow_download_blocked_by_tags": "Verrouillé par les étiquettes à téléchargement interdit : {tags}. L’autorisation par document est ignorée (valeur d’origine conservée).",
+      "allow_download_blocked_by_tag_generic": "Verrouillé par une règle d’étiquette interdisant le téléchargement. L’autorisation par document est ignorée (valeur d’origine conservée)."
     },
     "default": {
       "upload_pending": "En attente...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Ce lien de partage a expiré.",
       "error_limit_reached": "Le nombre maximal de fichiers pour ce lien a été atteint.",
       "error_quota_reached": "Le quota de stockage du propriétaire du document est atteint.",
-      "error_upload_not_allowed": "Le téléversement n’est pas activé pour ce lien de partage."
+      "error_upload_not_allowed": "Le téléversement n’est pas activé pour ce lien de partage.",
+      "export_disabled_by_tag_block": "Désactivé car ce document appartient à une étiquette interdisant le téléchargement (aperçu en ligne conservé)."
     },
     "page_size_50": "50 par page",
     "page_size_100": "100 par page"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Permissions directes pour ce tag",
       "restore_inheritance_title": "Confirmer la restauration de l'héritage des permissions",
       "restore_inheritance_confirm": "La réactivation de l'héritage effacera toutes les permissions locales personnalisées sur ce tag et rendra le contrôle aux tags ancêtres. Êtes-vous sûr de vouloir restaurer l'héritage ?",
-      "description": "Description"
+      "description": "Description",
+      "block_download": "Interdire le téléchargement (sous-étiquettes incluses)",
+      "block_download_help": "Bloque le téléchargement, l’export, le téléchargement par lien partagé et l’édition OnlyOffice pour cette étiquette et ses sous-étiquettes héritées (exceptions : administrateurs, tag_editor, créateur du document, auteur du fichier).",
+      "block_download_inherited_from": "Interdiction de téléchargement héritée de l’étiquette parente « {tag} ».",
+      "block_download_inherited_generic": "Interdiction de téléchargement héritée d’une étiquette parente.",
+      "block_download_admin_only": "Seuls les administrateurs ou tag_editor peuvent modifier l’interdiction de téléchargement ou déplacer/supprimer une étiquette restreinte."
     },
     "expand_files": "Développer les fichiers",
     "collapse_files": "Réduire les fichiers",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Ajouter cette étiquette",
       "confirm_doc_move_or_add": "Le document « {doc} » a été glissé de « {from} » vers « {to} ». Voulez-vous le déplacer (retirer l'ancienne étiquette) ou ajouter aussi cette étiquette ?",
       "btn_move_tag": "Déplacer vers cette étiquette",
-      "confirm_doc_public_to_personal": "Le document « {doc} » a été déplacé depuis l’étiquette partagée « {from} » vers « {to} ». Afin de ne pas retirer l’accès aux collègues, il sera uniquement ajouté à votre Espace personnel tout en conservant « {from} »."
+      "confirm_doc_public_to_personal": "Le document « {doc} » a été déplacé depuis l’étiquette partagée « {from} » vers « {to} ». Afin de ne pas retirer l’accès aux collègues, il sera uniquement ajouté à votre Espace personnel tout en conservant « {from} ».",
+      "confirm_doc_add_only_block_download": "« {doc} » dépend de l’étiquette à téléchargement interdit « {from} » et peut uniquement recevoir « {to} » en plus, sans retirer « {from} »."
     },
     "no_matching_tags": "Aucun tag correspondant trouvé.",
     "expand_branch": "Déplier cette branche",
@@ -1852,7 +1861,10 @@
     "not_available": "Cette extension n’est pas installée ou est actuellement désactivée."
   },
   "error": {
-    "ProtectedPluginTag": "Ce tag est protégé par une extension installée et ne peut pas être supprimé tant que l’extension n’est pas désinstallée."
+    "ProtectedPluginTag": "Ce tag est protégé par une extension installée et ne peut pas être supprimé tant que l’extension n’est pas désinstallée.",
+    "BlockDownloadTagManageForbidden": "Seuls les administrateurs ou tag_editor peuvent modifier l’interdiction de téléchargement ou déplacer/supprimer une étiquette restreinte.",
+    "BlockDownloadTagDetachForbidden": "Seuls les administrateurs, tag_editor ou le créateur du document peuvent retirer une étiquette interdisant le téléchargement.",
+    "BlockDownloadShareExportForbidden": "Impossible d’activer l’export/téléchargement sur un lien de partage pour un document sous étiquette restreinte."
   },
   "maintenance": {
     "reindex_title": "Reconstruction de l'index en cours",

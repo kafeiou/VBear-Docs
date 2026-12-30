@@ -309,7 +309,11 @@ function formatInheritedTarget(g: GroupedInherited): string {
       data-testid="perm-share-edit-dialog"
     >
       <div class="dialog-stack">
-        <ShareSettingsFields :model-value="editForm" :current-file-count="document.file_count ?? 0" />
+        <ShareSettingsFields
+          :model-value="editForm"
+          :current-file-count="document.file_count ?? 0"
+          :download-blocked-by-tag="Boolean(document.download_blocked_by_tag)"
+        />
         <div class="dialog-footer">
           <Button :label="t('cancel')" severity="secondary" outlined @click="editDialogOpen = false" />
           <Button

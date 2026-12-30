@@ -725,6 +725,7 @@ public class TagReportService {
         AclDao aclDao = new AclDao();
         DocumentDao documentDao = new DocumentDao();
         FileDao fileDao = new FileDao();
+        Map<String, TagDao.BlockDownloadSource> effectiveBlockDownloadMap = tagDao.getEffectiveBlockDownloadMap();
 
         Set<String> uniqueDocIds = new HashSet<>();
         Set<String> uniqueFileIds = new HashSet<>();
@@ -747,6 +748,12 @@ public class TagReportService {
 
             long tagSizeSum = 0L;
             int tagFileSum = 0;
+
+            List<String> tagDocIds = new ArrayList<>(rows.size());
+            for (Object[] r : rows) {
+                tagDocIds.add((String) r[0]);
+            }
+            Map<String, Set<String>> docTagsMap = tagDao.getActiveTagIdsByDocumentIds(tagDocIds);
 
             for (Object[] row : rows) {
                 String docId = (String) row[0];
@@ -782,10 +789,18 @@ public class TagReportService {
                 docNode.userId = docDto.getUserId();
                 docNode.shared = Boolean.TRUE.equals(docDto.getShared());
                 docNode.allowDownload = docEntity != null && docEntity.isAllowDownload();
-                docNode.canDownload = ConfigUtil.canFileDownload()
-                        || options.isAdminOrPrivileged()
-                        || (options.getUserId() != null && options.getUserId().equals(docDto.getUserId()))
-                        || docNode.allowDownload;
+                docNode.canDownload = com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                        docId,
+                        docDto.getUserId(),
+                        docNode.allowDownload,
+                        null,
+                        options.getUserId(),
+                        options.isAdminOrPrivileged(),
+                        false,
+                        true,
+                        effectiveBlockDownloadMap,
+                        docTagsMap.getOrDefault(docId, Collections.emptySet())
+                ).isAllowed();
                 docNode.createTimestamp = docDto.getCreateTimestamp();
                 docNode.updateTimestamp = docDto.getUpdateTimestamp();
                 docNode.formattedCreateDate = docDto.getCreateTimestamp() != null

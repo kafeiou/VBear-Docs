@@ -208,7 +208,9 @@
       "rename_error": "文档异动失败",
       "allow_download": "允许文件下载",
       "allow_download_desc": "若系统开启全局禁止下载，勾选后具读取权限者仍可下载此文件之档案与 ZIP",
-      "allow_download_help": "仅文档创建者、管理员或拥有标签编辑权限的用户可以更改此设置"
+      "allow_download_help": "仅文档创建者、管理员或拥有标签编辑权限的用户可以更改此设置",
+      "allow_download_blocked_by_tags": "受禁止下载标签“{tags}”硬锁限制，单文档允许下载暂不生效（原设置值已保留）。",
+      "allow_download_blocked_by_tag_generic": "此文档受标签禁止下载规则限制，单文档允许下载暂不生效（原设置值已保留）。"
     },
     "default": {
       "upload_pending": "等待中...",
@@ -305,7 +307,8 @@
       "error_share_expired": "此分享链接已过期。",
       "error_limit_reached": "此分享链接已达到文件数上限。",
       "error_quota_reached": "文档所有者的存储空间配额已满，无法继续上传。",
-      "error_upload_not_allowed": "此分享链接未开放上传功能。"
+      "error_upload_not_allowed": "此分享链接未开放上传功能。",
+      "export_disabled_by_tag_block": "此文档受标签禁止下载限制，分享链接无法启用导出／下载（仍可在线预览）。"
     },
     "page_size_50": "每页50列",
     "page_size_100": "每页100列"
@@ -466,7 +469,12 @@
       "direct_acls_title": "本标签专属权限",
       "restore_inheritance_title": "确认恢复权限继承",
       "restore_inheritance_confirm": "重新启用继承将会清除本层目前的所有自定义权限，改由上层标签完全接管。是否确定要恢复继承？",
-      "description": "说明"
+      "description": "说明",
+      "block_download": "禁止下载（含以下子标签）",
+      "block_download_help": "开启后，此标签及未中断继承的子孙标签下的文档一律禁止下载、导出、外部分享下载与 OnlyOffice 在线编辑（豁免：管理员、tag_editor、文档创建者及文件上传者本人）。",
+      "block_download_inherited_from": "已继承上级标签“{tag}”的禁止下载限制。",
+      "block_download_inherited_generic": "已继承上级标签的禁止下载限制。",
+      "block_download_admin_only": "仅管理员或 tag_editor 群组可修改禁止下载设置，或对受限标签执行中断继承、移动和删除。"
     },
     "expand_files": "展开文件",
     "collapse_files": "收起文件",
@@ -526,7 +534,8 @@
       "btn_add_tag": "添加此标签",
       "confirm_doc_move_or_add": "已将文档“{doc}”从“{from}”拖动至“{to}”。请问要移动到此标签（移除原标签），还是保留原标签并同时添加此标签？",
       "btn_move_tag": "移动到此标签",
-      "confirm_doc_public_to_personal": "已将公共文档「{doc}」从「{from}」拖拽至「{to}」。为避免同事失去访问权限，仅会将此文档附加至个人空间并保留原公共标签「{from}」。"
+      "confirm_doc_public_to_personal": "已将公共文档「{doc}」从「{from}」拖拽至「{to}」。为避免同事失去访问权限，仅会将此文档附加至个人空间并保留原公共标签「{from}」。",
+      "confirm_doc_add_only_block_download": "文档“{doc}”受禁止下载标签“{from}”保护，仅可附加至“{to}”，不可移出“{from}”。"
     },
     "no_matching_tags": "未找到匹配的标签。",
     "expand_branch": "展开此标签",
@@ -1852,7 +1861,10 @@
     "not_available": "此插件尚未安装或当前处于停用状态。"
   },
   "error": {
-    "ProtectedPluginTag": "此标签受已安装的插件保护锁定，必须先卸载该插件才可删除。"
+    "ProtectedPluginTag": "此标签受已安装的插件保护锁定，必须先卸载该插件才可删除。",
+    "BlockDownloadTagManageForbidden": "仅管理员或 tag_editor 群组可修改禁止下载设置，或中断继承、移动、删除受限标签。",
+    "BlockDownloadTagDetachForbidden": "仅管理员、tag_editor 群组或文档创建者可将文档移出禁止下载标签。",
+    "BlockDownloadShareExportForbidden": "受禁止下载标签限制的文档无法在分享链接中启用导出／下载功能。"
   },
   "maintenance": {
     "reindex_title": "系统正在重建索引中",

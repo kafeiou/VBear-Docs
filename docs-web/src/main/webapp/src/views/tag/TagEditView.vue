@@ -61,6 +61,7 @@ const form = reactive({
   order: null as number | null,
   inherit_acl: true,
   hidden: false,
+  block_download: false,
 })
 
 const zipMenuRef = ref<InstanceType<typeof Menu> | null>(null)
@@ -75,6 +76,10 @@ const displayTagName = computed(() =>
 
 const isPersonalRoot = computed(() => Boolean(tag.value?.personal_root))
 const isPersonalTag = computed(() => Boolean(tag.value?.personal_root || tag.value?.is_personal))
+const canManageBlockDownload = computed(() => Boolean(tag.value?.can_manage_block_download))
+const isStructureLockedByBlockDownload = computed(
+  () => Boolean(tag.value?.effective_block_download) && !canManageBlockDownload.value,
+)
 
 const breadcrumb = computed(() =>
   tag.value ? getTagBreadcrumb(allTags.value, tag.value.id, personalSpaceLabel.value) : '',
@@ -158,6 +163,7 @@ async function loadTagDetails() {
     form.order = data.order !== undefined && data.order !== null ? data.order : null
     form.inherit_acl = data.inherit_acl !== false
     form.hidden = Boolean(data.hidden)
+    form.block_download = Boolean(data.block_download)
     originalInheritAcl.value = form.inherit_acl
   } catch (err) {
     tag.value = null
@@ -214,6 +220,7 @@ async function saveTag() {
         order: form.order,
         inherit_acl: form.inherit_acl,
         hidden: tag.value.plugin_protected ? undefined : form.hidden,
+        block_download: canManageBlockDownload.value ? form.block_download : undefined,
       })
     }
     await tagCtx?.loadTags()
@@ -388,11 +395,13 @@ onMounted(() => {
             severity="danger"
             icon="pi pi-trash"
             :label="t('delete')"
-            :disabled="Boolean(tag.plugin_protected || tag.plugin_in_use)"
+            :disabled="Boolean(tag.plugin_protected || tag.plugin_in_use || isStructureLockedByBlockDownload)"
             :title="
               tag.plugin_protected
                 ? '受外掛保護的標籤不可刪除'
-                : (tag.plugin_in_use ? tag.plugin_ref_reason : '')
+                : (tag.plugin_in_use
+                    ? tag.plugin_ref_reason
+                    : (isStructureLockedByBlockDownload ? t('tag.edit.block_download_admin_only') : ''))
             "
             @click="onDeleteTag"
           />
@@ -500,6 +509,7 @@ onMounted(() => {
                 :exclude-tag-id="tag.id"
                 :personal-only="isPersonalTag"
                 :public-only="!isPersonalTag"
+                :disabled="isStructureLockedByBlockDownload"
               />
             </div>
           </div>
@@ -526,6 +536,7 @@ onMounted(() => {
                 <Checkbox
                   :model-value="form.inherit_acl"
                   binary
+                  :disabled="isStructureLockedByBlockDownload && form.inherit_acl"
                   @update:model-value="(val) => onInheritAclToggle(Boolean(val))"
                 />
                 <strong>{{ t('tag.edit.inherit_acl') }}</strong>
@@ -545,6 +556,42 @@ onMounted(() => {
                 />
                 <strong>{{ t('tag.hidden_label') }}</strong>
               </label>
+            </div>
+          </div>
+
+          <div v-if="!isPersonalTag" class="form-row" data-testid="tag-edit-block-download-row">
+            <span class="form-label" />
+            <div class="form-control-col">
+              <label class="check-label">
+                <Checkbox
+                  v-model="form.block_download"
+                  binary
+                  :disabled="!canManageBlockDownload"
+                  data-testid="tag-edit-block-download-checkbox"
+                />
+                <strong>{{ t('tag.edit.block_download') }}</strong>
+              </label>
+              <small class="help-text">{{ t('tag.edit.block_download_help') }}</small>
+              <small
+                v-if="tag.effective_block_download && !form.block_download && form.inherit_acl"
+                class="help-text"
+                style="color: #d97706; font-weight: 500;"
+                data-testid="tag-edit-block-download-inherited"
+              >
+                <i class="pi pi-lock" style="margin-right: 4px;" />
+                {{
+                  tag.block_download_inherited_from
+                    ? t('tag.edit.block_download_inherited_from', { tag: tag.block_download_inherited_from })
+                    : t('tag.edit.block_download_inherited_generic')
+                }}
+              </small>
+              <small
+                v-if="!canManageBlockDownload"
+                class="help-text"
+                style="opacity: 0.8;"
+              >
+                {{ t('tag.edit.block_download_admin_only') }}
+              </small>
             </div>
           </div>
 

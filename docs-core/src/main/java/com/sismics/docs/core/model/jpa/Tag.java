@@ -90,6 +90,12 @@ public class Tag implements Loggable {
     @Column(name = "TAG_PERSONAL_ROOT_B", nullable = false)
     private boolean personalRoot = false;
 
+    /**
+     * Whether downloading files under this tag (and inheriting descendants) is blocked.
+     */
+    @Column(name = "TAG_BLOCK_DOWNLOAD_B", nullable = false)
+    private boolean blockDownload = false;
+
     public String getId() {
         return id;
     }
@@ -185,6 +191,14 @@ public class Tag implements Loggable {
 
     public void setPersonalRoot(boolean personalRoot) {
         this.personalRoot = personalRoot;
+    }
+
+    public boolean isBlockDownload() {
+        return blockDownload;
+    }
+
+    public void setBlockDownload(boolean blockDownload) {
+        this.blockDownload = blockDownload;
     }
 
     @Override

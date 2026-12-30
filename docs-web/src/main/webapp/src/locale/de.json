@@ -208,7 +208,9 @@
       "rename_error": "Umbenennen der Datei fehlgeschlagen",
       "allow_download": "Dateidownload erlauben",
       "allow_download_desc": "Wenn der globale Download deaktiviert ist, können Benutzer mit Lesezugriff Dateien und ZIP dieses Dokuments herunterladen",
-      "allow_download_help": "Nur der Dokumentersteller, Administratoren oder Benutzer mit Tag-Bearbeitungsberechtigungen können diese Einstellung ändern"
+      "allow_download_help": "Nur der Dokumentersteller, Administratoren oder Benutzer mit Tag-Bearbeitungsberechtigungen können diese Einstellung ändern",
+      "allow_download_blocked_by_tags": "Durch download-gesperrte(s) Tag(s) blockiert: {tags}. Die Dokument-Downloadfreigabe ist ausgesetzt (ursprünglicher Wert bleibt erhalten).",
+      "allow_download_blocked_by_tag_generic": "Durch eine Tag-Download-Sperre blockiert. Die Dokument-Downloadfreigabe ist ausgesetzt (ursprünglicher Wert bleibt erhalten)."
     },
     "default": {
       "upload_pending": "Ausstehend…",
@@ -305,7 +307,8 @@
       "error_share_expired": "Dieser Freigabelink ist abgelaufen.",
       "error_limit_reached": "Das maximale Dateilimit für diesen Freigabelink wurde erreicht.",
       "error_quota_reached": "Das Speicherkontingent des Dokumenteigentümers ist erschöpft.",
-      "error_upload_not_allowed": "Das Hochladen ist für diesen Freigabelink nicht aktiviert."
+      "error_upload_not_allowed": "Das Hochladen ist für diesen Freigabelink nicht aktiviert.",
+      "export_disabled_by_tag_block": "Deaktiviert, da dieses Dokument zu einem download-gesperrten Tag gehört (Online-Vorschau bleibt verfügbar)."
     },
     "page_size_50": "50 pro Seite",
     "page_size_100": "100 pro Seite"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Direkte Berechtigungen für diesen Tag",
       "restore_inheritance_title": "Wiederherstellung der Berechtigungsvererbung bestätigen",
       "restore_inheritance_confirm": "Durch das erneute Aktivieren der Vererbung werden alle lokalen benutzerdefinierten Berechtigungen dieses Tags gelöscht und die Kontrolle wieder an übergeordnete Tags zurückgegeben. Möchten Sie die Vererbung wirklich wiederherstellen?",
-      "description": "Beschreibung"
+      "description": "Beschreibung",
+      "block_download": "Downloads sperren (inkl. Unter-Tags)",
+      "block_download_help": "Sperrt Datei-Downloads, Exporte, Freigabe-Downloads und OnlyOffice-Bearbeitung für Dokumente unter diesem Tag und erbenden Unter-Tags (Ausnahmen: Administratoren, tag_editor, Dokumentersteller, Datei-Uploader).",
+      "block_download_inherited_from": "Download-Sperre vom übergeordneten Tag „{tag}“ geerbt.",
+      "block_download_inherited_generic": "Download-Sperre von einem übergeordneten Tag geerbt.",
+      "block_download_admin_only": "Nur Administratoren oder tag_editor dürfen Download-Sperren ändern oder gesperrte Tags verschieben/löschen."
     },
     "expand_files": "Dateien aufklappen",
     "collapse_files": "Dateien zuklappen",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Tag hinzufügen",
       "confirm_doc_move_or_add": "Dokument \"{doc}\" wurde von \"{from}\" auf \"{to}\" gezogen. Möchten Sie es verschieben (altes Tag entfernen) oder das Tag zusätzlich hinzufügen?",
       "btn_move_tag": "In dieses Tag verschieben",
-      "confirm_doc_public_to_personal": "Das Dokument „{doc}“ wurde vom gemeinsamen Tag „{from}“ nach „{to}“ gezogen. Damit Kollegen den Zugriff nicht verlieren, wird es nur zu Ihrem persönlichen Bereich hinzugefügt und behält „{from}“."
+      "confirm_doc_public_to_personal": "Das Dokument „{doc}“ wurde vom gemeinsamen Tag „{from}“ nach „{to}“ gezogen. Damit Kollegen den Zugriff nicht verlieren, wird es nur zu Ihrem persönlichen Bereich hinzugefügt und behält „{from}“.",
+      "confirm_doc_add_only_block_download": "„{doc}“ gehört zum download-gesperrten Tag „{from}“ und kann nur zusätzlich mit „{to}“ verknüpft werden, ohne „{from}“ zu entfernen."
     },
     "no_matching_tags": "Keine passenden Tags gefunden.",
     "expand_branch": "Zweig aufklappen",
@@ -1852,7 +1861,10 @@
     "not_available": "Dieses Plugin ist nicht installiert oder derzeit deaktiviert."
   },
   "error": {
-    "ProtectedPluginTag": "Dieses Tag ist durch ein installiertes Plugin geschützt und kann erst nach dessen Deinstallation gelöscht werden."
+    "ProtectedPluginTag": "Dieses Tag ist durch ein installiertes Plugin geschützt und kann erst nach dessen Deinstallation gelöscht werden.",
+    "BlockDownloadTagManageForbidden": "Nur Administratoren oder tag_editor dürfen Download-Sperren ändern oder gesperrte Tags verschieben/löschen.",
+    "BlockDownloadTagDetachForbidden": "Nur Administratoren, tag_editor oder der Dokumentersteller dürfen ein download-gesperrtes Tag entfernen.",
+    "BlockDownloadShareExportForbidden": "Export/Download über Freigabelinks kann für Dokumente unter einem download-gesperrten Tag nicht aktiviert werden."
   },
   "maintenance": {
     "reindex_title": "Suchindex wird neu aufgebaut",

@@ -1330,7 +1330,8 @@ public class FileResource extends BaseResource {
 
         // Check download permission when downloading raw data
         if (size == null) {
-            if (!Strings.isNullOrEmpty(shareId)) {
+            boolean isShareReq = !Strings.isNullOrEmpty(shareId);
+            if (isShareReq) {
                 com.sismics.docs.core.model.jpa.Share share =
                         com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, file.getDocumentId());
                 if (share == null) {
@@ -1338,7 +1339,7 @@ public class FileResource extends BaseResource {
                 }
                 com.sismics.docs.rest.util.ShareAccessUtil.assertExportAllowed(share);
             }
-            if (!checkDownloadAllowed(file, null)) {
+            if (!checkDownloadAllowed(file, null, isShareReq)) {
                 throw new ForbiddenClientException();
             }
         }
@@ -1703,14 +1704,20 @@ public class FileResource extends BaseResource {
             com.sismics.docs.rest.util.ShareAccessUtil.assertExportAllowed(activeShare);
         }
 
-        // Check download permission
-        if (!ConfigUtil.canFileDownload()) {
-            boolean allowed = hasBaseFunction(BaseFunction.ADMIN) ||
-                    (principal.getId() != null && principal.getId().equals(documentDto.getUserId())) ||
-                    documentDto.isAllowDownload();
-            if (!allowed) {
-                throw new ForbiddenClientException();
-            }
+        // Check download permission via unified DownloadPolicyService
+        boolean isShareZip = !Strings.isNullOrEmpty(shareId);
+        com.sismics.docs.core.util.DownloadPolicyService.Decision zipDecision =
+                com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                        documentId,
+                        documentDto.getUserId(),
+                        documentDto.isAllowDownload(),
+                        null,
+                        principal != null ? principal.getId() : null,
+                        !isShareZip && isPrivilegedUser(),
+                        isShareZip,
+                        true);
+        if (!zipDecision.isAllowed()) {
+            throw new ForbiddenClientException();
         }
 
         // Get files associated with this document
@@ -1743,13 +1750,13 @@ public class FileResource extends BaseResource {
             @FormParam("files") List<String> filesIdsList) {
         authenticate();
         List<File> fileList = findFiles(filesIdsList);
-        if (!ConfigUtil.canFileDownload() && !hasBaseFunction(BaseFunction.ADMIN)) {
+        if (!isPrivilegedUser()) {
             Map<String, Document> docCache = new HashMap<>();
             DocumentDao documentDao = new DocumentDao();
             for (File file : fileList) {
                 Document doc = file.getDocumentId() != null ?
                         docCache.computeIfAbsent(file.getDocumentId(), documentDao::getById) : null;
-                if (!checkDownloadAllowed(file, doc)) {
+                if (!checkDownloadAllowed(file, doc, false)) {
                     throw new ForbiddenClientException();
                 }
             }
@@ -1903,27 +1910,23 @@ public class FileResource extends BaseResource {
      * @return true if allowed, false otherwise
      */
     private boolean checkDownloadAllowed(File file, Document document) {
-        if (ConfigUtil.canFileDownload()) {
-            return true;
-        }
-        if (isPrivilegedUser()) {
-            return true;
-        }
-        if (principal.getId() != null && principal.getId().equals(file.getUserId())) {
-            return true;
-        }
+        return checkDownloadAllowed(file, document, false);
+    }
+
+    private boolean checkDownloadAllowed(File file, Document document, boolean isShareRequest) {
         if (document == null && file.getDocumentId() != null) {
             document = new DocumentDao().getById(file.getDocumentId());
         }
-        if (document != null) {
-            if (principal.getId() != null && principal.getId().equals(document.getUserId())) {
-                return true;
-            }
-            if (document.isAllowDownload()) {
-                return true;
-            }
-        }
-        return false;
+        return com.sismics.docs.core.util.DownloadPolicyService.evaluate(
+                file.getDocumentId(),
+                document != null ? document.getUserId() : null,
+                document != null && document.isAllowDownload(),
+                file.getUserId(),
+                principal != null ? principal.getId() : null,
+                !isShareRequest && isPrivilegedUser(),
+                isShareRequest,
+                true
+        ).isAllowed();
     }
 
     /**

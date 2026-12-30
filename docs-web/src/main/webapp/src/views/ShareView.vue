@@ -100,7 +100,9 @@ const pdfForm = reactive({
 const uploadOnly = computed(() => Boolean(doc.value?.share_upload_only))
 const allowUpload = computed(() => Boolean(doc.value?.share_allow_upload || doc.value?.share_upload_only))
 const requireUploaderName = computed(() => Boolean(doc.value?.share_require_uploader_name))
-const allowExport = computed(() => Boolean(doc.value?.share_allow_export) && !uploadOnly.value)
+const allowExport = computed(
+  () => Boolean(doc.value?.share_allow_export) && !uploadOnly.value && !doc.value?.download_blocked_by_tag,
+)
 const shareExpireDate = computed(() => doc.value?.share_expire_date ?? null)
 const sanitizedDescription = computed(() =>
   doc.value?.description ? DOMPurify.sanitize(doc.value.description) : '',

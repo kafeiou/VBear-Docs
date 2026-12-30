@@ -208,7 +208,9 @@
       "rename_error": "File rename failed",
       "allow_download": "Allow file download",
       "allow_download_desc": "If global download is disabled, users with read access can still download files and ZIP of this document when checked",
-      "allow_download_help": "Only the document creator, administrators, or users with tag edit permissions can change this setting"
+      "allow_download_help": "Only the document creator, administrators, or users with tag edit permissions can change this setting",
+      "allow_download_blocked_by_tags": "Locked by download-restricted tag(s): {tags}. Per-document download allowance is overridden (original value preserved).",
+      "allow_download_blocked_by_tag_generic": "Locked by a tag download restriction. Per-document download allowance is overridden (original value preserved)."
     },
     "default": {
       "upload_pending": "Pending...",
@@ -305,7 +307,8 @@
       "error_share_expired": "This share link has expired.",
       "error_limit_reached": "The maximum number of files for this share link has been reached.",
       "error_quota_reached": "The document owner storage quota has been reached.",
-      "error_upload_not_allowed": "Uploading is not enabled for this share link."
+      "error_upload_not_allowed": "Uploading is not enabled for this share link.",
+      "export_disabled_by_tag_block": "Disabled because this document belongs to a download-restricted tag (online preview remains available)."
     },
     "page_size_50": "50 per page",
     "page_size_100": "100 per page"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Direct Permissions for This Tag",
       "restore_inheritance_title": "Confirm Restoring Permission Inheritance",
       "restore_inheritance_confirm": "Re-enabling inheritance will clear all local custom permissions on this tag and revert control to ancestor tags. Are you sure you want to restore inheritance?",
-      "description": "Description"
+      "description": "Description",
+      "block_download": "Disable file downloads (includes subtags)",
+      "block_download_help": "Blocks file downloads, exports, share downloads, and OnlyOffice editing for documents under this tag and inheriting subtags (exempt: administrators, tag_editor, document creator, file uploader).",
+      "block_download_inherited_from": "Inherited download restriction from parent tag \"{tag}\".",
+      "block_download_inherited_generic": "Inherited download restriction from an ancestor tag.",
+      "block_download_admin_only": "Only administrators or tag_editor members can change download restrictions or relocate/delete download-restricted tags."
     },
     "expand_files": "Expand files",
     "collapse_files": "Collapse files",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Add this tag",
       "confirm_doc_move_or_add": "Document \"{doc}\" was dragged from \"{from}\" to \"{to}\". Would you like to move it to this tag (removing the old tag) or add this tag as well?",
       "btn_move_tag": "Move to this tag",
-      "confirm_doc_public_to_personal": "Document \"{doc}\" was dragged from shared tag \"{from}\" to \"{to}\". To prevent colleagues from losing access, it will only be added to your Personal Space while keeping \"{from}\"."
+      "confirm_doc_public_to_personal": "Document \"{doc}\" was dragged from shared tag \"{from}\" to \"{to}\". To prevent colleagues from losing access, it will only be added to your Personal Space while keeping \"{from}\".",
+      "confirm_doc_add_only_block_download": "\"{doc}\" is under download-restricted tag \"{from}\", so it can only be additionally tagged with \"{to}\" without removing \"{from}\"."
     },
     "no_matching_tags": "No matching tags found.",
     "expand_branch": "Expand branch",
@@ -1852,7 +1861,10 @@
     "not_available": "This plugin is not installed or currently disabled."
   },
   "error": {
-    "ProtectedPluginTag": "This tag is protected by an installed plugin and cannot be deleted until the plugin is uninstalled."
+    "ProtectedPluginTag": "This tag is protected by an installed plugin and cannot be deleted until the plugin is uninstalled.",
+    "BlockDownloadTagManageForbidden": "Only administrators or tag_editor members can modify download restrictions or relocate/delete a download-restricted tag.",
+    "BlockDownloadTagDetachForbidden": "Only administrators, tag_editor members, or the document creator can remove a download-restricted tag from a document.",
+    "BlockDownloadShareExportForbidden": "Share export/download cannot be enabled for documents under a download-restricted tag."
   },
   "maintenance": {
     "reindex_title": "Search Index Rebuild in Progress",

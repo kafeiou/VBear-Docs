@@ -208,7 +208,9 @@
       "rename_error": "檔案異動失敗",
       "allow_download": "允許檔案下載",
       "allow_download_desc": "若系統開啟全域禁止下載，勾選後具讀取權限者仍可下載此文件之檔案與 ZIP",
-      "allow_download_help": "僅文件建立者、管理員或具標籤編輯權限者可變更此設定"
+      "allow_download_help": "僅文件建立者、管理員或具標籤編輯權限者可變更此設定",
+      "allow_download_blocked_by_tags": "受禁止下載標籤「{tags}」硬鎖限制，單檔允許下載暫不生效（原設定值已保留）。",
+      "allow_download_blocked_by_tag_generic": "此文件受標籤禁止下載規則限制，單檔允許下載暫不生效（原設定值已保留）。"
     },
     "default": {
       "upload_pending": "等待中...",
@@ -305,7 +307,8 @@
       "error_share_expired": "此分享連結已過期。",
       "error_limit_reached": "此分享連結已達檔案數上限。",
       "error_quota_reached": "文件擁有者的儲存空間配額已滿，無法繼續上傳。",
-      "error_upload_not_allowed": "此分享連結未開放上傳功能。"
+      "error_upload_not_allowed": "此分享連結未開放上傳功能。",
+      "export_disabled_by_tag_block": "此文件受標籤禁止下載限制，分享連結無法啟用匯出／下載（仍可線上預覽）。"
     },
     "page_size_50": "每頁50列",
     "page_size_100": "每頁100列"
@@ -466,7 +469,12 @@
       "direct_acls_title": "本標籤專屬權限",
       "restore_inheritance_title": "確認恢復權限繼承",
       "restore_inheritance_confirm": "重新啟用繼承將會清除本層目前的所有自訂權限，改由上層標籤完全接管。是否確定要恢復繼承？",
-      "description": "說明"
+      "description": "說明",
+      "block_download": "禁止下載（含以下子標籤）",
+      "block_download_help": "開啟後，此標籤及未中斷繼承之子孫標籤底下的文件一律禁止下載、匯出、外部分享下載與 OnlyOffice 線上編輯（豁免：管理者、tag_editor、文件建立者與檔案上傳者本人）。",
+      "block_download_inherited_from": "已承襲上層標籤「{tag}」的禁止下載限制。",
+      "block_download_inherited_generic": "已承襲上層標籤的禁止下載限制。",
+      "block_download_admin_only": "僅管理者或 tag_editor 群組可變更禁止下載設定，或對受限標籤執行中斷繼承、移動與刪除。"
     },
     "expand_files": "展開檔案",
     "collapse_files": "收合檔案",
@@ -526,7 +534,8 @@
       "btn_add_tag": "加掛此標籤",
       "confirm_doc_move_or_add": "已將文件「{doc}」從「{from}」拖曳至「{to}」。請問要將文件搬移至此標籤（移除原標籤），還是保留原標籤並同時加掛此標籤？",
       "btn_move_tag": "搬移至此標籤",
-      "confirm_doc_public_to_personal": "已將公共文件「{doc}」從「{from}」拖曳至「{to}」。為避免同事失去存取權限，僅會將此文件加掛至個人空間並保留原公共標籤「{from}」。"
+      "confirm_doc_public_to_personal": "已將公共文件「{doc}」從「{from}」拖曳至「{to}」。為避免同事失去存取權限，僅會將此文件加掛至個人空間並保留原公共標籤「{from}」。",
+      "confirm_doc_add_only_block_download": "文件「{doc}」受禁止下載標籤「{from}」保護，僅可加掛至「{to}」，不可移出「{from}」。"
     },
     "no_matching_tags": "找不到符合的標籤。",
     "expand_branch": "展開此標籤",
@@ -1852,7 +1861,10 @@
     "not_available": "此外掛尚未安裝或目前處於停用狀態。"
   },
   "error": {
-    "ProtectedPluginTag": "此標籤受已安裝的外掛保護鎖定，必須先解除安裝該外掛才可刪除。"
+    "ProtectedPluginTag": "此標籤受已安裝的外掛保護鎖定，必須先解除安裝該外掛才可刪除。",
+    "BlockDownloadTagManageForbidden": "僅管理者或 tag_editor 群組可修改禁止下載設定，或中斷繼承、移動、刪除受限標籤。",
+    "BlockDownloadTagDetachForbidden": "僅管理者、tag_editor 群組或文件建立者可將文件移出禁止下載標籤。",
+    "BlockDownloadShareExportForbidden": "受禁止下載標籤限制的文件，無法於分享連結啟用匯出／下載功能。"
   },
   "maintenance": {
     "reindex_title": "系統正在重建索引中",

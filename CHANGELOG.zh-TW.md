@@ -9,6 +9,10 @@
 ## [v4.0.0-SNAPSHOT]
 
 ### 新增與優化 (Added & Improved)
+- **標籤層級禁止下載硬鎖（`block_download`）、集中式 `DownloadPolicyService` 與四道反繞過防線（`dbupdate-073-0.sql`、`Tag.java`、`TagDto.java`、`TagDao.java`、`DownloadPolicyService.java`、`TagReportService.java`、`TagZipExportService.java`、`TagResource.java`、`DocumentResource.java`、`FileResource.java`、`ShareResource.java`、`OnlyOfficeResource.java`、`format.ts`、`TagEditView.vue`、`DocumentEditView.vue`、`DocumentViewContent.vue`、`ShareSettingsFields.vue`、`DocumentView.vue`、`DocumentViewPermissions.vue`、`ShareView.vue`、`TagAdminLayout.vue`、`TestTagBlockDownload.java`、`format.spec.ts`、16 國語系）**：
+  - **標籤硬鎖與 `inherit_acl` 中斷繼承邊界（DB v73，`TAG_BLOCK_DOWNLOAD_B`，Deny-Wins）**：公共標籤新增「禁止下載（含以下子標籤）」開關，未中斷繼承之子孫標籤自動承襲（遇 `inherit_acl = false` 同步中斷並重新起算，個人空間標籤強制排除）；只要文件所屬任一公共標籤有效禁止下載，即壓過全域開放下載與單筆 `doc.allow_download = true`，阻擋單檔下載、ZIP、`POST /file/zip`、文件 PDF 匯出與標籤整包 ZIP 匯出（保留線上預覽、工作流程簽核單 PDF 匯出，且未受限文件 100% 沿用既有規則）。
+  - **統一 `DownloadPolicyService` 與 OnlyOffice 嚴格唯讀檢視**：將後端 6 處下載判定統一收斂至 `DownloadPolicyService`，一致豁免 `ADMIN`、`tag_editor` 群組、文件建立者及檔案上傳者本人；受限標籤下非豁免角色開啟 OnlyOffice 強制鎖定為唯讀檢視（`edit=false, download=false, print=false, copy=false`，PDF 禁止線上編輯）。
+  - **四道後端反繞過與 CWE-200 隱私防洩漏**：僅 `ADMIN` 與 `tag_editor` 可開關 `block_download` 及對受限標籤執行中斷繼承／移動／刪除（`403 BlockDownloadTagManageForbidden`）；非豁免 `WRITE` 協作者不得透過編輯或拖曳拔除受限標籤（`403 BlockDownloadTagDetachForbidden`，拖曳強制僅加掛）；建立／更新分享連結禁止啟用 `allow_export=true`（`403 BlockDownloadShareExportForbidden`）且既有分享連結同步即時阻擋下載；前端標籤與文件受限提示嚴格過濾僅顯示檢視者可見之標籤名稱，絕不外洩無權限祖先名稱。
 - **刪除文件／附件關聯標籤與回收桶歸屬提醒＋「標籤設定／文件設定」16 國語系分頁調整（`FileResource.java`、`app.ts`、`DocumentView.vue`、`DocumentViewContent.vue`、`TestFileResource.java`、16 國語系）**：
   - 將刪除文件確認升級為結構化防呆對話框：僅依後端權限過濾後的 `doc.tags` 顯示目前操作者自己可見的關聯標籤晶片（個人空間根標籤同步呈現屋子圖示與多語系「個人空間」，絕不外洩他人個人空間或無權限機密標籤），並依未貼標籤／單一標籤／多重標籤分級強化警示，提醒若僅想自特定標籤移出請改至「**標籤設定**」移除即可。
   - 於刪除文件（`DocumentView.vue`）與刪除單一附件檔案（`DocumentViewContent.vue`）同步加入即時 `file_delete` 模式與回收桶歸屬說明：系統為永久刪除模式時顯示紅色不可還原警示；系統為回收桶模式時，本人刪自己項目不額外干擾，非建立者刪除他人文件／檔案時明確提示將移至建立者「`{creator}`」（或檔案上傳者與文件建立者）的回收桶；後端 `GET /api/file/list` 僅對已登入非訪客請求補回傳檔案上傳者 `creator`，匿名公開分享頁嚴格不回傳。

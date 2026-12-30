@@ -208,7 +208,9 @@
       "rename_error": "Преименовање датотеке није успело",
       "allow_download": "Дозволи преузимање датотека",
       "allow_download_desc": "Када је глобално преузимање онемогућено, корисници са правом читања и даље могу преузети датотеке и ZIP овог документа ако је ова опција означена",
-      "allow_download_help": "Само аутор документа, администратори или корисници са правом уређивања ознака могу променити ово подешавање"
+      "allow_download_help": "Само аутор документа, администратори или корисници са правом уређивања ознака могу променити ово подешавање",
+      "allow_download_blocked_by_tags": "Zaključano oznakama sa zabranom preuzimanja: {tags}. Pojedinačna dozvola preuzimanja je privremeno nevažeća (originalna vrednost je sačuvana).",
+      "allow_download_blocked_by_tag_generic": "Zaključano pravilom zabrane preuzimanja oznake. Pojedinačna dozvola je privremeno nevažeća (originalna vrednost je sačuvana)."
     },
     "default": {
       "upload_pending": "На чекању...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Ova veza za deljenje je istekla.",
       "error_limit_reached": "Dostignut je maksimalan broj datoteka za ovu vezu.",
       "error_quota_reached": "Kvota skladišta vlasnika dokumenta je popunjena.",
-      "error_upload_not_allowed": "Otpremanje nije omogućeno za ovu vezu deljenja."
+      "error_upload_not_allowed": "Otpremanje nije omogućeno za ovu vezu deljenja.",
+      "export_disabled_by_tag_block": "Onemogućeno jer dokument pripada oznaci sa zabranom preuzimanja (onlajn pregled ostaje dostupan)."
     },
     "page_size_50": "50 по страници",
     "page_size_100": "100 по страници"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Директне дозволе за ову ознаку",
       "restore_inheritance_title": "Потврда враћања наслеђивања дозвола",
       "restore_inheritance_confirm": "Поновно омогућавање наслеђивања обрисаће све локалне прилагођене дозволе на овој ознаци и вратити контролу надређеним ознакама. Да ли сте сигурни да желите да вратите наслеђивање?",
-      "description": "Опис"
+      "description": "Опис",
+      "block_download": "Zabrani preuzimanje (uključuje podoznake)",
+      "block_download_help": "Blokira preuzimanje fajlova, izvoz, preuzimanje putem deljenih linkova i OnlyOffice uređivanje za dokumente pod ovom oznakom i podoznakama koje nasleđuju (izuzeci: administratori, tag_editor, kreator dokumenta, autor fajla).",
+      "block_download_inherited_from": "Zabrana preuzimanja nasleđena od nadređene oznake „{tag}“.",
+      "block_download_inherited_generic": "Zabrana preuzimanja nasleđena od nadređene oznake.",
+      "block_download_admin_only": "Samo administratori ili članovi tag_editor mogu menjati zabranu preuzimanja ili premeštati/brisati ograničene oznake."
     },
     "expand_files": "Прошири датотеке",
     "collapse_files": "Скупи датотеке",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Додај ову ознаку",
       "confirm_doc_move_or_add": "Документ „{doc}“ је превучен из „{from}“ у „{to}“. Желите ли да га преместите (уклоните стару ознаку) или да додате и ову ознаку?",
       "btn_move_tag": "Премести у ову ознаку",
-      "confirm_doc_public_to_personal": "Документ „{doc}“ је превучен са заједничке ознаке „{from}“ у „{to}“. Да колеге не би изгубиле приступ, биће само додат у ваш Лични простор уз задржавање ознаке „{from}“."
+      "confirm_doc_public_to_personal": "Документ „{doc}“ је превучен са заједничке ознаке „{from}“ у „{to}“. Да колеге не би изгубиле приступ, биће само додат у ваш Лични простор уз задржавање ознаке „{from}“.",
+      "confirm_doc_add_only_block_download": "Dokument „{doc}“ je pod oznakom sa zabranom preuzimanja „{from}“, pa se može samo dodatno dodeliti „{to}“ bez uklanjanja „{from}“."
     },
     "no_matching_tags": "Нису пронађене одговарајуће ознаке.",
     "expand_branch": "Прошири грану",
@@ -1852,7 +1861,10 @@
     "not_available": "Овај додатак није инсталиран или је тренутно онемогућен."
   },
   "error": {
-    "ProtectedPluginTag": "Ова ознака је заштићена инсталираним додатком и не може се обрисати док се додатак не деинсталира."
+    "ProtectedPluginTag": "Ова ознака је заштићена инсталираним додатком и не може се обрисати док се додатак не деинсталира.",
+    "BlockDownloadTagManageForbidden": "Samo administratori ili članovi tag_editor mogu menjati zabranu preuzimanja ili premeštati/brisati ograničene oznake.",
+    "BlockDownloadTagDetachForbidden": "Samo administratori, tag_editor ili kreator dokumenta mogu ukloniti oznaku sa zabranom preuzimanja.",
+    "BlockDownloadShareExportForbidden": "Izvoz/preuzimanje na deljenim linkovima ne može biti omogućeno za dokumente pod oznakom sa zabranom preuzimanja."
   },
   "maintenance": {
     "reindex_title": "Поновно креирање индекса претраге",

@@ -75,9 +75,13 @@ public class TagResource extends BaseResource {
 
         // Extract tag IDs and build parent lookup for personal-space ancestry calculation
         Set<String> tagIdSet = Sets.newHashSet();
+        Set<String> readableTagIdSet = Sets.newHashSet();
         java.util.Map<String, TagDto> tagById = new java.util.HashMap<>();
         for (TagDto tagDto : tagDtoList) {
             tagIdSet.add(tagDto.getId());
+            if (!tagDto.isContainer()) {
+                readableTagIdSet.add(tagDto.getId());
+            }
             tagById.put(tagDto.getId(), tagDto);
         }
 
@@ -134,10 +138,20 @@ public class TagResource extends BaseResource {
                     .add("inherit_acl", tagDto.isInheritAcl())
                     .add("hidden", tagDto.isHidden())
                     .add("effective_hidden", tagDto.isEffectiveHidden())
+                    .add("block_download", !tagDto.isContainer() && tagDto.isBlockDownload())
+                    .add("effective_block_download", !tagDto.isContainer() && tagDto.isEffectiveBlockDownload())
                     .add("is_container", tagDto.isContainer())
                     .add("personal_root", tagDto.isPersonalRoot())
                     .add("is_personal", isPersonal)
                     .add("writable", writable);
+            if (!tagDto.isContainer()
+                    && tagDto.isEffectiveBlockDownload()
+                    && tagDto.getBlockDownloadSourceTagId() != null
+                    && !tagDto.getId().equals(tagDto.getBlockDownloadSourceTagId())
+                    && readableTagIdSet.contains(tagDto.getBlockDownloadSourceTagId())
+                    && tagDto.getBlockDownloadSourceTagName() != null) {
+                item.add("block_download_inherited_from", tagDto.getBlockDownloadSourceTagName());
+            }
             if (tagDto.getOrder() != null) {
                 item.add("order", tagDto.getOrder());
             }
@@ -232,11 +246,21 @@ public class TagResource extends BaseResource {
                 .add("inherit_acl", tagDto.isInheritAcl())
                 .add("hidden", tagDto.isHidden())
                 .add("effective_hidden", tagDto.isEffectiveHidden())
+                .add("block_download", tagDto.isBlockDownload())
+                .add("effective_block_download", tagDto.isEffectiveBlockDownload())
+                .add("can_manage_block_download", canManageTags())
                 .add("plugin_protected", pluginProtected)
                 .add("plugin_in_use", pluginRef.isPresent())
                 .add("is_container", tagDto.isContainer())
                 .add("personal_root", tagDto.isPersonalRoot())
                 .add("is_personal", tagDto.isPersonalRoot() || tagDao.isPersonalTag(id));
+        if (tagDto.isEffectiveBlockDownload()
+                && tagDto.getBlockDownloadSourceTagId() != null
+                && !tagDto.getId().equals(tagDto.getBlockDownloadSourceTagId())
+                && tagDto.getBlockDownloadSourceTagName() != null
+                && new AclDao().checkPermission(tagDto.getBlockDownloadSourceTagId(), PermType.READ, getTargetIdList(null))) {
+            tag.add("block_download_inherited_from", tagDto.getBlockDownloadSourceTagName());
+        }
         if (pluginRef.isPresent()) {
             tag.add("plugin_ref_reason", pluginRef.get());
         }
@@ -322,7 +346,8 @@ public class TagResource extends BaseResource {
             @FormParam("parent") String parentId,
             @FormParam("order") Integer order,
             @FormParam("inherit_acl") Boolean inheritAcl,
-            @FormParam("hidden") Boolean hidden) {
+            @FormParam("hidden") Boolean hidden,
+            @FormParam("block_download") Boolean blockDownload) {
         if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
             throw new ForbiddenClientException();
         }
@@ -349,6 +374,7 @@ public class TagResource extends BaseResource {
 
         boolean effectiveInheritAcl;
         boolean effectiveHidden;
+        boolean effectiveBlockDownload;
         if (personalRootOfParent != null) {
             if (!com.sismics.docs.core.util.ConfigUtil.isPersonalTagSpaceEnabled()) {
                 throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
@@ -366,12 +392,16 @@ public class TagResource extends BaseResource {
                                 .build())
                         .build());
             }
+            if (Boolean.TRUE.equals(blockDownload)) {
+                throw new ClientException("PersonalTagPrivacyLocked", "Personal subtags cannot enable download blocking");
+            }
             if (tagDao.getDepth(parentId) + 1 > TagDao.MAX_TAG_DEPTH) {
                 throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
             }
             // Personal subtags are always private & inherit owner-only ACL
             effectiveInheritAcl = true;
             effectiveHidden = false;
+            effectiveBlockDownload = false;
         } else {
             if (!canManageTags()) {
                 throw new WebApplicationException(Response.status(Response.Status.FORBIDDEN)
@@ -386,6 +416,7 @@ public class TagResource extends BaseResource {
             }
             effectiveInheritAcl = inheritAcl != null ? inheritAcl : true;
             effectiveHidden = hidden != null && hidden;
+            effectiveBlockDownload = Boolean.TRUE.equals(blockDownload);
         }
 
         // Create the tag
@@ -397,6 +428,7 @@ public class TagResource extends BaseResource {
         tag.setParentId(parentId);
         tag.setInheritAcl(effectiveInheritAcl);
         tag.setHidden(effectiveHidden);
+        tag.setBlockDownload(effectiveBlockDownload);
         tag.setPersonalRoot(false);
         if (order != null) {
             tag.setOrder(order);
@@ -459,7 +491,8 @@ public class TagResource extends BaseResource {
             @FormParam("parent") String parentId,
             @FormParam("order") Integer order,
             @FormParam("inherit_acl") Boolean inheritAcl,
-            @FormParam("hidden") Boolean hidden) {
+            @FormParam("hidden") Boolean hidden,
+            @FormParam("block_download") Boolean blockDownload) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -478,30 +511,35 @@ public class TagResource extends BaseResource {
             throw new NotFoundException();
         }
         
-        // Check the parent
+        // Load the tag first
         TagDao tagDao = new TagDao();
+        Tag tag = tagDao.getById(id);
+        if (tag == null || tag.getDeleteDate() != null) {
+            throw new NotFoundException();
+        }
+
+        // Check the parent (only require READ on parent when changing to a new parent)
         if (StringUtils.isEmpty(parentId)) {
             parentId = null;
-        } else {
+        } else if (!parentId.equals(tag.getParentId())) {
             if (!aclDao.checkPermission(parentId, PermType.READ, getTargetIdList(null))) {
                 throw new ClientException("ParentNotFound", MessageFormat.format("Parent not found: {0}", parentId));
             }
 
             String parentTagId = parentId;
-            do {
+            Set<String> visited = new HashSet<>();
+            while (parentTagId != null && visited.add(parentTagId)) {
                 Tag parentTag = tagDao.getById(parentTagId);
-                parentTagId = parentTag.getParentId();
+                if (parentTag == null) {
+                    break;
+                }
                 if (parentTag.getId().equals(id)) {
                     throw new ClientException("CircularReference", "Circular reference in parent tag");
                 }
-            } while (parentTagId != null);
+                parentTagId = parentTag.getParentId();
+            }
         }
 
-        // Update the tag
-        Tag tag = tagDao.getById(id);
-        if (tag == null || tag.getDeleteDate() != null) {
-            throw new NotFoundException();
-        }
         Tag existingPersonalRoot = tagDao.getPersonalRootOf(id);
         boolean isPersonalTag = existingPersonalRoot != null;
 
@@ -512,8 +550,8 @@ public class TagResource extends BaseResource {
             if (parentId != null) {
                 throw new ClientException("PersonalRootTagProtected", "Cannot move personal space root tag");
             }
-            if (Boolean.TRUE.equals(hidden) || Boolean.FALSE.equals(inheritAcl)) {
-                throw new ClientException("PersonalRootTagProtected", "Cannot change visibility or ACL inheritance of personal space root tag");
+            if (Boolean.TRUE.equals(hidden) || Boolean.FALSE.equals(inheritAcl) || Boolean.TRUE.equals(blockDownload)) {
+                throw new ClientException("PersonalRootTagProtected", "Cannot change visibility, download restriction, or ACL inheritance of personal space root tag");
             }
         } else if (isPersonalTag) {
             if (parentId == null) {
@@ -523,17 +561,27 @@ public class TagResource extends BaseResource {
             if (targetPersonalRoot == null || !targetPersonalRoot.getId().equals(existingPersonalRoot.getId())) {
                 throw new ClientException("PersonalTagBoundaryViolation", "Personal subtags cannot be moved outside their personal space");
             }
-            if (Boolean.TRUE.equals(hidden) || Boolean.FALSE.equals(inheritAcl)) {
-                throw new ClientException("PersonalTagPrivacyLocked", "Personal subtags cannot be hidden or break privacy inheritance");
+            if (Boolean.TRUE.equals(hidden) || Boolean.FALSE.equals(inheritAcl) || Boolean.TRUE.equals(blockDownload)) {
+                throw new ClientException("PersonalTagPrivacyLocked", "Personal subtags cannot be hidden, block downloads, or break privacy inheritance");
             }
             if (tagDao.getDepth(parentId) + tagDao.getMaxSubtreeDepth(id) > TagDao.MAX_TAG_DEPTH) {
                 throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
             }
         } else {
+            boolean currentlyEffectivelyBlocked = tagDao.isTagEffectivelyDownloadBlocked(id);
+            boolean parentWillChange = (parentId == null && tag.getParentId() != null)
+                    || (parentId != null && !parentId.equals(tag.getParentId()));
+            boolean blockDownloadChanged = blockDownload != null && blockDownload != tag.isBlockDownload();
+            boolean breakingInheritance = Boolean.FALSE.equals(inheritAcl) && tag.isInheritAcl();
+            if ((blockDownloadChanged || (currentlyEffectivelyBlocked && (breakingInheritance || parentWillChange)))
+                    && !canManageTags()) {
+                throw new ForbiddenClientException("BlockDownloadTagManageForbidden",
+                        "Only administrators or tag_editor members can modify download restrictions or relocate/break inheritance on a download-restricted tag");
+            }
             if (parentId != null && tagDao.isPersonalTag(parentId)) {
                 throw new ClientException("PersonalTagBoundaryViolation", "Public tags cannot be moved into a personal space");
             }
-            if (parentId != null && !parentId.equals(tag.getParentId())
+            if (parentWillChange && parentId != null
                     && tagDao.getDepth(parentId) + tagDao.getMaxSubtreeDepth(id) > TagDao.MAX_TAG_DEPTH) {
                 throw new ClientException("TagDepthLimitExceeded", "Maximum tag nesting depth (5) exceeded");
             }
@@ -558,6 +606,9 @@ public class TagResource extends BaseResource {
         }
         if (hidden != null) {
             tag.setHidden(hidden);
+        }
+        if (blockDownload != null && !tag.isPersonalRoot() && !isPersonalTag) {
+            tag.setBlockDownload(blockDownload);
         }
         // Handle parent change and order
         boolean parentChanged = (parentId == null && tag.getParentId() != null)
@@ -644,6 +695,11 @@ public class TagResource extends BaseResource {
         AclDao aclDao = new AclDao();
         if (!aclDao.checkPermission(id, PermType.WRITE, getTargetIdList(null))) {
             throw new NotFoundException();
+        }
+
+        if (new TagDao().isTagEffectivelyDownloadBlocked(id) && !canManageTags()) {
+            throw new ForbiddenClientException("BlockDownloadTagManageForbidden",
+                    "Only administrators or tag_editor members can delete a download-restricted tag");
         }
 
         // Delete the tag
@@ -922,7 +978,7 @@ public class TagResource extends BaseResource {
                 .setUserId(principal.getId())
                 .setExportedBy(principal.getName())
                 .setTargetIdList(getTargetIdList(null))
-                .setAdminOrPrivileged(hasBaseFunction(BaseFunction.ADMIN));
+                .setAdminOrPrivileged(canManageTags());
 
         TagReportService.ReportData reportData = service.buildReportData(options);
         if (reportData.getFlatTags().isEmpty()) {
@@ -1006,7 +1062,7 @@ public class TagResource extends BaseResource {
                 targetIdList,
                 principal.getId(),
                 principal.getName(),
-                hasBaseFunction(BaseFunction.ADMIN),
+                canManageTags(),
                 includeVersions
         );
         if (plan == null) {

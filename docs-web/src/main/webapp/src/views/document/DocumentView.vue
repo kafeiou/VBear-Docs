@@ -668,7 +668,11 @@ function confirmDeleteComment(c: CommentItem) {
     >
       <div v-if="!createdShareUrl" class="dialog-stack">
         <p class="dialog-hint">{{ t('document.share.message') }}</p>
-        <ShareSettingsFields :model-value="shareForm" :current-file-count="fileCount" />
+        <ShareSettingsFields
+          :model-value="shareForm"
+          :current-file-count="fileCount"
+          :download-blocked-by-tag="Boolean(doc?.download_blocked_by_tag)"
+        />
         <div class="dialog-footer">
           <Button :label="t('cancel')" severity="secondary" outlined @click="shareDialogOpen = false" />
           <Button

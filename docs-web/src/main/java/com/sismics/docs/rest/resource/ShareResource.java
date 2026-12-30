@@ -158,6 +158,13 @@ public class ShareResource extends BaseResource {
             throw new NotFoundException();
         }
 
+        // Block enabling share export/download when document is under a download-restricted tag
+        if (Boolean.TRUE.equals(allowExport) && !Boolean.TRUE.equals(uploadOnly)
+                && com.sismics.docs.core.util.DownloadPolicyService.isDocumentBlockedByTag(documentId)) {
+            throw new ForbiddenClientException("BlockDownloadShareExportForbidden",
+                    "Share link export/download cannot be enabled for documents under a download-restricted tag");
+        }
+
         // Create the share with normalized flags
         ShareDao shareDao = new ShareDao();
         Share share = new Share();
@@ -234,6 +241,13 @@ public class ShareResource extends BaseResource {
         Share share = shareDao.getActiveById(id);
         if (share == null) {
             throw new ClientException("ShareNotFound", MessageFormat.format("Share not found: {0}", id));
+        }
+
+        boolean effectiveUploadOnly = uploadOnly != null ? uploadOnly : share.isUploadOnly();
+        if (Boolean.TRUE.equals(allowExport) && !effectiveUploadOnly
+                && com.sismics.docs.core.util.DownloadPolicyService.isDocumentBlockedByTag(acl.getSourceId())) {
+            throw new ForbiddenClientException("BlockDownloadShareExportForbidden",
+                    "Share link export/download cannot be enabled for documents under a download-restricted tag");
         }
 
         if (name != null) {

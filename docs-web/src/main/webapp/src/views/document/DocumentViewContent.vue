@@ -93,6 +93,12 @@ const onlyOfficeAvailable = computed(
 )
 
 function canEditInOnlyOffice(file: FileItem): boolean {
+  const isFileExempt =
+    Boolean(props.document.download_exempt) ||
+    Boolean(file.creator && authStore.user?.username && file.creator === authStore.user.username)
+  if (props.document.download_blocked_by_tag && !isFileExempt) {
+    return false
+  }
   return (
     onlyOfficeAvailable.value &&
     Boolean(props.document.writable) &&

@@ -55,6 +55,9 @@ const vocabRights = ref<string[]>([])
 const relationSuggestions = ref<DocumentRelationRef[]>([])
 const relationSearchInput = ref<DocumentRelationRef | string | null>(null)
 const canEditAllowDownload = ref(true)
+const loadedDownloadBlockedByTag = ref(false)
+const loadedBlockingTagNames = ref<string[]>([])
+const loadedBlockedTagIds = ref<string[]>([])
 
 const form = reactive({
   title: '',
@@ -87,6 +90,35 @@ const selectableTags = computed(() =>
       displayName: tag.personal_root ? t('tag.personal_space.name') : tag.name,
     })),
 )
+
+const visibleBlockingTagNames = computed(() => {
+  const names: string[] = []
+  const seen = new Set<string>()
+  for (const tid of form.tagIds) {
+    const match = availableTags.value.find((tg) => tg.id === tid)
+    if (match?.effective_block_download && !match.effective_hidden && match.name && !seen.has(match.name)) {
+      seen.add(match.name)
+      names.push(match.name)
+    }
+  }
+  if (names.length === 0 && loadedDownloadBlockedByTag.value && loadedBlockingTagNames.value.length > 0) {
+    const stillHasLoaded = loadedBlockedTagIds.value.some((id) => form.tagIds.includes(id))
+    if (stillHasLoaded) {
+      return loadedBlockingTagNames.value
+    }
+  }
+  return names
+})
+
+const isDownloadBlockedByTag = computed(() => {
+  if (visibleBlockingTagNames.value.length > 0) return true
+  if (loadedDownloadBlockedByTag.value) {
+    // Still blocked if an invisible/hidden blocking tag exists on the document
+    if (loadedBlockedTagIds.value.length === 0) return true
+    if (loadedBlockedTagIds.value.some((id) => form.tagIds.includes(id))) return true
+  }
+  return false
+})
 
 function mapMetadataRows(items: DocumentMetadataItem[]) {
   return items.map((m) => ({
@@ -143,6 +175,13 @@ async function initForm() {
         canEditAllowDownload.value =
           authStore.isAdmin || authStore.user?.username === doc.creator
       }
+      loadedDownloadBlockedByTag.value = Boolean(doc.download_blocked_by_tag)
+      loadedBlockingTagNames.value = Array.isArray(doc.download_blocking_tag_names)
+        ? doc.download_blocking_tag_names
+        : []
+      loadedBlockedTagIds.value = (doc.tags || [])
+        .filter((tg) => Boolean(tg.effective_block_download))
+        .map((tg) => tg.id)
       showAdditional.value = Boolean(
         form.subject || form.identifier || form.publisher || form.format || form.source
         || form.type || form.coverage || form.rights || form.relations.length > 0,
@@ -165,6 +204,9 @@ async function initForm() {
       form.relations = []
       form.metadata = mapMetadataRows(metaDefs)
       canEditAllowDownload.value = true
+      loadedDownloadBlockedByTag.value = false
+      loadedBlockingTagNames.value = []
+      loadedBlockedTagIds.value = []
 
       const presetTagId = typeof route.query.tagId === 'string' ? route.query.tagId : ''
       if (presetTagId) {
@@ -479,13 +521,27 @@ function cancel() {
             v-model="form.allow_download"
             input-id="docAllowDownload"
             binary
-            :disabled="saving || !canEditAllowDownload"
+            :disabled="saving || !canEditAllowDownload || isDownloadBlockedByTag"
+            data-testid="doc-edit-allow-download-checkbox"
           />
           <div>
             <label for="docAllowDownload" class="allow-dl-label">
               {{ t('document.edit.allow_download_desc') }}
             </label>
             <div class="allow-dl-help">{{ t('document.edit.allow_download_help') }}</div>
+            <div
+              v-if="isDownloadBlockedByTag"
+              class="allow-dl-help"
+              style="color: #d97706; font-weight: 500; margin-top: 4px;"
+              data-testid="doc-edit-block-download-notice"
+            >
+              <i class="pi pi-lock" style="margin-right: 4px;" />
+              {{
+                visibleBlockingTagNames.length > 0
+                  ? t('document.edit.allow_download_blocked_by_tags', { tags: visibleBlockingTagNames.join('、') })
+                  : t('document.edit.allow_download_blocked_by_tag_generic')
+              }}
+            </div>
           </div>
         </div>
       </div>

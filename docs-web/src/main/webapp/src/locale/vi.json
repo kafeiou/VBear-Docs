@@ -208,7 +208,9 @@
       "rename_error": "Đổi tên tập tin thất bại",
       "allow_download": "Cho phép tải xuống tập tin",
       "allow_download_desc": "Khi hệ thống bật chế độ cấm tải xuống toàn cục, người dùng có quyền đọc vẫn có thể tải xuống tập tin và ZIP của tài liệu này nếu được chọn",
-      "allow_download_help": "Chỉ người tạo tài liệu, quản trị viên hoặc người có quyền chỉnh sửa thẻ mới có thể thay đổi cài đặt này"
+      "allow_download_help": "Chỉ người tạo tài liệu, quản trị viên hoặc người có quyền chỉnh sửa thẻ mới có thể thay đổi cài đặt này",
+      "allow_download_blocked_by_tags": "Bị khóa bởi thẻ cấm tải xuống: {tags}. Quyền cho phép tải của từng tài liệu tạm thời không có hiệu lực (giá trị gốc được giữ nguyên).",
+      "allow_download_blocked_by_tag_generic": "Bị khóa bởi quy tắc cấm tải xuống của thẻ. Quyền cho phép tải của từng tài liệu tạm thời không có hiệu lực (giá trị gốc được giữ nguyên)."
     },
     "default": {
       "upload_pending": "Đang chờ...",
@@ -305,7 +307,8 @@
       "error_share_expired": "Liên kết chia sẻ này đã hết hạn.",
       "error_limit_reached": "Liên kết chia sẻ này đã đạt giới hạn số lượng tệp tối đa.",
       "error_quota_reached": "Dung lượng lưu trữ của chủ sở hữu tài liệu đã đầy.",
-      "error_upload_not_allowed": "Liên kết chia sẻ này không cho phép tải tệp lên."
+      "error_upload_not_allowed": "Liên kết chia sẻ này không cho phép tải tệp lên.",
+      "export_disabled_by_tag_block": "Đã tắt vì tài liệu thuộc thẻ cấm tải xuống (vẫn có thể xem trước trực tuyến)."
     },
     "page_size_50": "50 dòng / trang",
     "page_size_100": "100 dòng / trang"
@@ -466,7 +469,12 @@
       "direct_acls_title": "Quyền trực tiếp cho thẻ này",
       "restore_inheritance_title": "Xác nhận khôi phục kế thừa quyền",
       "restore_inheritance_confirm": "Việc bật lại tính năng kế thừa sẽ xóa tất cả các quyền tùy chỉnh cục bộ trên thẻ này và hoàn trả quyền kiểm soát cho các thẻ tổ tiên. Bạn có chắc chắn muốn khôi phục kế thừa?",
-      "description": "Mô tả"
+      "description": "Mô tả",
+      "block_download": "Cấm tải xuống (gồm các thẻ con)",
+      "block_download_help": "Chặn tải tệp, xuất dữ liệu, tải qua liên kết chia sẻ và chỉnh sửa OnlyOffice cho tài liệu thuộc thẻ này và các thẻ con kế thừa (ngoại lệ: quản trị viên, tag_editor, người tạo tài liệu, người tải tệp).",
+      "block_download_inherited_from": "Kế thừa hạn chế cấm tải xuống từ thẻ cha \"{tag}\".",
+      "block_download_inherited_generic": "Kế thừa hạn chế cấm tải xuống từ thẻ cấp trên.",
+      "block_download_admin_only": "Chỉ quản trị viên hoặc nhóm tag_editor mới có thể thay đổi cài đặt cấm tải xuống hoặc ngắt kế thừa/di chuyển/xóa thẻ bị hạn chế."
     },
     "expand_files": "Mở rộng tập tin",
     "collapse_files": "Thu gọn tập tin",
@@ -526,7 +534,8 @@
       "btn_add_tag": "Gắn thẻ này",
       "confirm_doc_move_or_add": "Tài liệu \"{doc}\" đã được kéo từ \"{from}\" sang \"{to}\". Bạn muốn chuyển sang thẻ này (gỡ thẻ cũ) hay gắn thêm thẻ này?",
       "btn_move_tag": "Chuyển sang thẻ này",
-      "confirm_doc_public_to_personal": "Tài liệu \"{doc}\" được kéo từ nhãn dùng chung \"{from}\" vào \"{to}\". Để tránh đồng nghiệp bị mất quyền truy cập, tài liệu sẽ chỉ được gắn thêm vào Không gian cá nhân và giữ nguyên nhãn \"{from}\"."
+      "confirm_doc_public_to_personal": "Tài liệu \"{doc}\" được kéo từ nhãn dùng chung \"{from}\" vào \"{to}\". Để tránh đồng nghiệp bị mất quyền truy cập, tài liệu sẽ chỉ được gắn thêm vào Không gian cá nhân và giữ nguyên nhãn \"{from}\".",
+      "confirm_doc_add_only_block_download": "Tài liệu \"{doc}\" thuộc thẻ cấm tải xuống \"{from}\", chỉ có thể gắn thêm thẻ \"{to}\" mà không gỡ \"{from}\"."
     },
     "no_matching_tags": "Không tìm thấy thẻ phù hợp.",
     "expand_branch": "Mở rộng nhánh này",
@@ -1852,7 +1861,10 @@
     "not_available": "Plugin này chưa được cài đặt hoặc hiện đang bị tắt."
   },
   "error": {
-    "ProtectedPluginTag": "Thẻ này được bảo vệ bởi một plugin đã cài đặt và không thể xóa cho đến khi gỡ cài đặt plugin đó."
+    "ProtectedPluginTag": "Thẻ này được bảo vệ bởi một plugin đã cài đặt và không thể xóa cho đến khi gỡ cài đặt plugin đó.",
+    "BlockDownloadTagManageForbidden": "Chỉ quản trị viên hoặc nhóm tag_editor mới có thể thay đổi cài đặt cấm tải xuống hoặc di chuyển/xóa thẻ bị hạn chế.",
+    "BlockDownloadTagDetachForbidden": "Chỉ quản trị viên, nhóm tag_editor hoặc người tạo tài liệu mới có thể gỡ thẻ cấm tải xuống khỏi tài liệu.",
+    "BlockDownloadShareExportForbidden": "Không thể bật xuất/tải xuống trên liên kết chia sẻ cho tài liệu thuộc thẻ cấm tải xuống."
   },
   "maintenance": {
     "reindex_title": "Đang xây dựng lại chỉ mục tìm kiếm",
