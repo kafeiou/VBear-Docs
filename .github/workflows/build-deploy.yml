@@ -59,3 +59,4 @@ jobs:
             docs-web/target/docs-web-*.war
             docs-web/target/docs-web-*-file-importer.jar
             docs-web/target/docs-web-*-moodle-exporter.jar
+            docs-web/target/docs-web-*-vbear-tray.jar

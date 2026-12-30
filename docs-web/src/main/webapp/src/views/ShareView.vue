@@ -358,9 +358,9 @@ async function startSequentialUpload() {
   <div class="share-page" data-testid="share-view">
     <header class="share-header">
       <div class="share-brand">
-        <img :src="'api/theme/image/logo?v=3.03'" alt="Logo" class="share-logo" />
+        <img :src="'api/theme/image/logo?v=4.0.0'" alt="Logo" class="share-logo" />
         <span class="brand-wordmark">
-          <span class="brand-formosa">Formosa</span><span class="brand-bear">Bear</span><span class="brand-v">V</span>
+          <span class="brand-v">V</span><span class="brand-bear">Bear</span>
         </span>
       </div>
       <div class="share-header-actions">
@@ -951,17 +951,13 @@ async function startSequentialUpload() {
   font-size: 1.05rem;
 }
 
-.brand-formosa {
-  color: #0284c7;
-}
-
 .brand-bear {
   color: var(--fbv-text-color);
 }
 
 .brand-v {
   display: inline-block;
-  margin-left: 2px;
+  margin-right: 3px;
   padding: 0 5px;
   border-radius: 4px;
   background: #f59e0b;

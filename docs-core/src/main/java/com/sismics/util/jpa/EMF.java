@@ -202,16 +202,18 @@ public final class EMF {
         return props;
     }
 
-    private static Properties buildBootstrapMigrationProperties(Properties baseProps) {
+    static Properties buildBootstrapMigrationProperties(Properties baseProps) {
         Properties props = new Properties();
         props.putAll(baseProps);
         props.remove("hibernate.connection.provider_class");
         props.put("hibernate.connection.initial_pool_size", "1");
         props.put("hibernate.connection.pool_size", "1");
         props.put("hibernate.connection.pool_validation_interval", "5");
+        props.put("hibernate.connection.autocommit", "false");
         props.put("hibernate.hikari.poolName", "VBear-BootstrapPool");
         props.put("hibernate.hikari.maximumPoolSize", "1");
         props.put("hibernate.hikari.minimumIdle", "1");
+        props.put("hibernate.hikari.autoCommit", "false");
         return props;
     }
 

@@ -54,6 +54,11 @@ abstract class DbOpenHelper {
         formatter = (sqlStatementLogger.isFormat() ? FormatStyle.DDL : FormatStyle.NONE).getFormatter();
     }
 
+    DbOpenHelper(JdbcConnectionAccess jdbcConnectionAccess, Formatter formatter) {
+        this.jdbcConnectionAccess = jdbcConnectionAccess;
+        this.formatter = formatter != null ? formatter : FormatStyle.NONE.getFormatter();
+    }
+
     public void open() {
         log.info("Opening database and executing incremental updates");
 
@@ -64,6 +69,12 @@ abstract class DbOpenHelper {
         try {
             try {
                 connection = jdbcConnectionAccess.obtainConnection();
+                // HikariCP defaults to autoCommit=true, whereas PostgreSQL JDBC throws
+                // "Cannot commit when autoCommit is enabled" on explicit commit()/rollback().
+                // Always switch the migration connection to transactional mode before probing or running DDL.
+                if (connection.getAutoCommit()) {
+                    connection.setAutoCommit(false);
+                }
             } catch (SQLException sqle) {
                 exceptions.add(sqle);
                 log.error("Unable to get database metadata", sqle);
@@ -75,10 +86,11 @@ abstract class DbOpenHelper {
             boolean probeFailed = false;
             try {
                 stmt = connection.createStatement();
-                ResultSet result = stmt.executeQuery("select c.CFG_VALUE_C from T_CONFIG c where c.CFG_ID_C='DB_VERSION'");
-                if (result.next()) {
-                    String oldVersionStr = result.getString(1);
-                    oldVersion = Integer.parseInt(oldVersionStr);
+                try (ResultSet result = stmt.executeQuery("select c.CFG_VALUE_C from T_CONFIG c where c.CFG_ID_C='DB_VERSION'")) {
+                    if (result.next()) {
+                        String oldVersionStr = result.getString(1);
+                        oldVersion = Integer.parseInt(oldVersionStr);
+                    }
                 }
             } catch (Exception e) {
                 probeFailed = true;
@@ -89,12 +101,9 @@ abstract class DbOpenHelper {
                 }
             } finally {
                 if (probeFailed) {
-                    try {
-                        connection.rollback();
-                    } catch (SQLException ignored) {
-                    }
+                    rollbackQuietly(connection);
                 } else {
-                    connection.commit();
+                    commitIfTransactional(connection);
                 }
                 if (stmt != null) {
                     stmt.close();
@@ -107,7 +116,7 @@ abstract class DbOpenHelper {
                 // Execute creation script
                 log.info("Executing initial schema creation script");
                 onCreate();
-                connection.commit();
+                commitIfTransactional(connection);
                 oldVersion = 0;
             }
 
@@ -116,17 +125,12 @@ abstract class DbOpenHelper {
             Integer currentVersion = Integer.parseInt(configBundle.getString("db.version"));
             log.info(MessageFormat.format("Found database version {0}, new version is {1}, executing database incremental update scripts", oldVersion, currentVersion));
             onUpgrade(oldVersion, currentVersion);
-            connection.commit();
+            commitIfTransactional(connection);
             log.info("Database upgrade complete");
         } catch (Exception e) {
             exceptions.add(e);
             log.error("Unable to complete schema update", e);
-            if (connection != null) {
-                try {
-                    connection.rollback();
-                } catch (SQLException ignored) {
-                }
-            }
+            rollbackQuietly(connection);
         } finally {
             try {
                 if (stmt != null) {
@@ -140,6 +144,24 @@ abstract class DbOpenHelper {
                 exceptions.add(e);
                 log.error("Unable to close connection", e);
             }
+        }
+    }
+
+    private static void commitIfTransactional(Connection connection) throws SQLException {
+        if (connection != null && !connection.getAutoCommit()) {
+            connection.commit();
+        }
+    }
+
+    private static void rollbackQuietly(Connection connection) {
+        if (connection == null) {
+            return;
+        }
+        try {
+            if (!connection.getAutoCommit()) {
+                connection.rollback();
+            }
+        } catch (SQLException ignored) {
         }
     }
 

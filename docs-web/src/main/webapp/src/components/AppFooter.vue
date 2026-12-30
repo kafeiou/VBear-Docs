@@ -67,7 +67,7 @@ onUnmounted(() => {
         rel="noopener noreferrer"
         class="fbv-version-link"
       >
-        v{{ appStore.info?.current_version || '3.03-SNAPSHOT' }}
+        {{ appStore.info?.current_version ? `v${appStore.info.current_version}` : 'VBear Docs' }}
       </a>
     </div>
   </footer>

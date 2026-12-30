@@ -427,11 +427,11 @@ async function handleRevertImpersonation() {
 
 <template>
   <div class="app-shell">
-    <!-- Top Navigation Bar (Aligned 1:1 with FormosaBearV Layout) -->
+    <!-- Top Navigation Bar (VBear Layout) -->
     <header class="app-navbar" :class="{ 'mobile-open': mobileNavOpen }">
       <div class="nav-left">
         <RouterLink to="/tagadmin" class="nav-brand" data-testid="nav-brand">
-          <img :src="'api/theme/image/logo?v=3.03'" alt="Logo" class="nav-logo" />
+          <img :src="'api/theme/image/logo?v=4.0.0'" alt="Logo" class="nav-logo" />
           <span v-if="isDefaultBrand" class="nav-brand-wordmark">
             <span class="brand-v-badge">V</span><span class="brand-bear">Bear</span>
           </span>
