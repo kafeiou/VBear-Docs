@@ -33,18 +33,18 @@ password : Demo@2026
 ## 核心功能特色
 
 - **現代化架構與跨平台免安裝部署**：基於 Java 25 (LTS)、Eclipse Jetty 12 與 Vue 3 + PrimeVue 4 + Vite 7 + TypeScript 現代化前端（支援深淺雙主題與完全離線運作）打造，支援標準 WAR、Docker 容器化與免安裝可攜綠色版（Portable Edition）即開即用。
-- **多格式文件與 Office 線上互動預覽**：支援圖片、影片、PDF、ODT、DOCX、PPTX、Markdown、HTML 與純文字檔案，整合線上互動預覽、動態防洩漏浮水印覆蓋層與內建中日韓 (Pan-CJK) 字型渲染。
+- **多格式文件與 Office 線上互動預覽**：支援圖片、影片、PDF、新舊版 Office 文件（`.doc`／`.docx`／`.xls`／`.xlsx`／`.ppt`／`.pptx`／`.odt`／`.ods`／`.odp`）、Markdown、HTML 與純文字檔案，整合純 Java 本機轉檔（啟用 OnlyOffice 時亦支援高還原 PDF 預覽）、動態防洩漏浮水印覆蓋層與內建中日韓 (Pan-CJK) 字型渲染。
 - **選配 OnlyOffice 線上編輯**：可串接 OnlyOffice Document Server（同機 Docker Compose profile 或外部主機，支援自簽 HTTPS），於瀏覽器線上編輯 Word／Excel／PowerPoint／PDF，並支援可編輯類型開關、多人共編與顯式儲存進版（詳見 [ONLYOFFICE_GUIDE.zh-TW.md](ONLYOFFICE_GUIDE.zh-TW.md)）。
 - **線上檔案版本差異比對 (File Version Diff)**：內建零外部依賴的同檔案版本比對能力，支援 Word、Excel（多工作表）、純文字與 PDF，可由管理員控管開關與檔案類別、限具文件編輯（`WRITE`）權限者使用，並連動全域禁止下載防複製與預覽浮水印保護。
 - **全文檢索與可擴充 AI 光學文字辨識 (OCR)**：內建 Apache Lucene 全文搜尋（支援即時建議與關鍵字醒目標示）與可擴充 OCR 架構，支援本機 Tesseract、Ollama 視覺模型與 OpenAI 相容 Vision API，並具備 PDF 逐頁文字品質偵測與自動降級保底機制。
-- **階層式標籤、權限繼承與報表匯出**：支援多層次樹狀標籤導航、父子標籤權限自動繼承、獨立權限邊界控管，以及階層式標籤報表與歸檔匯出（PDF、HTML、Excel 與 JSON ZIP）。
-- **細粒度文件、分享與下載安全管控**：提供使用者與群組權限、全域與單一文件級別的下載權限控管、公開分享連結匯出限制（可限制僅供線上閱覽、禁止下載檔案或匯出 PDF），以及 256-bit AES 儲存串流加密。
+- **階層式標籤、個人私密空間與報表匯出**：支援多層次樹狀標籤導航、父子標籤權限自動繼承、獨立權限邊界控管、每位帳號專屬之個人私密標籤空間，以及階層式標籤報表與歸檔匯出（PDF、HTML、Excel 與 JSON ZIP）。
+- **細粒度文件、標籤與分享下載安全管控**：提供使用者與群組權限、全域／標籤層級硬鎖（含子標籤繼承）／單一文件三層下載管控、公開分享連結匯出限制與訪客補件／僅收件箱模式，以及 256-bit AES 儲存串流加密。
 - **企業級身分驗證與離職治理**：支援本地認證、多組 LDAP 企業目錄備援整合（含 LDAPS / STARTTLS 與連線測試）、雙因素驗證 (2FA / TOTP)、帳號停用即時連線撤銷，以及員工離職資產與權限一鍵交接。
 - **完整系統備份、還原與跨機災難復原**：內建 Restic 加密去重完整備份（資料庫＋實體檔案）與網頁一鍵快照還原，支援全新伺服器初始化精靈自動偵測 `backup/` 一鍵移轉還原與維護模式 Restic 執行檔升級，並保留輕量 ZIP 串流備份及 H2 ↔ PostgreSQL 跨資料庫遷移。
 - **文件生命週期、垃圾桶與協作工作流**：支援檔案多版本控制與自訂版本標記、垃圾桶還原與永久清理、Dublin Core 與自訂中繼資料、審核簽核流程 (Review Workflow)、留言討論、操作稽核日誌、個人儲存配額管理（含無上限配額）與安全外部連結分享。
-- **自動化匯入與系統整合**：支援 EML 郵件匯入、IMAP 收件匣自動掃描、SMTP 郵件通知、RESTful Web API 與 Webhooks 事件推播。
+- **自動化匯入、桌面待簽核小工具與系統整合**：支援 EML 郵件匯入、IMAP 收件匣自動掃描、SMTP 郵件通知、RESTful Web API、Webhooks 事件推播，並隨附零外部相依之 JDK 21+ 桌面系統匣待簽核提醒小工具（`tools/workflow-tray-client/`）。
 - **官方內建外掛平台**：一律僅提供經官方審查合併的內建外掛（不開放第三方 ZIP 上傳；新外掛須透過 Pull Request 提交至[官方 GitHub 專案](https://github.com/kafeiou/VBear-Docs)由官方整合發佈），支援於系統設定一鍵啟用／停用／手動升版、首次啟用延遲註冊、免重啟生命週期、沙箱化容器介面、保護標籤管控、16 國語系外掛標準規範及 Java `PluginHandler` SPI（內建 **線上考試系統** 官方外掛，詳見[外掛開發指南](docs-plugins/PLUGIN_GUIDE.zh-TW.md)與 [AI 外掛開發鐵律](docs-plugins/AGENTS.md)）。
-- **執行期軟體組成清單 (SBOM) 與系統監控**：提供限管理員存取的軟體組成清單（支援 CycloneDX 1.5 JSON 與 CSV 匯出）、跨頁即時索引重建進度與補跑 OCR 機制，以及伺服器日誌監控。
+- **執行期軟體組成清單 (SBOM) 與系統監控**：提供限管理員存取的軟體組成清單（支援 CycloneDX 1.5 JSON 與 CSV 匯出）、單一 HikariCP 資料庫連線池即時監控、跨頁即時索引與預覽重建進度（含補跑 OCR），以及伺服器日誌監控。
 - **多國語系介面與內建使用手冊**：支援 16 種國際語言完整在地化（英文、法文、德文、西班牙文、義大利文、葡萄牙文、巴西葡萄牙文、波蘭文、俄文、希臘文、阿爾巴尼亞文、塞爾維亞文、日文、越南文、繁體中文與簡體中文），並提供 16 國語言 PDF 使用手冊（置於 [`docs-manuals/dist/`](docs-manuals/dist/)）。
 
 ## 從原始碼編譯與建置 (Building from Source)
@@ -62,6 +62,7 @@ password : Demo@2026
 - `docs-web`：REST API 端點與 Vue 3（PrimeVue 4、Vite 7、Pinia 3、TypeScript）前端網頁應用程式
 - `docs-plugins`：外掛開發指南、示範外掛（`online-exam`）與可上傳安裝的 `.zip` 套件包
 - `docs-manuals`：多國語系使用手冊原始檔（`src/`）與 PDF 使用手冊（[`dist/`](docs-manuals/dist/)）
+- `tools`：零外部相依隨附 Java 工具（`file-importer` 批次匯入、`moodle-exporter` 考題匯出、`workflow-api-client` 流程 API 用戶端與 JDK 21+ 桌面系統匣 `workflow-tray-client`）
 
 ### 建置所有模組並產生可部署的 WAR 檔
 
@@ -143,7 +144,8 @@ docker build -t vbear-docs:4.0.0-SNAPSHOT .
   - `DATABASE_URL`：Hibernate JDBC 連線字串（例如 `jdbc:postgresql://db:5432/vbear`）。
   - `DATABASE_USER`：資料庫連線使用者帳號。
   - `DATABASE_PASSWORD`：資料庫連線密碼。
-  - `DATABASE_POOL_SIZE`：資料庫連線池大小（預設 `10`）。
+  - `DATABASE_POOL_SIZE`：單一 HikariCP 資料庫連線池上限（範圍 `5` 至 `100`，預設 `30`）。
+  - `DATABASE_LEAK_DETECTION_MS`：選填 HikariCP 連線佔用過久警告門檻毫秒數（預設 `180000`；設 `0` 停用）。
 - **語言支援**
   - `DOCS_DEFAULT_LANGUAGE`：預設 OCR 與文件語言（`eng`, `fra`, `ita`, `deu`, `spa`, `por`, `pol`, `rus`, `ukr`, `ara`, `hin`, `chi_sim`, `chi_tra`, `jpn`, `tha`, `kor`, `nld`, `tur`, `heb`, `hun`, `fin`, `swe`, `lav`, `dan`）。
 - **電子郵件 (SMTP)**
@@ -181,7 +183,7 @@ services:
       DATABASE_URL: "jdbc:postgresql://vbear-db:5432/vbear"
       DATABASE_USER: "vbear_db_user"
       DATABASE_PASSWORD: "vbear_db_password"
-      DATABASE_POOL_SIZE: "10"
+      DATABASE_POOL_SIZE: "30"
     volumes:
       - ./docs/data:/data
     networks:

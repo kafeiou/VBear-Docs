@@ -136,15 +136,15 @@ curl -G "https://<your-host>/api/route/records" \
 
 ### 3. 依帳號或 Email 查詢待處理工作流程數量：`GET /api/route/pending_count`
 
-適合外部入口網站、HR/ERP 儀表板或通知機器人呼叫，快速查詢指定使用者目前有多少筆待處理工作流程（同時統計「直接指派給該使用者」與「指派給其所屬群組（含巢狀父群組）」的待審關卡，與工作流程中心「待我審查」數字完全一致）。
+適合外部入口網站、HR/ERP 儀表板、通知機器人或隨附之 **JDK 21+ 桌面系統匣小工具**（[`tools/workflow-tray-client/README.zh-TW.md`](tools/workflow-tray-client/README.zh-TW.md)）呼叫，快速查詢指定使用者目前有多少筆待處理工作流程——同時統計「直接指派給本人」、「指派給遞迴所屬群組」以及「目前有效別人代理給我（自動扣除與本人同群組重疊之 `route_id`）」的待審關卡。
 
 ```bash
-# 依帳號查詢（不分大小寫）
+# 依帳號查詢（不分大小寫，管理員登入態）
 curl -G "https://<your-host>/api/route/pending_count" \
   -H "Authorization: Bearer <ADMIN_TOKEN>" \
   --data-urlencode "username=alice"
 
-# 依 Email 查詢（不分大小寫）
+# 依 Email 查詢（不分大小寫，管理員登入態）
 curl -G "https://<your-host>/api/route/pending_count" \
   -H "Authorization: Bearer <ADMIN_TOKEN>" \
   --data-urlencode "email=alice@example.com"
@@ -152,25 +152,41 @@ curl -G "https://<your-host>/api/route/pending_count" \
 # 兩者皆不傳則查詢目前登入者自己的待處理數量
 curl "https://<your-host>/api/route/pending_count" \
   -H "Authorization: Bearer <USER_TOKEN>"
+
+# 內網白名單免登入查詢（須於系統組態啟用且真實 TCP 來源 IP 命中 CIDR 白名單）
+curl -G "http://192.168.1.10:8080/api/route/pending_count" \
+  --data-urlencode "username=E12345"
 ```
 
 #### 參數與權限說明
 | 參數 | 必填 | 說明 |
 |---|---|---|
-| `username` | 否 | 目標使用者帳號（不分大小寫；若同時傳 `username` 與 `email`，以 `username` 為主） |
-| `email` | 否 | 目標使用者 Email（不分大小寫） |
+| `username` | 條件必填 | 目標使用者帳號（不分大小寫；若同時傳 `username` 與 `email`，以 `username` 為主；免登入內網查詢時須至少提供 `username` 或 `email`） |
+| `email` | 條件必填 | 目標使用者 Email（不分大小寫） |
 
-- **權限規則**：任何已登入的非訪客使用者皆可查詢自己；若查詢**其他使用者**則須具備 `ADMIN` 權限（否則回傳 `403 ForbiddenError`）。查無此帳號／Email 或帳號已停用時回傳 `404`。
+- **登入態權限規則**：任何已登入的非訪客使用者皆可查詢自己；若查詢**其他使用者**則須具備 `ADMIN` 權限（否則回傳 `403 ForbiddenError`）。查無此帳號／Email 或帳號已停用時回傳 `404`。
+- **選配內網 CIDR 白名單免登入模式（預設關閉）**：管理員可於「**設置 → 系統組態 → 桌面待簽核小工具（內網免登入查詢）**」（`GET/POST /api/app/config_pending_count_intranet`）啟用並設定 IPv4／IPv6 CIDR 白名單（嚴格禁止 `0.0.0.0/0` 與 `::/0`）。後端僅檢核真實 TCP `remoteAddr`（絕不信任 `X-Forwarded-For`），且免登入回應自動省略 `email` 達資料最小化。
+- **有效代理待簽核去重**：僅統計啟用中、在有效起迄期間內、雙方皆未停用刪除且非 `guest`／`ADMIN` 的「別人代理給我（incoming）」紀錄，並扣除與本人已可簽核重疊之相同 `route_id`，避免同群組關卡重複計算。
 
 #### 回傳 JSON 範例
 ```json
 {
-  "username": "alice",
-  "name": "Alice Wang",
-  "email": "alice@example.com",
-  "pending_count": 3
+  "username": "e12345",
+  "name": "王大明",
+  "email": "e12345@example.com",
+  "pending_count": 2,
+  "delegated_pending_count": 1,
+  "total_pending_count": 3,
+  "delegations": [
+    {
+      "username": "m88888",
+      "name": "陳經理",
+      "pending_count": 1
+    }
+  ]
 }
 ```
+*（註：免登入內網白名單請求之回應會省略 `email` 欄位。）*
 
 ### 4. 其他常用 API（以 `default-leave-request` 為例）
 - **透過 API 直接發起一張請假單**：

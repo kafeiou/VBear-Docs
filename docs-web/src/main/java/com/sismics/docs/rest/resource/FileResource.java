@@ -1321,7 +1321,16 @@ public class FileResource extends BaseResource {
             @QueryParam("silent") Boolean silent) {
         authenticate();
         
-        if (size != null && !Lists.newArrayList("web", "thumb", "content").contains(size)) {
+        final String safeSize;
+        if (size == null) {
+            safeSize = null;
+        } else if ("web".equals(size)) {
+            safeSize = "web";
+        } else if ("thumb".equals(size)) {
+            safeSize = "thumb";
+        } else if ("content".equals(size)) {
+            safeSize = "content";
+        } else {
             throw new ClientException("SizeError", "Size must be web, thumb or content");
         }
 
@@ -1329,7 +1338,7 @@ public class FileResource extends BaseResource {
         File file = findFile(fileId, shareId);
 
         // Check download permission when downloading raw data
-        if (size == null) {
+        if (safeSize == null) {
             boolean isShareReq = !Strings.isNullOrEmpty(shareId);
             if (isShareReq) {
                 com.sismics.docs.core.model.jpa.Share share =
@@ -1349,19 +1358,21 @@ public class FileResource extends BaseResource {
         java.nio.file.Path storedFile;
         String mimeType;
         boolean decrypt;
-        if (size != null) {
-            if (size.equals("content")) {
+        if (safeSize != null) {
+            if ("content".equals(safeSize)) {
                 return Response.ok(Strings.nullToEmpty(file.getContent()))
                         .header(HttpHeaders.CONTENT_TYPE, "text/plain; charset=utf-8")
                         .build();
             }
 
-            storedFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName() + "_" + size);
+            final String variantSuffix = "web".equals(safeSize) ? "_web" : "_thumb";
+            final String fallbackResource = "web".equals(safeSize) ? "/image/file-web.png" : "/image/file-thumb.png";
+            storedFile = DirectoryUtil.getStorageDirectory(file).resolve(file.getName() + variantSuffix);
             mimeType = MimeType.IMAGE_JPEG; // Thumbnails are JPEG
             decrypt = true; // Thumbnails are encrypted
             if (!Files.exists(storedFile)) {
                 try {
-                    storedFile = Paths.get(getClass().getResource("/image/file-" + size + ".png").toURI());
+                    storedFile = Paths.get(getClass().getResource(fallbackResource).toURI());
                 } catch (URISyntaxException e) {
                     // Ignore
                 }
@@ -1411,7 +1422,7 @@ public class FileResource extends BaseResource {
             return Response.status(Status.SERVICE_UNAVAILABLE).build();
         }
 
-        if (size == null && !(Boolean.TRUE.equals(silent) && isPrivilegedUser())) {
+        if (safeSize == null && !(Boolean.TRUE.equals(silent) && isPrivilegedUser())) {
             com.sismics.docs.core.util.AuditLogUtil.create(file, AuditLogType.DOWNLOAD, user.getId());
         }
 
@@ -1424,7 +1435,7 @@ public class FileResource extends BaseResource {
         String servedMime = isActiveMime(mimeType) ? "application/octet-stream" : mimeType;
         String dispositionType = isActiveMime(mimeType) ? "attachment" : "inline";
 
-        String filename = file.getFullName(size != null ? "preview" : "data");
+        String filename = file.getFullName(safeSize != null ? "preview" : "data");
         String encodedFilename = filenameEncode(filename);
         String cleanAsciiFilename = filename.replaceAll("[^a-zA-Z0-9._-]", "_");
         String disposition = dispositionType + "; filename=\"" + cleanAsciiFilename + "\"; filename*=UTF-8''" + encodedFilename;

@@ -34,18 +34,18 @@ password : Demo@2026
 ## Features
 
 - **Modern Architecture & Portable Deployment**: Built on Java 25 (LTS), Eclipse Jetty 12, and a modern Vue 3 + PrimeVue 4 + Vite 7 + TypeScript frontend (with Light/Dark themes and full offline support), supporting standard WAR deployment, Docker containers, and a zero-install Standalone Portable Edition.
-- **Multi-Format & Interactive Office Previews**: Supports images, videos, PDF, ODT, DOCX, PPTX, Markdown, HTML, and plain text with in-browser previewing, dynamic anti-leak watermark overlay, and bundled Pan-CJK font rendering.
+- **Multi-Format & Interactive Office Previews**: Supports images, videos, PDF, Office documents (`.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`, `.odt`, `.ods`, `.odp`), Markdown, HTML, and plain text with pure-Java local rendering (plus OnlyOffice high-fidelity PDF preview when enabled), dynamic anti-leak watermark overlay, and bundled Pan-CJK font rendering.
 - **Optional OnlyOffice Online Editing**: Connect an OnlyOffice Document Server (same-host Docker Compose profile or external host, self-signed HTTPS supported) to edit Word, Excel, PowerPoint, and PDF in the browser with configurable format toggles, co-editing, and explicit-save versioning (see [ONLYOFFICE_GUIDE.md](ONLYOFFICE_GUIDE.md)).
 - **Online File Version Diff**: Built-in, zero-dependency version comparison for Word, Excel (multi-sheet), Plain Text, and PDF files—controlled by admin format toggles, restricted to users with document edit (`WRITE`) permission, and integrated with download copy-blocking and preview watermarks.
 - **Full-Text Search & Extensible AI OCR**: Powered by Apache Lucene (with instant suggestions and highlighting) and an extensible OCR pipeline supporting local Tesseract, Ollama Vision AI, and OpenAI-compatible Vision APIs with smart per-page PDF text detection and automatic fallback.
-- **Hierarchical Tags, Permission Inheritance & Report Export**: Multi-level nested tag tree navigation with automatic ancestor permission inheritance, customizable security boundaries, and hierarchical tag report/archive export (PDF, HTML, Excel, and JSON ZIP).
-- **Granular Document, Share & Download Security**: User/group access control, system-wide and per-document download authorization controls, share-level export restrictions (allowing view-only access while preventing file or PDF exfiltration), and 256-bit AES storage encryption.
+- **Hierarchical Tags, Personal Private Space & Report Export**: Multi-level nested tag tree navigation with automatic ancestor permission inheritance, customizable security boundaries, per-user owner-only Personal Space, and hierarchical tag report/archive export (PDF, HTML, Excel, and JSON ZIP).
+- **Granular Document, Tag & Share Download Security**: User/group access control, global, tag-level hard-lock (inheriting down subtags), and per-document download controls, share-level export restrictions and visitor upload/file-drop modes, and 256-bit AES storage encryption.
 - **Enterprise Authentication & Offboarding Governance**: Supports internal authentication, multi-LDAP directory failover integration with LDAPS/STARTTLS and connection testing, Two-Factor Authentication (TOTP), instant session revocation on account deactivation, and one-click asset and permission handover.
 - **Full System Backup, Restore & Disaster Recovery**: Built-in Restic encrypted deduplicated full backup (DB + physical files) with one-click snapshot restore, fresh-server migration restore right from the Initial Setup Wizard, maintenance-mode verified Restic upgrades, and streaming lightweight ZIP backup with H2 ↔ PostgreSQL migration support.
 - **Document Lifecycle, Trash & Collaboration**: File versioning with custom version labels, Trash / Recycle Bin recovery, Dublin Core and custom metadata, document review workflows, comments, audit logs, per-user storage quotas (including unlimited quota support), and URL sharing.
-- **Automated Import & Integration**: EML email import, automated IMAP inbox scanning, customizable SMTP notifications, RESTful Web API, and outgoing Webhooks.
+- **Automated Import, Desktop Tray Client & Integration**: EML email import, automated IMAP inbox scanning, customizable SMTP notifications, RESTful Web API, outgoing Webhooks, and standalone companion tools including a zero-dependency JDK 21+ desktop system-tray pending workflow notifier (`tools/workflow-tray-client/`).
 - **Official Built-in Plugin Platform**: Provides only officially reviewed built-in plugins (third-party ZIP uploads are disabled; new plugins must be submitted via Pull Request to the [official GitHub repository](https://github.com/kafeiou/VBear-Docs) for official integration), featuring lazy registration on first enable, zero-restart enable/disable and manual version upgrade lifecycle, sandboxed UI containers, protected tag governance, 16-language plugin i18n standard, and Java `PluginHandler` SPI (including the built-in **Online Exam** official plugin; see [Plugin Development Guide](docs-plugins/PLUGIN_GUIDE.md) and [AI Plugin Rules](docs-plugins/AGENTS.md)).
-- **Runtime SBOM & System Monitoring**: Admin-only Software Bill of Materials (SBOM) inventory with CycloneDX 1.5 JSON and CSV export, real-time index rebuild progress tracking with optional OCR reprocessing, and server log monitoring.
+- **Runtime SBOM & System Monitoring**: Admin-only Software Bill of Materials (SBOM) inventory with CycloneDX 1.5 JSON and CSV export, unified HikariCP database pool monitoring, real-time index and preview rebuild progress tracking with optional OCR reprocessing, and server log monitoring.
 - **Multilingual User Interface & Built-in Manuals**: Comprehensive internationalization covering 16 languages (English, French, German, Spanish, Italian, Portuguese, Brazilian Portuguese, Polish, Russian, Greek, Albanian, Serbian, Japanese, Vietnamese, Traditional Chinese, and Simplified Chinese), with built-in multi-language PDF user manuals available in [`docs-manuals/dist/`](docs-manuals/dist/).
 
 ## Building and Running from Source
@@ -63,6 +63,7 @@ password : Demo@2026
 - `docs-web`: REST API resources and Vue 3 (PrimeVue 4, Vite 7, Pinia 3, TypeScript) web application
 - `docs-plugins`: Plugin development guides, showcase plugins (`online-exam`), and distributable `.zip` packages
 - `docs-manuals`: Multi-language user manual sources (`src/`) and ready-to-read PDF manuals ([`dist/`](docs-manuals/dist/))
+- `tools`: Zero-dependency companion Java utilities (`file-importer`, `moodle-exporter`, `workflow-api-client`, and the JDK 21+ desktop `workflow-tray-client`)
 
 ### Build All Modules & Generate Deployable WAR
 
@@ -144,7 +145,8 @@ If no PostgreSQL configuration is provided, an embedded H2 2.3 database is used 
   - `DATABASE_URL`: JDBC connection string for Hibernate (e.g., `jdbc:postgresql://db:5432/vbear`).
   - `DATABASE_USER`: Database username.
   - `DATABASE_PASSWORD`: Database password.
-  - `DATABASE_POOL_SIZE`: Connection pool size (default `10`).
+  - `DATABASE_POOL_SIZE`: Unified HikariCP connection pool max size (`5` to `100`, default `30`).
+  - `DATABASE_LEAK_DETECTION_MS`: Optional HikariCP slow-checkout warning threshold in milliseconds (default `180000`; `0` disables).
 - **Language**
   - `DOCS_DEFAULT_LANGUAGE`: Default OCR/document language (`eng`, `fra`, `ita`, `deu`, `spa`, `por`, `pol`, `rus`, `ukr`, `ara`, `hin`, `chi_sim`, `chi_tra`, `jpn`, `tha`, `kor`, `nld`, `tur`, `heb`, `hun`, `fin`, `swe`, `lav`, `dan`).
 - **Email (SMTP)**
@@ -184,7 +186,7 @@ services:
       DATABASE_URL: "jdbc:postgresql://vbear-db:5432/vbear"
       DATABASE_USER: "vbear_db_user"
       DATABASE_PASSWORD: "vbear_db_password"
-      DATABASE_POOL_SIZE: "10"
+      DATABASE_POOL_SIZE: "30"
     volumes:
       - ./docs/data:/data
     networks:

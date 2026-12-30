@@ -40,6 +40,8 @@
     複製到全新伺服器後，於首次初始化精靈一鍵移轉還原即可！
   - 本綠色版已內建 Windows (bin\restic.exe) 與 Linux x64 (bin/restic) 雙平台 Restic 執行檔，
     開箱即支援完整加密備份、快照還原與維護模式線上升級。
+  - 隨附工具（tools\）：內建資料夾批次匯入工具（file-importer）、Moodle 考題匯出工具（moodle-exporter），
+    以及 JDK 21+ 桌面系統匣待簽核小工具（tools\workflow-tray-client\vbear-tray.jar，可編輯 menu.txt 熱重載右鍵連結）。
 
 
 ================================================================================
@@ -84,6 +86,9 @@
     (Restic repository) to a fresh server and restore in one click via the Initial Setup Wizard!
   - Dual-platform Restic binaries (Windows bin\restic.exe & Linux x64 bin/restic) are pre-bundled
     for turnkey encrypted full backups, snapshot restore, and maintenance-mode verified upgrades.
+  - Bundled tools (tools\): includes folder batch importer (file-importer), Moodle exam exporter
+    (moodle-exporter), and the JDK 21+ Desktop System-Tray Pending Workflow Client
+    (tools\workflow-tray-client\vbear-tray.jar, with hot-reloading menu.txt custom right-click links).
 
 
 ================================================================================
@@ -128,6 +133,8 @@
     到新服务器并在首次初始化向导中一键迁移还原！
   - 本便携版已内置 Windows (bin\restic.exe) 与 Linux x64 (bin/restic) 双平台 Restic 可执行文件，
     开箱即支持完整加密备份、快照还原与维护模式在线升级。
+  - 随附工具（tools\）：内置文件夹批量导入工具（file-importer）、Moodle 考题导出工具（moodle-exporter），
+    以及 JDK 21+ 桌面系统托盘待签核小工具（tools\workflow-tray-client\vbear-tray.jar，支持编辑 menu.txt 热重载右键链接）。
 
 
 ================================================================================
@@ -171,6 +178,8 @@
     のみを新しいサーバーへコピーして初回セットアップ画面からワンクリック復元できます！
   - Windows (bin/restic.exe) および Linux x64 (bin/restic) 両対応の Restic バイナリを同梱済みで、
     暗号化フルバックアップ・スナップショット復元・メンテナンスモード更新に標準対応しています。
+  - 同梱ツール（tools\）：一括フォルダ取込（file-importer）、Moodle 試験出力（moodle-exporter）、および
+    JDK 21+ デスクトップ常駐承認待ち通知ツール（tools\workflow-tray-client\vbear-tray.jar、menu.txt 自動再読込対応）。
 
 
 ================================================================================
@@ -214,4 +223,6 @@
     data/backup (kho Restic) sang máy chủ mới và khôi phục một chạm ngay trong trình thiết lập ban đầu!
   - Gói Portable đã tích hợp sẵn Restic cho cả Windows (bin\restic.exe) và Linux x64 (bin/restic),
     hỗ trợ sao lưu mã hóa toàn diện, khôi phục bản chụp và nâng cấp trực tuyến trong chế độ bảo trì.
+  - Công cụ đi kèm (tools\): nhập thư mục hàng loạt (file-importer), xuất đề thi Moodle (moodle-exporter),
+    và công cụ khay hệ thống JDK 21+ báo quy trình chờ duyệt (tools\workflow-tray-client\vbear-tray.jar, hỗ trợ tải lại nóng menu.txt).
 ================================================================================

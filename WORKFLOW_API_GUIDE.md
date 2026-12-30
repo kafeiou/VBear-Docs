@@ -136,15 +136,15 @@ curl -G "https://<your-host>/api/route/records" \
 
 ### 2.3 Query Pending Workflow Count by Username or Email: `GET /api/route/pending_count`
 
-Use this endpoint for external portals, HR/ERP dashboards, or notification bots to check how many workflows are currently waiting for a specific user's action (including steps assigned directly to the user or to any of their groups, recursively).
+Use this endpoint for external portals, HR/ERP dashboards, notification bots, or the bundled **JDK 21+ Desktop System-Tray Client** ([`tools/workflow-tray-client/README.md`](tools/workflow-tray-client/README.md)) to check how many workflows are currently waiting for a specific user's action—including steps assigned directly to the user, assigned to any of their recursive groups, and deduplicated pending workflows from currently active incoming user delegations.
 
 ```bash
-# Query by username (case-insensitive)
+# Query by username (case-insensitive, authenticated ADMIN)
 curl -G "https://<your-host>/api/route/pending_count" \
   -H "Authorization: Bearer <ADMIN_TOKEN>" \
   --data-urlencode "username=alice"
 
-# Query by email (case-insensitive)
+# Query by email (case-insensitive, authenticated ADMIN)
 curl -G "https://<your-host>/api/route/pending_count" \
   -H "Authorization: Bearer <ADMIN_TOKEN>" \
   --data-urlencode "email=alice@example.com"
@@ -152,25 +152,41 @@ curl -G "https://<your-host>/api/route/pending_count" \
 # Omit both parameters to query the authenticated user's own pending count
 curl "https://<your-host>/api/route/pending_count" \
   -H "Authorization: Bearer <USER_TOKEN>"
+
+# Unauthenticated intranet query (only when enabled + TCP source IP matches CIDR allowlist)
+curl -G "http://192.168.1.10:8080/api/route/pending_count" \
+  --data-urlencode "username=E12345"
 ```
 
 #### Query Parameters & Permissions
 | Parameter | Required | Description |
 |---|---|---|
-| `username` | No | Target user's username (case-insensitive). Takes precedence if both `username` and `email` are provided. |
-| `email` | No | Target user's email address (case-insensitive). |
+| `username` | Conditional | Target user's username (case-insensitive). Takes precedence if both `username` and `email` are provided. Required (or `email`) for unauthenticated intranet queries. |
+| `email` | Conditional | Target user's email address (case-insensitive). |
 
-- **Permissions**: Any authenticated non-guest user can query their own count. Querying **another user** requires `ADMIN` permission (returns `403 ForbiddenError` otherwise). Returns `404` if the user does not exist or is disabled.
+- **Authenticated Mode**: Any authenticated non-guest user can query their own count. Querying **another user** requires `ADMIN` permission (returns `403 ForbiddenError` otherwise). Returns `404` if the user does not exist or is disabled.
+- **Optional Intranet CIDR Allowlist Mode (Disabled by Default)**: Administrators can enable unauthenticated intranet queries in **Settings → Configuration → Desktop Tray Client (Intranet Pending Count Access)** (`GET/POST /api/app/config_pending_count_intranet`) with an IPv4/IPv6 CIDR allowlist (wildcards `0.0.0.0/0` and `::/0` are strictly rejected). Only the real TCP `remoteAddr` is checked (`X-Forwarded-For` is never trusted), and unauthenticated responses omit `email` for data minimization.
+- **Delegation Deduplication**: Active incoming delegations (enabled, within start/end window, both accounts active and non-`guest`/non-`ADMIN`) are included in `delegations[]` and `delegated_pending_count`, excluding any `route_id` already counted under the target user's own `pending_count` (shared-group steps are never double-counted).
 
 #### Response JSON Example
 ```json
 {
-  "username": "alice",
+  "username": "e12345",
   "name": "Alice Wang",
   "email": "alice@example.com",
-  "pending_count": 3
+  "pending_count": 2,
+  "delegated_pending_count": 1,
+  "total_pending_count": 3,
+  "delegations": [
+    {
+      "username": "m88888",
+      "name": "Manager Chen",
+      "pending_count": 1
+    }
+  ]
 }
 ```
+*(Note: `email` is omitted on unauthenticated intranet allowlist requests.)*
 
 ### 2.4 Related Endpoints (`default-leave-request`)
 - **Submit a Leave Request directly via API**:
