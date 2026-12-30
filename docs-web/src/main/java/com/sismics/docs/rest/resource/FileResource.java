@@ -1380,10 +1380,12 @@ public class FileResource extends BaseResource {
         User user = userDao.getById(file.getUserId());
         
         // Write the decrypted file to the output
+        InputStream fileInputStream = null;
         try {
-            InputStream fileInputStream = Files.newInputStream(storedFile);
+            fileInputStream = Files.newInputStream(storedFile);
             final InputStream responseInputStream = decrypt ?
                     EncryptionUtil.decryptInputStream(fileInputStream, user.getPrivateKey()) : fileInputStream;
+            fileInputStream = null; // Ownership transferred to responseInputStream / StreamingOutput
                     
             stream = outputStream -> {
                 try {
@@ -1399,12 +1401,21 @@ public class FileResource extends BaseResource {
                 }
             };
         } catch (Exception e) {
+            if (fileInputStream != null) {
+                try {
+                    fileInputStream.close();
+                } catch (IOException ignored) {
+                }
+            }
             return Response.status(Status.SERVICE_UNAVAILABLE).build();
         }
 
         if (size == null && !(Boolean.TRUE.equals(silent) && isPrivilegedUser())) {
             com.sismics.docs.core.util.AuditLogUtil.create(file, AuditLogType.DOWNLOAD, user.getId());
         }
+
+        // Release pooled DB connection before streaming file bytes to the client
+        com.sismics.docs.core.util.TransactionUtil.commitAndCloseEarly();
 
         // Remap active MIME types to prevent stored XSS via inline rendering (CWE-79).
         // Files detected as text/html, JS, SVG, or XHTML are served as opaque downloads
@@ -1580,21 +1591,27 @@ public class FileResource extends BaseResource {
 
         ConfigUtil.OnlyOfficeConfig ooCfg = ConfigUtil.getOnlyOfficeConfig();
         String ooCallbackBase = resolveOnlyOfficeCallbackBaseUrl(ooCfg);
+        boolean fileEncrypt = ConfigUtil.isFileEncrypt();
         boolean allowOnlyOfficeConvert = principal != null
                 && !principal.isAnonymous()
                 && !principal.isGuest()
                 && !"guest".equalsIgnoreCase(principal.getName())
                 && Strings.isNullOrEmpty(shareId);
 
+        // Release pooled DB connection before potentially slow OnlyOffice/local PDF conversion and streaming
+        com.sismics.docs.core.util.TransactionUtil.commitAndCloseEarly();
+
+        InputStream fileInputStream = null;
         try {
             java.nio.file.Path pdfFile = PdfUtil.getOrCreatePdfFile(file, user, ooCfg, ooCallbackBase, allowOnlyOfficeConvert);
             if (pdfFile == null || !Files.exists(pdfFile)) {
                 throw new NotFoundException();
             }
 
-            InputStream fileInputStream = Files.newInputStream(pdfFile);
-            final InputStream responseInputStream = ConfigUtil.isFileEncrypt() ?
+            fileInputStream = Files.newInputStream(pdfFile);
+            final InputStream responseInputStream = fileEncrypt ?
                     EncryptionUtil.decryptInputStream(fileInputStream, user.getPrivateKey()) : fileInputStream;
+            fileInputStream = null; // Ownership transferred to responseInputStream / StreamingOutput
 
             StreamingOutput stream = outputStream -> {
                 try {
@@ -1622,8 +1639,20 @@ public class FileResource extends BaseResource {
                     .header(HttpHeaders.EXPIRES, "0")
                     .build();
         } catch (WebApplicationException e) {
+            if (fileInputStream != null) {
+                try {
+                    fileInputStream.close();
+                } catch (IOException ignored) {
+                }
+            }
             throw e;
         } catch (Exception e) {
+            if (fileInputStream != null) {
+                try {
+                    fileInputStream.close();
+                } catch (IOException ignored) {
+                }
+            }
             log.error("Error generating PDF preview for file: " + fileId, e);
             return Response.status(Status.INTERNAL_SERVER_ERROR).build();
         }

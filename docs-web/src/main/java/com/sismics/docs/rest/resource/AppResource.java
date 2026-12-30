@@ -195,6 +195,19 @@ public class AppResource extends BaseResource {
         if (globalQuota > 0) {
             response.add("global_storage_quota", globalQuota);
         }
+        if (isAuthenticated && hasBaseFunction(BaseFunction.ADMIN)) {
+            com.sismics.util.jpa.EMF.PoolStats poolStats = com.sismics.util.jpa.EMF.getPoolStats();
+            if (poolStats != null) {
+                response.add("db_pool", Json.createObjectBuilder()
+                        .add("provider", poolStats.provider)
+                        .add("pool_name", poolStats.poolName)
+                        .add("active", poolStats.active)
+                        .add("idle", poolStats.idle)
+                        .add("total", poolStats.total)
+                        .add("waiting", poolStats.waiting)
+                        .add("max", poolStats.max));
+            }
+        }
         if (!ConfigUtil.isFileEncryptLocked() && isDirectAdmin) {
             com.sismics.docs.core.service.ResticBackupService.MigrationDetectionSummary mig =
                     new com.sismics.docs.core.service.ResticBackupService().getMigrationDetectionSummary();

@@ -32,6 +32,21 @@ const confirm = useConfirm()
 const appStore = useAppStore()
 
 const app = computed(() => appStore.info)
+const dbPool = computed(() => app.value?.db_pool ?? null)
+const dbPoolPercent = computed(() => {
+  if (!dbPool.value || dbPool.value.max <= 0) return 0
+  return Math.min(100, Math.round((dbPool.value.active / dbPool.value.max) * 100))
+})
+const dbPoolRefreshing = ref(false)
+
+async function refreshDbPool() {
+  dbPoolRefreshing.value = true
+  try {
+    await appStore.refresh()
+  } finally {
+    dbPoolRefreshing.value = false
+  }
+}
 
 // Reindex state
 const ocrMode = ref('NONE')
@@ -339,6 +354,50 @@ onUnmounted(() => {
         <i v-else class="pi pi-spin pi-spinner text-warn" />
       </p>
       <p class="desc-text">{{ t('settings.monitoring.queued_tasks_explain') }}</p>
+    </section>
+
+    <!-- 1b. Database Connection Pool -->
+    <section v-if="dbPool" class="mon-card" data-testid="monitoring-db-pool-card">
+      <div class="pool-header">
+        <div class="pool-title-wrap">
+          <h2>{{ t('settings.monitoring.db_pool_title') }}</h2>
+          <Tag :value="dbPool.provider" severity="info" />
+        </div>
+        <Button
+          type="button"
+          icon="pi pi-refresh"
+          severity="secondary"
+          outlined
+          size="small"
+          :loading="dbPoolRefreshing"
+          data-testid="monitoring-db-pool-refresh-btn"
+          @click="refreshDbPool"
+        />
+      </div>
+      <ProgressBar :value="dbPoolPercent" />
+      <div class="pool-metrics-grid">
+        <div class="pool-metric">
+          <span class="pool-metric-label">{{ t('settings.monitoring.db_pool_active') }}</span>
+          <strong class="pool-metric-value" :class="{ 'text-warn': dbPoolPercent >= 80 }">{{ dbPool.active }}</strong>
+        </div>
+        <div class="pool-metric">
+          <span class="pool-metric-label">{{ t('settings.monitoring.db_pool_idle') }}</span>
+          <strong class="pool-metric-value">{{ dbPool.idle }}</strong>
+        </div>
+        <div class="pool-metric">
+          <span class="pool-metric-label">{{ t('settings.monitoring.db_pool_total') }}</span>
+          <strong class="pool-metric-value">{{ dbPool.total }}</strong>
+        </div>
+        <div class="pool-metric">
+          <span class="pool-metric-label">{{ t('settings.monitoring.db_pool_waiting') }}</span>
+          <strong class="pool-metric-value" :class="{ 'text-danger': dbPool.waiting > 0 }">{{ dbPool.waiting }}</strong>
+        </div>
+        <div class="pool-metric">
+          <span class="pool-metric-label">{{ t('settings.monitoring.db_pool_max') }}</span>
+          <strong class="pool-metric-value">{{ dbPool.max }}</strong>
+        </div>
+      </div>
+      <p class="desc-text">{{ t('settings.monitoring.db_pool_explain') }}</p>
     </section>
 
     <!-- 2. Indexing / Reindex -->
@@ -744,6 +803,51 @@ onUnmounted(() => {
   margin: 0;
   color: var(--fbv-text-muted);
   font-size: 0.9rem;
+}
+
+.pool-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pool-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pool-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.pool-metric {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--fbv-border-color);
+  background: var(--fbv-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pool-metric-label {
+  font-size: 0.78rem;
+  color: var(--fbv-text-muted);
+}
+
+.pool-metric-value {
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.text-danger {
+  color: #dc2626;
 }
 
 .toolbar-row,

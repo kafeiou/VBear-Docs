@@ -22,7 +22,7 @@ services:
       DATABASE_URL: "jdbc:postgresql://vbear-db:5432/vbear"
       DATABASE_USER: "vbear_db_user"
       DATABASE_PASSWORD: "vbear_db_password"
-      DATABASE_POOL_SIZE: "10"
+      DATABASE_POOL_SIZE: "30"
     volumes:
       - ./docs/data:/data
       # Optional: mount volume for built-in Restic backups (configure repository & password in Settings -> Backup & Restore UI)

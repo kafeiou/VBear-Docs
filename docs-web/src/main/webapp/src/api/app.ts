@@ -1,5 +1,15 @@
 import api, { toFormBody } from './client'
 
+export interface DbPoolStats {
+  provider: string
+  pool_name?: string
+  active: number
+  idle: number
+  total: number
+  waiting: number
+  max: number
+}
+
 export interface ReindexingStatus {
   running: boolean
   startup_maintenance?: boolean
@@ -52,6 +62,7 @@ export interface AppInfo {
   job_ranks?: Record<string, Record<string, string>>
   job_rank_titles?: Record<string, Record<string, string>>
   file_swap?: boolean
+  db_pool?: DbPoolStats
   restic_migration?: ResticMigrationSummary
   [key: string]: unknown
 }

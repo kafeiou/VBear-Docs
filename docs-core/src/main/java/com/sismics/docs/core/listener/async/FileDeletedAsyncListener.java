@@ -59,9 +59,7 @@ public class FileDeletedAsyncListener {
         // Delete the file from storage
         FileUtil.delete(event);
 
-        TransactionUtil.handle(() -> {
-            // Update index
-            AppContext.getInstance().getIndexingHandler().deleteDocument(event.getFileId());
-        });
+        // Update Lucene index directly without opening an unnecessary DB transaction
+        AppContext.getInstance().getIndexingHandler().deleteDocument(event.getFileId());
     }
 }
