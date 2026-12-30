@@ -703,8 +703,8 @@ onMounted(() => {
 .tag-edit-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--fbv-border);
   flex-wrap: wrap;

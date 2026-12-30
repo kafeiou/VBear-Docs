@@ -18,6 +18,7 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 
 /**
  * PDF format handler.
@@ -55,6 +56,16 @@ public class PdfFormatHandler implements FormatHandler {
      */
     private static final int MAX_OCR_PAGES = 50;
 
+    /**
+     * Progressive flush cadence for multi-page Tesseract OCR / slow extraction.
+     */
+    static final int PROGRESSIVE_FLUSH_PAGE_INTERVAL = 5;
+
+    /**
+     * Maximum wall-clock interval between progressive OCR index flushes.
+     */
+    static final long PROGRESSIVE_FLUSH_INTERVAL_MS = 10_000L;
+
     @Override
     public boolean accept(String mimeType) {
         return mimeType.equals(MimeType.APPLICATION_PDF);
@@ -70,11 +81,22 @@ public class PdfFormatHandler implements FormatHandler {
 
     @Override
     public String extractContent(String language, Path file) {
+        return extractContent(language, file, null);
+    }
+
+    @Override
+    public String extractContent(String language, Path file, Consumer<String> partialContentCallback) {
         ConfigUtil.OcrConfig ocrConfig = ConfigUtil.getOcrConfig();
         boolean ocrEnabled = ocrConfig.isEnabled();
-        boolean forceAiOcr = ocrEnabled && ocrConfig.isPdfForceAi() && !"tesseract".equals(ocrConfig.getEngine());
+        boolean isAiEngine = ocrEnabled && ocrConfig.getEngine() != null
+                && !"tesseract".equalsIgnoreCase(ocrConfig.getEngine().trim());
+        boolean forceAiOcr = ocrEnabled && ocrConfig.isPdfForceAi() && isAiEngine;
 
         StringBuilder sb = new StringBuilder();
+        int lastFlushedLen = 0;
+        int ocrPagesSinceFlush = 0;
+        long lastFlushAtMs = System.currentTimeMillis();
+
         try (PDDocument pdfDocument = PDDocument.load(file.toFile(), MemoryUsageSetting.setupMixed(MAX_MAIN_MEMORY_BYTES))) {
             int totalPages = Math.min(pdfDocument.getNumberOfPages(), MAX_TEXT_EXTRACT_PAGES);
             PDFTextStripper stripper = new PDFTextStripper();
@@ -89,12 +111,15 @@ public class PdfFormatHandler implements FormatHandler {
                     pageText = stripper.getText(pdfDocument);
                 }
 
+                boolean pageOcred = false;
+                boolean appendedOcrText = false;
                 boolean needsOcr = ocrEnabled && (forceAiOcr || !isPageTextUsable(pageText));
                 if (needsOcr && ocrPagesUsed < MAX_OCR_PAGES) {
                     if (renderer == null) {
                         renderer = new PDFRenderer(pdfDocument);
                     }
                     ocrPagesUsed++;
+                    pageOcred = true;
                     float ocrDpi = resolveOcrRenderDpi(ocrConfig);
                     log.info("OCR page {}/{} (pdf page {}/{}) using engine '{}' at {} DPI",
                             ocrPagesUsed, Math.min(totalPages, MAX_OCR_PAGES), pageNum, totalPages, ocrConfig.getEngine(), (int) ocrDpi);
@@ -103,7 +128,7 @@ public class PdfFormatHandler implements FormatHandler {
                         String ocrText = FileUtil.ocrFile(language, pageImage);
                         if (ocrText != null && !ocrText.trim().isEmpty()) {
                             sb.append(' ').append(ocrText.trim());
-                            continue;
+                            appendedOcrText = true;
                         }
                     } catch (Exception e) {
                         log.error("Error while OCR-izing PDF page " + pageNum, e);
@@ -111,7 +136,7 @@ public class PdfFormatHandler implements FormatHandler {
                         pageImage.flush();
                     }
                     // Last-resort fallback: if forced AI OCR failed/returned empty, try embedded PDF text
-                    if (forceAiOcr && (pageText == null || pageText.isEmpty())) {
+                    if (!appendedOcrText && forceAiOcr && (pageText == null || pageText.isEmpty())) {
                         stripper.setStartPage(pageNum);
                         stripper.setEndPage(pageNum);
                         pageText = stripper.getText(pdfDocument);
@@ -121,8 +146,31 @@ public class PdfFormatHandler implements FormatHandler {
                     }
                 }
 
-                if (pageText != null && !pageText.trim().isEmpty()) {
+                if (!appendedOcrText && pageText != null && !pageText.trim().isEmpty()) {
                     sb.append(' ').append(pageText.trim());
+                }
+
+                if (partialContentCallback != null && pageNum < totalPages && sb.length() > lastFlushedLen) {
+                    if (pageOcred) {
+                        ocrPagesSinceFlush++;
+                    }
+                    long now = System.currentTimeMillis();
+                    boolean shouldFlush = (pageOcred && isAiEngine)
+                            || (pageOcred && ocrPagesSinceFlush >= PROGRESSIVE_FLUSH_PAGE_INTERVAL)
+                            || (now - lastFlushAtMs) >= PROGRESSIVE_FLUSH_INTERVAL_MS;
+                    if (shouldFlush) {
+                        String snapshot = sb.toString().trim();
+                        if (!snapshot.isEmpty()) {
+                            try {
+                                partialContentCallback.accept(snapshot);
+                                lastFlushedLen = sb.length();
+                                ocrPagesSinceFlush = 0;
+                                lastFlushAtMs = now;
+                            } catch (Exception cbEx) {
+                                log.warn("Progressive OCR content callback failed at PDF page {}", pageNum, cbEx);
+                            }
+                        }
+                    }
                 }
             }
         } catch (Exception e) {

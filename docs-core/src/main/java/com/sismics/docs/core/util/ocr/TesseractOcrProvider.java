@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Local Tesseract CLI OCR provider.
@@ -37,6 +38,11 @@ public class TesseractOcrProvider implements OcrProvider {
     public static final String ID = "tesseract";
     private static final String CMD_TESSERACT = "tesseract";
     private static final String CMD_TESSERACT_EXE = "tesseract.exe";
+    public static final int MIN_OCR_IMAGE_DIMENSION = 2400;
+    public static final int MAX_OCR_IMAGE_DIMENSION = 3500;
+    public static final int DESKEW_ANALYSIS_MAX_DIMENSION = 1000;
+    public static final double MIN_SKEW_ROTATE_DEGREES = 0.5d;
+    public static final long TESSERACT_TIMEOUT_SECONDS = 120L;
 
     @Override
     public String getId() {
@@ -54,15 +60,40 @@ public class TesseractOcrProvider implements OcrProvider {
             throw new IOException(e.getMessage(), e);
         }
 
-        // Upscale, grayscale and deskew the image (copy/work without destroying caller's source image if reused)
-        BufferedImage resizedImage = Scalr.resize(image, Scalr.Method.AUTOMATIC, Scalr.Mode.AUTOMATIC, 3500, Scalr.OP_ANTIALIAS, Scalr.OP_GRAYSCALE);
-        ImageDeskew imageDeskew = new ImageDeskew(resizedImage);
-        BufferedImage deskewedImage = Scalr.rotate(resizedImage, -imageDeskew.getSkewAngle(), Scalr.OP_ANTIALIAS, Scalr.OP_GRAYSCALE);
-        resizedImage.flush();
+        // Convert to grayscale and scale only when needed (avoid blindly upscaling 300-DPI renders to 3500px)
+        int maxDim = Math.max(image.getWidth(), image.getHeight());
+        int targetDim = maxDim < MIN_OCR_IMAGE_DIMENSION
+                ? MIN_OCR_IMAGE_DIMENSION
+                : Math.min(maxDim, MAX_OCR_IMAGE_DIMENSION);
+        BufferedImage preparedImage = Scalr.resize(image, Scalr.Method.AUTOMATIC, Scalr.Mode.AUTOMATIC, targetDim,
+                Scalr.OP_ANTIALIAS, Scalr.OP_GRAYSCALE);
+
+        // Estimate skew angle on a fast downscaled copy (~1000px) to cut pure-Java Hough transform CPU by ~10x
+        double skewAngle = 0.0d;
+        BufferedImage skewSample = targetDim > DESKEW_ANALYSIS_MAX_DIMENSION
+                ? Scalr.resize(preparedImage, Scalr.Method.SPEED, Scalr.Mode.AUTOMATIC, DESKEW_ANALYSIS_MAX_DIMENSION)
+                : preparedImage;
+        try {
+            skewAngle = new ImageDeskew(skewSample).getSkewAngle();
+        } finally {
+            if (skewSample != preparedImage) {
+                skewSample.flush();
+            }
+        }
+
+        BufferedImage ocrImage = preparedImage;
+        if (Math.abs(skewAngle) >= MIN_SKEW_ROTATE_DEGREES) {
+            ocrImage = Scalr.rotate(preparedImage, -skewAngle, Scalr.OP_ANTIALIAS, Scalr.OP_GRAYSCALE);
+            preparedImage.flush();
+        }
+
         Path tmpFile = AppContext.getInstance().getFileService().createTemporaryFile();
         try {
-            ImageIO.write(deskewedImage, "tiff", tmpFile.toFile());
-            deskewedImage.flush();
+            try {
+                ImageIO.write(ocrImage, "tiff", tmpFile.toFile());
+            } finally {
+                ocrImage.flush();
+            }
 
             List<String> command = Lists.newLinkedList(Arrays.asList(
                     tesseractCmd, tmpFile.toAbsolutePath().toString(), "stdout", "-l",
@@ -77,9 +108,29 @@ public class TesseractOcrProvider implements OcrProvider {
             }
 
             new InputStreamReaderThread(process.getErrorStream(), tesseractCmd).start();
-            try (InputStream is = process.getInputStream()) {
-                return CharStreams.toString(new InputStreamReader(is, StandardCharsets.UTF_8));
+            AtomicReference<String> stdoutRef = new AtomicReference<>("");
+            AtomicReference<IOException> stdoutErrRef = new AtomicReference<>();
+            Thread stdoutThread = new Thread(() -> {
+                try (InputStream is = process.getInputStream()) {
+                    stdoutRef.set(CharStreams.toString(new InputStreamReader(is, StandardCharsets.UTF_8)));
+                } catch (IOException e) {
+                    stdoutErrRef.set(e);
+                }
+            }, "tesseract-stdout");
+            stdoutThread.setDaemon(true);
+            stdoutThread.start();
+
+            boolean finished = process.waitFor(TESSERACT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                process.waitFor(5, TimeUnit.SECONDS);
+                throw new IOException("Tesseract OCR timed out after " + TESSERACT_TIMEOUT_SECONDS + "s");
             }
+            stdoutThread.join(5000);
+            if (stdoutErrRef.get() != null) {
+                throw stdoutErrRef.get();
+            }
+            return stdoutRef.get();
         } finally {
             try {
                 Files.deleteIfExists(tmpFile);

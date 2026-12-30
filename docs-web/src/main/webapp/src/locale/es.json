@@ -331,7 +331,10 @@
       "show_image_preview": "Cambiar a vista previa de imagen",
       "show_pdf_viewer": "Cambiar al visor de PDF integrado",
       "open_in_new_tab": "Abrir PDF completo en una nueva pestaña",
-      "pdf_not_embedded": "Su navegador no puede mostrar PDF integrados directamente."
+      "pdf_not_embedded": "Su navegador no puede mostrar PDF integrados directamente.",
+      "ocr_processing_badge": "Extrayendo texto / OCR...",
+      "ocr_processing_hint": "La extracción de texto / OCR se está ejecutando en segundo plano. El contenido podrá buscarse progresivamente; haga clic en Actualizar para comprobar.",
+      "refresh_ocr": "Actualizar"
     },
     "edit": {
       "title": "Editar archivo",

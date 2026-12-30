@@ -331,7 +331,10 @@
       "show_image_preview": "Kalo te parashikimi i imazhit",
       "show_pdf_viewer": "Kalo te shikuesi i integruar i PDF",
       "open_in_new_tab": "Hap PDF-në e plotë në skedë të re",
-      "pdf_not_embedded": "Shfletuesi juaj nuk mund të shfaqë drejtpërdrejt PDF të integruar."
+      "pdf_not_embedded": "Shfletuesi juaj nuk mund të shfaqë drejtpërdrejt PDF të integruar.",
+      "ocr_processing_badge": "Duke nxjerrë tekstin / OCR...",
+      "ocr_processing_hint": "Nxjerrja e tekstit / OCR po ekzekutohet në sfond. Përmbajtja bëhet gradualisht e kërkueshme; klikoni Rifresko për të kontrolluar.",
+      "refresh_ocr": "Rifresko"
     },
     "edit": {
       "title": "Redakto skedarin",

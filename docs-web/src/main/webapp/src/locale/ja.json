@@ -331,7 +331,10 @@
       "show_image_preview": "画像プレビューに切替",
       "show_pdf_viewer": "PDFビューアに切替",
       "open_in_new_tab": "新しいタブで全画面PDFを開く",
-      "pdf_not_embedded": "お使いのブラウザはPDFの直接埋め込み表示に対応していません。"
+      "pdf_not_embedded": "お使いのブラウザはPDFの直接埋め込み表示に対応していません。",
+      "ocr_processing_badge": "テキスト抽出 / OCR 処理中",
+      "ocr_processing_hint": "バックグラウンドでテキスト抽出／OCR を実行中です。処理が完了したページから順次検索可能になります。更新を押して最新状態を確認してください。",
+      "refresh_ocr": "更新"
     },
     "edit": {
       "title": "ファイルを編集",

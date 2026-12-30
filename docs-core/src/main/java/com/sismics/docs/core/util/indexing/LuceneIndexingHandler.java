@@ -96,6 +96,11 @@ public class LuceneIndexingHandler implements IndexingHandler {
     private DirectoryReader directoryReader;
 
     /**
+     * Guard lock for DirectoryReader lifecycle & reference-counted reopen.
+     */
+    private final Object directoryReaderLock = new Object();
+
+    /**
      * Index writer.
      */
     private volatile IndexWriter indexWriter;
@@ -190,11 +195,14 @@ public class LuceneIndexingHandler implements IndexingHandler {
     public void shutDown() {
         shuttingDown = true;
         synchronized (indexWriterLock) {
-            if (directoryReader != null) {
-                try {
-                    directoryReader.close();
-                } catch (IOException e) {
-                    log.error("Error closing the index reader", e);
+            synchronized (directoryReaderLock) {
+                if (directoryReader != null) {
+                    try {
+                        directoryReader.decRef();
+                    } catch (IOException e) {
+                        log.error("Error closing the index reader", e);
+                    }
+                    directoryReader = null;
                 }
             }
             if (indexWriter != null) {
@@ -287,7 +295,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
     public void createFile(final File file) {
         handle(indexWriter -> {
             org.apache.lucene.document.Document luceneDocument = getDocumentFromFile(file);
-            indexWriter.addDocument(luceneDocument);
+            indexWriter.updateDocument(new Term("id", file.getId()), luceneDocument);
         });
     }
 
@@ -497,19 +505,22 @@ public class LuceneIndexingHandler implements IndexingHandler {
      * @throws Exception e
      */
     private void suggestSearchTerms(String search, List<String> suggestionList) throws Exception {
-        DirectoryReader directoryReader = getDirectoryReader();
-        if (directoryReader == null) {
+        DirectoryReader reader = acquireDirectoryReader();
+        if (reader == null) {
             return;
         }
-
-        FuzzySuggester suggester = new FuzzySuggester(directory, "", new StandardAnalyzer());
-        LuceneDictionary dictionary = new LuceneDictionary(directoryReader, "title");
-        suggester.build(dictionary);
-        int lastIndex = search.lastIndexOf(' ');
-        String suggestQuery = search.substring(Math.max(lastIndex, 0));
-        List<Lookup.LookupResult> lookupResultList = suggester.lookup(suggestQuery, false, 10);
-        for (Lookup.LookupResult lookupResult : lookupResultList) {
-            suggestionList.add(lookupResult.key.toString());
+        try {
+            FuzzySuggester suggester = new FuzzySuggester(directory, "", new StandardAnalyzer());
+            LuceneDictionary dictionary = new LuceneDictionary(reader, "title");
+            suggester.build(dictionary);
+            int lastIndex = search.lastIndexOf(' ');
+            String suggestQuery = search.substring(Math.max(lastIndex, 0));
+            List<Lookup.LookupResult> lookupResultList = suggester.lookup(suggestQuery, false, 10);
+            for (Lookup.LookupResult lookupResult : lookupResultList) {
+                suggestionList.add(lookupResult.key.toString());
+            }
+        } finally {
+            releaseDirectoryReader(reader);
         }
     }
 
@@ -524,7 +535,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
      * @return Map of document IDs as key and highlight as value
      * @throws Exception e
      */
-    private Map<String, String> search(String simpleSearchQuery, String fullSearchQuery) throws Exception {
+    Map<String, String> search(String simpleSearchQuery, String fullSearchQuery) throws Exception {
         // The fulltext query searches in all fields
         String simplePart = Strings.nullToEmpty(simpleSearchQuery).trim();
         String fullPart = Strings.nullToEmpty(fullSearchQuery).trim();
@@ -550,41 +561,45 @@ public class LuceneIndexingHandler implements IndexingHandler {
         BooleanQuery query = queryBuilder.build();
 
         // Search
-        DirectoryReader directoryReader = getDirectoryReader();
+        DirectoryReader reader = acquireDirectoryReader();
         Map<String, String> documentMap = Maps.newHashMap();
-        if (directoryReader == null) {
+        if (reader == null) {
             // The directory reader is not yet initialized (probably because there is nothing indexed)
             return documentMap;
         }
-        IndexSearcher searcher = new IndexSearcher(directoryReader);
-        TopDocs topDocs = searcher.search(query, Integer.MAX_VALUE);
-        ScoreDoc[] docs = topDocs.scoreDocs;
+        try {
+            IndexSearcher searcher = new IndexSearcher(reader);
+            TopDocs topDocs = searcher.search(query, Integer.MAX_VALUE);
+            ScoreDoc[] docs = topDocs.scoreDocs;
 
-        SimpleHTMLFormatter simpleHTMLFormatter = new SimpleHTMLFormatter("<strong>", "</strong>");
-        SimpleHTMLEncoder simpleHTMLEncoder = new SimpleHTMLEncoder();
-        Highlighter highlighter = new Highlighter(simpleHTMLFormatter, simpleHTMLEncoder, new QueryScorer(query));
+            SimpleHTMLFormatter simpleHTMLFormatter = new SimpleHTMLFormatter("<strong>", "</strong>");
+            SimpleHTMLEncoder simpleHTMLEncoder = new SimpleHTMLEncoder();
+            Highlighter highlighter = new Highlighter(simpleHTMLFormatter, simpleHTMLEncoder, new QueryScorer(query));
 
-        // Extract document IDs and highlights
-        for (ScoreDoc doc : docs) {
-            org.apache.lucene.document.Document document = searcher.storedFields().document(doc.doc);
-            String type = document.get("doctype");
-            String documentId = null;
-            String highlight = null;
-            if (type.equals("document")) {
-                documentId = document.get("id");
-            } else if (type.equals("file")) {
-                documentId = document.get("document_id");
-                String content = document.get("content");
-                if (content != null) {
-                    highlight = highlighter.getBestFragment(analyzer, "content", content);
+            // Extract document IDs and highlights
+            for (ScoreDoc doc : docs) {
+                org.apache.lucene.document.Document document = searcher.storedFields().document(doc.doc);
+                String type = document.get("doctype");
+                String documentId = null;
+                String highlight = null;
+                if (type.equals("document")) {
+                    documentId = document.get("id");
+                } else if (type.equals("file")) {
+                    documentId = document.get("document_id");
+                    String content = document.get("content");
+                    if (content != null) {
+                        highlight = highlighter.getBestFragment(analyzer, "content", content);
+                    }
+                }
+
+                if (documentId != null) {
+                    if (highlight != null || !documentMap.containsKey(documentId)) {
+                        documentMap.put(documentId, highlight);
+                    }
                 }
             }
-
-            if (documentId != null) {
-                if (highlight != null || !documentMap.containsKey(documentId)) {
-                    documentMap.put(documentId, highlight);
-                }
-            }
+        } finally {
+            releaseDirectoryReader(reader);
         }
 
         return documentMap;
@@ -707,34 +722,87 @@ public class LuceneIndexingHandler implements IndexingHandler {
     }
 
     /**
-     * Returns a valid directory reader.
-     * Take care of reopening the reader if the index has changed
-     * and closing the previous one.
+     * Thread-safely acquires a reference-counted {@link DirectoryReader}, reopening it whenever
+     * the underlying Lucene index has committed new changes. Callers MUST invoke
+     * {@link #releaseDirectoryReader(DirectoryReader)} in a {@code finally} block.
      *
-     * @return the directoryReader
+     * @return an acquired DirectoryReader, or null if the index has no commits yet
      */
-    private DirectoryReader getDirectoryReader() {
-        if (directoryReader == null) {
-            try {
-                if (!DirectoryReader.indexExists(directory)) {
+    private DirectoryReader acquireDirectoryReader() {
+        synchronized (directoryReaderLock) {
+            if (shuttingDown || directory == null) {
+                return null;
+            }
+            if (directoryReader == null) {
+                try {
+                    if (!DirectoryReader.indexExists(directory)) {
+                        return null;
+                    }
+                    directoryReader = DirectoryReader.open(directory);
+                } catch (IOException e) {
+                    log.error("Error creating the directory reader", e);
                     return null;
                 }
-                directoryReader = DirectoryReader.open(directory);
-            } catch (IOException e) {
-                log.error("Error creating the directory reader", e);
-            }
-        } else {
-            try {
-                DirectoryReader newReader = DirectoryReader.openIfChanged(directoryReader);
-                if (newReader != null) {
-                    directoryReader.close();
-                    directoryReader = newReader;
+            } else {
+                try {
+                    DirectoryReader newReader = DirectoryReader.openIfChanged(directoryReader);
+                    if (newReader != null) {
+                        DirectoryReader oldReader = directoryReader;
+                        directoryReader = newReader;
+                        try {
+                            oldReader.decRef();
+                        } catch (IOException e) {
+                            log.warn("Error releasing previous directory reader", e);
+                        }
+                    }
+                } catch (AlreadyClosedException e) {
+                    log.warn("Lucene DirectoryReader was closed unexpectedly; reopening", e);
+                    directoryReader = null;
+                    try {
+                        if (!DirectoryReader.indexExists(directory)) {
+                            return null;
+                        }
+                        directoryReader = DirectoryReader.open(directory);
+                    } catch (IOException reopenEx) {
+                        log.error("Error reopening the directory reader", reopenEx);
+                        return null;
+                    }
+                } catch (IOException e) {
+                    log.error("Error while reopening the directory reader", e);
                 }
-            } catch (IOException e) {
-                log.error("Error while reopening the directory reader", e);
             }
+
+            if (directoryReader == null) {
+                return null;
+            }
+            if (!directoryReader.tryIncRef()) {
+                directoryReader = null;
+                try {
+                    if (!DirectoryReader.indexExists(directory)) {
+                        return null;
+                    }
+                    directoryReader = DirectoryReader.open(directory);
+                    if (!directoryReader.tryIncRef()) {
+                        return null;
+                    }
+                } catch (IOException e) {
+                    log.error("Error reopening closed directory reader", e);
+                    return null;
+                }
+            }
+            return directoryReader;
         }
-        return directoryReader;
+    }
+
+    private void releaseDirectoryReader(DirectoryReader reader) {
+        if (reader == null) {
+            return;
+        }
+        try {
+            reader.decRef();
+        } catch (IOException e) {
+            log.warn("Error releasing directory reader reference", e);
+        }
     }
 
     /**

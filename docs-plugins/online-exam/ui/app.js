@@ -469,22 +469,30 @@
             exam.reference_documents.map(d => `<a class="ref-doc-link" href="${buildDocumentViewUrl(d.id)}" target="_blank" rel="noopener">📄 ${escapeHtml(d.title || d.id)}</a>`).join('') +
             `</div>`
           : '';
+        const canOpen = (isEnabled && exam.can_take) || Boolean(attempt);
+        const titleHtml = canOpen
+          ? `<button type="button" class="exam-title-link btn-open-title">${escapeHtml(exam.title)}</button>`
+          : `<strong>${escapeHtml(exam.title)}</strong>`;
         tr.innerHTML = `
           <td class="col-code"><span class="badge ${getExamStatusBadgeClass(examStatus)}" title="${escapeHtml(getExamStatusLabel(examStatus))}">${escapeHtml(formatCodeVersion(exam.exam_code, exam.exam_version))}</span></td>
-          <td class="col-title"><strong>${escapeHtml(exam.title)}</strong>${refDocsBadges}</td>
-          <td class="col-compact"><span class="badge">${escapeHtml(exam.owner_label || '')}</span></td>
-          <td class="col-compact">${escapeHtml(t('manage.q_score_val', { count: exam.question_count, score: totalScore }))}</td>
-          <td class="col-compact">${attempt ? `<strong>${attempt.score} / ${attempt.max_score}</strong>` : `<span class="subtitle">${escapeHtml(t('exams.not_taken'))}</span>`}</td>
+          <td class="col-title col-title-compact">${titleHtml}${refDocsBadges}</td>
           <td class="col-compact">
             <div class="row-actions">
-              ${(isEnabled && exam.can_take) || attempt ? `<button type="button" class="btn btn-primary btn-sm btn-take">${escapeHtml(takeLabel)}</button>` : ''}
+              ${canOpen ? `<button type="button" class="btn btn-primary btn-sm btn-take">${escapeHtml(takeLabel)}</button>` : ''}
               ${attempt ? `<a class="btn btn-secondary btn-sm" href="${ACTION_BASE}/export_attempt_pdf?examId=${encodeURIComponent(exam.id)}&lang=${encodeURIComponent(currentLang)}" target="_blank">${escapeHtml(t('exams.attempt_pdf'))}</a>` : ''}
             </div>
           </td>
+          <td class="col-compact"><span class="badge">${escapeHtml(exam.owner_label || '')}</span></td>
+          <td class="col-compact">${escapeHtml(t('manage.q_score_val', { count: exam.question_count, score: totalScore }))}</td>
+          <td class="col-trailing">${attempt ? `<strong>${attempt.score} / ${attempt.max_score}</strong>` : `<span class="subtitle">${escapeHtml(t('exams.not_taken'))}</span>`}</td>
         `;
         const takeBtn = tr.querySelector('.btn-take');
         if (takeBtn) {
           takeBtn.addEventListener('click', () => openExam(exam.id));
+        }
+        const titleBtn = tr.querySelector('.btn-open-title');
+        if (titleBtn) {
+          titleBtn.addEventListener('click', () => openExam(exam.id));
         }
         tbody.appendChild(tr);
       });
@@ -550,11 +558,7 @@
         : '';
       tr.innerHTML = `
         <td class="col-code"><span class="badge ${getExamStatusBadgeClass(examStatus)}" title="${escapeHtml(getExamStatusLabel(examStatus))}">${escapeHtml(formatCodeVersion(exam.exam_code, exam.exam_version))}</span></td>
-        <td class="col-title"><strong>${escapeHtml(exam.title)}</strong>${refDocsBadges}</td>
-        <td class="col-compact"><span class="badge">${escapeHtml(exam.owner_label || '')}</span></td>
-        <td class="col-compact">${escapeHtml(t('manage.q_score_val', { count: exam.question_count, score: totalScore }))}</td>
-        <td class="col-compact">${escapeHtml(t('manage.attempts_val', { count: attemptCount }))}</td>
-        <td class="col-compact">${escapeHtml(formatDocDate(exam.updated_at))}</td>
+        <td class="col-title col-title-compact"><strong>${escapeHtml(exam.title)}</strong>${refDocsBadges}</td>
         <td class="col-compact">
           <div class="row-actions">
             <a class="btn btn-secondary btn-sm" href="${ACTION_BASE}/export_blank_pdf?examId=${encodeURIComponent(exam.id)}&lang=${encodeURIComponent(currentLang)}" target="_blank">${escapeHtml(t('manage.btn_blank_pdf'))}</a>
@@ -568,6 +572,10 @@
             <button type="button" class="btn btn-danger btn-sm btn-del">${escapeHtml(t('manage.btn_delete'))}</button>
           </div>
         </td>
+        <td class="col-compact"><span class="badge">${escapeHtml(exam.owner_label || '')}</span></td>
+        <td class="col-compact">${escapeHtml(t('manage.q_score_val', { count: exam.question_count, score: totalScore }))}</td>
+        <td class="col-compact">${escapeHtml(t('manage.attempts_val', { count: attemptCount }))}</td>
+        <td class="col-trailing">${escapeHtml(formatDocDate(exam.updated_at))}</td>
       `;
       tr.querySelector('.btn-ref-docs').addEventListener('click', () => openRefDocsModal(exam));
       tr.querySelector('.btn-acl').addEventListener('click', () => openAclModal(exam));

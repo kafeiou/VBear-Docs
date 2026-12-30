@@ -34,7 +34,8 @@
     "filter_taken": "受験済み",
     "sort_newest": "更新日時が新しい順",
     "sort_title": "試験名順",
-    "sort_code": "試験コード順"
+    "sort_code": "試験コード順",
+    "col_actions": "操作"
   },
   "runner": {
     "back": "← 試験一覧に戻る",

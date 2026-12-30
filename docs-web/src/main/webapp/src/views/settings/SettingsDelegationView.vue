@@ -1188,8 +1188,8 @@ onMounted(() => {
 .view-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -1238,8 +1238,9 @@ onMounted(() => {
 .panel-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
   padding: 12px 16px;
   background: var(--fbv-surface-alt);
   border-bottom: 1px solid var(--fbv-border);
@@ -1257,8 +1258,8 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 16px;
   padding: 12px 16px;
   background: var(--fbv-surface-alt);
   border-bottom: 1px solid var(--fbv-border);

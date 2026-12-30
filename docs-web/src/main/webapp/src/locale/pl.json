@@ -331,7 +331,10 @@
       "show_image_preview": "Przełącz na podgląd obrazu",
       "show_pdf_viewer": "Przełącz na wbudowaną przeglądarkę PDF",
       "open_in_new_tab": "Otwórz pełny PDF w nowej karcie",
-      "pdf_not_embedded": "Twoja przeglądarka nie obsługuje bezpośredniego wyświetlania osadzonych plików PDF."
+      "pdf_not_embedded": "Twoja przeglądarka nie obsługuje bezpośredniego wyświetlania osadzonych plików PDF.",
+      "ocr_processing_badge": "Wyodrębnianie tekstu / OCR...",
+      "ocr_processing_hint": "Wyodrębnianie tekstu / OCR działa w tle. Treść staje się stopniowo dostępna do wyszukiwania; kliknij Odśwież, aby sprawdzić.",
+      "refresh_ocr": "Odśwież"
     },
     "edit": {
       "title": "Edytuj plik",

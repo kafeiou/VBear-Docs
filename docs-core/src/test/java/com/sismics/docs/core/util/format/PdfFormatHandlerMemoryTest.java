@@ -3,8 +3,18 @@ package com.sismics.docs.core.util.format;
 import com.sismics.docs.core.model.context.AppContext;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.FileUtil;
+import com.sismics.docs.core.util.ocr.TesseractOcrProvider;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.junit.Assert;
 import org.junit.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Unit tests for PDF memory/DPI guardrails, file processing concurrency parsing,
@@ -64,5 +74,39 @@ public class PdfFormatHandlerMemoryTest {
         // Extra end calls are safe no-ops
         FileUtil.endProcessingFile(fid);
         Assert.assertFalse(FileUtil.isProcessingFile(fid));
+    }
+
+    @Test
+    public void testPdfExtractContentWithProgressiveCallbackAndTesseractGuardrails() throws Exception {
+        Assert.assertTrue(PdfFormatHandler.PROGRESSIVE_FLUSH_PAGE_INTERVAL > 0);
+        Assert.assertTrue(PdfFormatHandler.PROGRESSIVE_FLUSH_INTERVAL_MS >= 1000L);
+        Assert.assertEquals(120L, TesseractOcrProvider.TESSERACT_TIMEOUT_SECONDS);
+        Assert.assertEquals(1000, TesseractOcrProvider.DESKEW_ANALYSIS_MAX_DIMENSION);
+
+        Path pdf = Files.createTempFile("vbear-pdf-prog-", ".pdf");
+        try {
+            try (PDDocument doc = new PDDocument()) {
+                for (int i = 1; i <= 2; i++) {
+                    PDPage page = new PDPage();
+                    doc.addPage(page);
+                    try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                        cs.beginText();
+                        cs.setFont(PDType1Font.HELVETICA, 12);
+                        cs.newLineAtOffset(50, 700);
+                        cs.showText("Embedded text verification page " + i + " with searchable token ALPHA" + i);
+                        cs.endText();
+                    }
+                }
+                doc.save(pdf.toFile());
+            }
+
+            List<String> partialSnapshots = new ArrayList<>();
+            PdfFormatHandler handler = new PdfFormatHandler();
+            String fullText = handler.extractContent("eng", pdf, partialSnapshots::add);
+            Assert.assertTrue(fullText.contains("ALPHA1"));
+            Assert.assertTrue(fullText.contains("ALPHA2"));
+        } finally {
+            Files.deleteIfExists(pdf);
+        }
     }
 }

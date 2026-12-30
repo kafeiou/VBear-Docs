@@ -34,7 +34,8 @@
     "filter_taken": "Đã làm",
     "sort_newest": "Mới cập nhật nhất",
     "sort_title": "Tên bài thi A-Z",
-    "sort_code": "Mã bài thi A-Z"
+    "sort_code": "Mã bài thi A-Z",
+    "col_actions": "Thao tác"
   },
   "runner": {
     "back": "← Quay lại danh sách bài thi",

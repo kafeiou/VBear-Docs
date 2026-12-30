@@ -676,7 +676,6 @@ function cancel() {
       <ProgressBar v-if="saving && newFiles.length > 0" :value="uploadProgress" style="height: 8px;" />
 
       <div class="form-actions">
-        <Button type="button" :label="t('cancel')" severity="secondary" outlined :disabled="saving" @click="cancel" />
         <Button
           type="submit"
           :label="t('save')"
@@ -685,6 +684,7 @@ function cancel() {
           :disabled="!form.title.trim() || saving"
           data-testid="doc-edit-save"
         />
+        <Button type="button" :label="t('cancel')" severity="secondary" outlined :disabled="saving" @click="cancel" />
       </div>
     </form>
   </div>
@@ -716,6 +716,7 @@ function cancel() {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  max-width: 960px;
 }
 
 .section-title {
@@ -820,7 +821,7 @@ function cancel() {
 
 .form-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--fbv-border-color);

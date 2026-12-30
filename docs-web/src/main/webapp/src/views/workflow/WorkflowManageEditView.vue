@@ -2052,8 +2052,8 @@ onMounted(() => {
 .wf-edit-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -2097,8 +2097,8 @@ onMounted(() => {
 .wf-card-subhead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 10px;
 }

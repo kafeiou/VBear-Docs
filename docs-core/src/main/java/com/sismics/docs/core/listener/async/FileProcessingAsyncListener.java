@@ -29,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * Listener on file processing.
@@ -132,6 +133,17 @@ public class FileProcessingAsyncListener {
             return;
         }
 
+        // Immediately index file metadata (filename / document link) before potentially slow thumbnailing & OCR
+        // so users can search the file by name immediately instead of waiting for OCR to complete.
+        if (event.isExtractContent() && file.get().getDocumentId() != null
+                && (file.get().getContent() == null || file.get().getContent().isEmpty())) {
+            try {
+                AppContext.getInstance().getIndexingHandler().updateFile(file.get());
+            } catch (Exception e) {
+                log.warn("Unable to pre-index file metadata before OCR: " + file.get().getId(), e);
+            }
+        }
+
         // Find a format handler
         FormatHandler formatHandler = FormatHandlerUtil.find(file.get().getMimeType());
         if (formatHandler == null) {
@@ -148,27 +160,27 @@ public class FileProcessingAsyncListener {
             return;
         }
 
-        String content = extractContent(formatHandler, event, file.get());
+        String content = extractContent(formatHandler, event, file.get(),
+                partialContent -> persistAndIndexContent(event.getFileId(), partialContent));
 
-        // Open a new transaction to save the file content
+        persistAndIndexContent(event.getFileId(), content);
+    }
+
+    private void persistAndIndexContent(String fileId, String content) {
+        // Open a new transaction to save the file content and upsert the search index
         TransactionUtil.handle(() -> {
-            // Save the file to database
             FileDao fileDao = new FileDao();
-            File freshFile = fileDao.getActiveById(event.getFileId());
+            File freshFile = fileDao.getActiveById(fileId);
             if (freshFile == null) {
-                // The file has been deleted since the text extraction started, ignore the result
+                // The file has been deleted since text extraction started, ignore the result
                 return;
             }
 
             freshFile.setContent(content);
             fileDao.update(freshFile);
 
-            // Update index with the updated file
-            if (isFileCreated) {
-                AppContext.getInstance().getIndexingHandler().createFile(freshFile);
-            } else {
-                AppContext.getInstance().getIndexingHandler().updateFile(freshFile);
-            }
+            // Idempotent upsert into Lucene so initial, progressive, and final updates never duplicate documents
+            AppContext.getInstance().getIndexingHandler().updateFile(freshFile);
         });
     }
 
@@ -255,17 +267,19 @@ public class FileProcessingAsyncListener {
      * @param file Fresh file
      * @return Text content
      */
-    private String extractContent(FormatHandler formatHandler, FileEvent event, File file) {
+    private String extractContent(FormatHandler formatHandler, FileEvent event, File file,
+                                  Consumer<String> partialContentCallback) {
         // Extract text content from the file
         long startTime = System.currentTimeMillis();
         String content = null;
         log.info("Start extracting content from: " + file);
         try {
-            content = formatHandler.extractContent(event.getLanguage(), event.getUnencryptedFile());
+            content = formatHandler.extractContent(event.getLanguage(), event.getUnencryptedFile(), partialContentCallback);
         } catch (Throwable e) {
             log.error("Error extracting content from: " + file, e);
         }
-        log.info(MessageFormat.format("File content extracted in {0}ms: " + file.getId(), System.currentTimeMillis() - startTime));
+        log.info(MessageFormat.format("File content extracted in {0}ms ({1} chars): " + file.getId(),
+                System.currentTimeMillis() - startTime, content != null ? content.length() : 0));
 
         return content;
     }

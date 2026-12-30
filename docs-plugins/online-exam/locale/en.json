@@ -34,7 +34,8 @@
     "filter_taken": "Completed",
     "sort_newest": "Newest first",
     "sort_title": "Title A-Z",
-    "sort_code": "Exam Code A-Z"
+    "sort_code": "Exam Code A-Z",
+    "col_actions": "Actions"
   },
   "runner": {
     "back": "← Back to Exam List",

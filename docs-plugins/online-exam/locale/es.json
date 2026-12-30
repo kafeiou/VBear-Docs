@@ -34,7 +34,8 @@
     "filter_taken": "Completado",
     "sort_newest": "Más recientes primero",
     "sort_title": "Título A-Z",
-    "sort_code": "Código A-Z"
+    "sort_code": "Código A-Z",
+    "col_actions": "Acciones"
   },
   "runner": {
     "back": "← Volver a la lista de exámenes",

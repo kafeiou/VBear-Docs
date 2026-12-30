@@ -358,9 +358,15 @@ input[type="text"], input[type="number"], input[type="date"], select, textarea {
 
 .panel-head {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+}
+
+.modal-card .panel-head {
+  justify-content: space-between;
 }
 
 .table-wrap {
@@ -392,8 +398,9 @@ input[type="text"], input[type="number"], input[type="date"], select, textarea {
 
 .data-table th.col-code,
 .data-table td.col-code {
-  min-width: 150px;
-  max-width: 280px;
+  width: 11rem;
+  min-width: 140px;
+  max-width: 240px;
   white-space: normal;
   word-break: break-word;
 }
@@ -410,6 +417,35 @@ input[type="text"], input[type="number"], input[type="date"], select, textarea {
   min-width: 240px;
   white-space: normal;
   word-break: break-word;
+}
+
+.data-table th.col-title-compact,
+.data-table td.col-title-compact {
+  width: 20rem;
+  min-width: 200px;
+  max-width: 30rem;
+}
+
+.data-table th.col-trailing,
+.data-table td.col-trailing {
+  width: auto;
+  white-space: nowrap;
+}
+
+.exam-title-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.exam-title-link:hover {
+  text-decoration: underline;
 }
 
 .data-table .row-actions {

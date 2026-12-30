@@ -331,7 +331,10 @@
       "show_image_preview": "Switch to image preview",
       "show_pdf_viewer": "Switch to embedded PDF viewer",
       "open_in_new_tab": "Open full PDF in new tab",
-      "pdf_not_embedded": "Your browser cannot display embedded PDF directly."
+      "pdf_not_embedded": "Your browser cannot display embedded PDF directly.",
+      "ocr_processing_badge": "Extracting text / OCR...",
+      "ocr_processing_hint": "Text extraction / OCR is running in the background. Content becomes searchable progressively as pages finish; click Refresh to check.",
+      "refresh_ocr": "Refresh text"
     },
     "edit": {
       "title": "Edit file",

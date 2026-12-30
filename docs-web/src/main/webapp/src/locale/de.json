@@ -331,7 +331,10 @@
       "show_image_preview": "Zur Bildvorschau wechseln",
       "show_pdf_viewer": "Zum eingebetteten PDF-Viewer wechseln",
       "open_in_new_tab": "Vollständiges PDF in neuem Tab öffnen",
-      "pdf_not_embedded": "Ihr Browser kann eingebettete PDFs nicht direkt anzeigen."
+      "pdf_not_embedded": "Ihr Browser kann eingebettete PDFs nicht direkt anzeigen.",
+      "ocr_processing_badge": "Texterkennung / OCR läuft...",
+      "ocr_processing_hint": "Texterkennung / OCR läuft im Hintergrund. Inhalte werden schrittweise durchsuchbar; klicken Sie auf Aktualisieren, um den Fortschritt zu prüfen.",
+      "refresh_ocr": "Aktualisieren"
     },
     "edit": {
       "title": "Datei bearbeiten",
