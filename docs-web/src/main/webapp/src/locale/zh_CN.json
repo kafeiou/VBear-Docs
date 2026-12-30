@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "系统自动跳过（发起人尚未设置有效代理人）",
     "auto_del_skipped_not_listed": "系统自动跳过（指定对象 {user} 非发起人预先设置的代理人）",
     "auto_del_skipped_no_date": "系统自动跳过（表单未填写有效的代理日期区间）",
-    "auto_del_skipped_admin": "系统自动跳过（管理员或停用账号不适用自动代理）"
+    "auto_del_skipped_admin": "系统自动跳过（管理员或停用账号不适用自动代理）",
+    "filter_delegation_all": "全部待办",
+    "filter_delegation_self": "本人待办",
+    "filter_delegation_delegated": "代理待办"
   },
   "workflow_form": {
     "init_fields_title": "发起表单组件（选填）",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "已完成批量操作，共处理 {count} 条记录。",
     "admin_empty": "暂无符合条件的职务代理记录。",
     "self_manage_switch_label": "允许用户自设代理人",
-    "self_manage_disabled_notice": "当前由系统管理员统一管理职务代理人。您可查看自己的代理设置并切换已授权的代理对象，如需新增或变更代理人请联系管理员。"
+    "self_manage_disabled_notice": "当前由系统管理员统一管理职务代理人。您可查看自己的代理设置并切换已授权的代理对象，如需新增或变更代理人请联系管理员。",
+    "col_scope": "代理范围",
+    "scope_all_short": "全业务代理",
+    "scope_workflow_short": "指定工作流程",
+    "scope_all_option": "全业务代理（可切换为被代理人身份操作全部业务）",
+    "scope_workflow_option": "仅代理指定工作流程（免切换账号，仅限于待我审批直接代签）",
+    "scope_all_hint": "代理人可从右上角切换为您的身份，查看文档并审批所有工作流程。",
+    "scope_workflow_hint": "代理人无法切换成您的账号，只能在自己的工作流程中心直接代签指定流程，不会看到您的其他文档、标签或流程。",
+    "select_workflows_label": "指定可代理的工作流程",
+    "select_workflows_placeholder": "请选择 1 个以上要代理的工作流程",
+    "select_workflow_required": "请至少选择 1 个要代理的工作流程。",
+    "model_deleted_tag": "已删除",
+    "no_active_models_warn": "当前无有效流程",
+    "deleted_models_cleanup_hint": "先前绑定但已删除的流程模板已自动排除，保存时请确认勾选至少 1 个有效流程。",
+    "go_workflow_sign_btn": "前往代签",
+    "delete_model_warning": "注意：当前有 {count} 条职务代理规则绑定了此流程模板。删除后，进行中的旧申请单仍可正常代签完成，但不会再匹配新申请单。",
+    "signing_as_delegate_banner": "正在代理「{principal}」审批此节点",
+    "select_delegated_principal_label": "选择代表审批的被代理人",
+    "selected_workflows_count": "已选择 {count} 个工作流程"
   }
 }

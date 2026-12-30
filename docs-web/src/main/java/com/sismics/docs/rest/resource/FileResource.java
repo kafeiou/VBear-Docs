@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.text.MessageFormat;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,6 +136,7 @@ public class FileResource extends BaseResource {
 
         // Get the document
         DocumentDto documentDto = null;
+        boolean uploadedViaStepAllowance = false;
         if (Strings.isNullOrEmpty(documentId)) {
             documentId = null;
         } else {
@@ -143,18 +145,29 @@ public class FileResource extends BaseResource {
             documentDto = documentDao.getDocument(documentId, PermType.WRITE, targetIdList);
             if (documentDto == null) {
                 // Allow step-scoped file upload when the caller is the target of any active allow_upload step
-                // (including parallel countersign batches) or a workflow manager proxy-signing one
+                // (including parallel countersign batches), an authorized workflow-scoped delegate, or a workflow manager
                 List<RouteStepDto> currentSteps = new RouteStepDao().getCurrentSteps(documentId);
                 for (RouteStepDto currentStep : currentSteps) {
                     if (currentStep.isAllowUpload()) {
                         if (targetIdList.contains(currentStep.getTargetId())) {
                             documentDto = documentDao.getDocument(documentId, PermType.READ, targetIdList);
+                            uploadedViaStepAllowance = documentDto != null;
                             break;
                         } else if (canManageWorkflows()) {
                             documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+                            uploadedViaStepAllowance = documentDto != null;
                             break;
                         }
                     }
+                }
+                if (documentDto == null && new com.sismics.docs.core.service.WorkflowDelegationService()
+                        .hasActiveDelegatedAllowUploadStep(
+                                principal.getId(), targetIdList, isCurrentRequestDelegating(), documentId, new Date())) {
+                    if (previousFileId != null) {
+                        throw new ForbiddenClientException();
+                    }
+                    documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+                    uploadedViaStepAllowance = documentDto != null;
                 }
             }
             if (documentDto == null) {
@@ -183,7 +196,7 @@ public class FileResource extends BaseResource {
             }
             String fileId = FileUtil.createFile(name, previousFileId, unencryptedFile, fileSize, documentDto == null ?
                     defaultLanguage : documentDto.getLanguage(), principal.getId(), documentId);
-            if (documentId != null) {
+            if (documentId != null && !uploadedViaStepAllowance) {
                 new DocumentDao().clearWorkflowOnly(documentId);
             }
 
@@ -679,6 +692,7 @@ public class FileResource extends BaseResource {
         boolean authenticated = authenticate();
         
         // Check document visibility
+        boolean delegatedAccessOnly = false;
         if (documentId != null) {
             if (!Strings.isNullOrEmpty(shareId)) {
                 com.sismics.docs.core.model.jpa.Share activeShare =
@@ -687,7 +701,15 @@ public class FileResource extends BaseResource {
             }
             AclDao aclDao = new AclDao();
             if (!aclDao.checkPermission(documentId, PermType.READ, getTargetIdList(shareId))) {
-                throw new NotFoundException();
+                boolean delegatedAllowed = Strings.isNullOrEmpty(shareId)
+                        && authenticated
+                        && new com.sismics.docs.core.service.WorkflowDelegationService()
+                                .hasActiveDelegatedStepForDocument(
+                                        principal.getId(), getTargetIdList(null), isCurrentRequestDelegating(), documentId, new Date());
+                if (!delegatedAllowed) {
+                    throw new NotFoundException();
+                }
+                delegatedAccessOnly = true;
             }
         } else if (!authenticated) {
             throw new ForbiddenClientException();
@@ -695,6 +717,7 @@ public class FileResource extends BaseResource {
 
         FileDao fileDao = new FileDao();
         boolean includeCreator = authenticated
+                && !delegatedAccessOnly
                 && !principal.isGuest()
                 && !"guest".equalsIgnoreCase(principal.getName())
                 && Strings.isNullOrEmpty(shareId);
@@ -1703,6 +1726,14 @@ public class FileResource extends BaseResource {
         // Get the document
         DocumentDao documentDao = new DocumentDao();
         DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, getTargetIdList(shareId));
+        if (documentDto == null
+                && Strings.isNullOrEmpty(shareId)
+                && principal != null && !principal.isAnonymous() && !principal.isGuest()
+                && new com.sismics.docs.core.service.WorkflowDelegationService()
+                        .hasActiveDelegatedStepForDocument(
+                                principal.getId(), getTargetIdList(null), isCurrentRequestDelegating(), documentId, new Date())) {
+            documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+        }
         if (documentDto == null) {
             throw new NotFoundException();
         }
@@ -1872,7 +1903,18 @@ public class FileResource extends BaseResource {
             // Check document accessibility
             AclDao aclDao = new AclDao();
             if (!aclDao.checkPermission(file.getDocumentId(), PermType.READ, getTargetIdList(shareId))) {
-                throw new ForbiddenClientException();
+                boolean delegatedAllowed = Strings.isNullOrEmpty(shareId)
+                        && file.isLatestVersion()
+                        && principal != null
+                        && !principal.isAnonymous()
+                        && !principal.isGuest()
+                        && !"guest".equalsIgnoreCase(principal.getName())
+                        && new com.sismics.docs.core.service.WorkflowDelegationService()
+                                .hasActiveDelegatedStepForDocument(
+                                        principal.getId(), getTargetIdList(null), isCurrentRequestDelegating(), file.getDocumentId(), new Date());
+                if (!delegatedAllowed) {
+                    throw new ForbiddenClientException();
+                }
             }
             // Historical (non-latest) versions require direct/inherited WRITE permission and are never exposed on shares
             if (!file.isLatestVersion()) {

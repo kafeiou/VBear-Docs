@@ -1,11 +1,48 @@
 package com.sismics.docs.core.dao.dto;
 
+import com.sismics.docs.core.model.jpa.UserDelegation;
+
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
- * User delegation DTO combining delegation record fields with principal and delegate user details.
+ * User delegation DTO combining delegation record fields with principal, delegate user details,
+ * scope, and bound workflow route model references.
  */
 public class UserDelegationDto {
+    public static final class RouteModelRef {
+        private final String id;
+        private final String name;
+        private final String category;
+        private final boolean deleted;
+
+        public RouteModelRef(String id, String name, String category, boolean deleted) {
+            this.id = id;
+            this.name = name;
+            this.category = category;
+            this.deleted = deleted;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public String getCategory() {
+            return category;
+        }
+
+        public boolean isDeleted() {
+            return deleted;
+        }
+    }
+
     private String id;
     private String principalUserId;
     private String principalUsername;
@@ -16,6 +53,8 @@ public class UserDelegationDto {
     private String delegateName;
     private boolean delegateActive;
     private boolean enabled;
+    private String scope = UserDelegation.SCOPE_ALL;
+    private List<RouteModelRef> routeModels = new ArrayList<>();
     private Long startTimestamp;
     private Long endTimestamp;
     private String note;
@@ -111,6 +150,52 @@ public class UserDelegationDto {
     public UserDelegationDto setEnabled(boolean enabled) {
         this.enabled = enabled;
         return this;
+    }
+
+    public String getScope() {
+        return UserDelegation.normalizeScope(scope);
+    }
+
+    public UserDelegationDto setScope(String scope) {
+        this.scope = UserDelegation.normalizeScope(scope);
+        return this;
+    }
+
+    public boolean isWorkflowScope() {
+        return UserDelegation.SCOPE_WORKFLOW.equals(getScope());
+    }
+
+    public boolean isFullScope() {
+        return UserDelegation.SCOPE_ALL.equals(getScope());
+    }
+
+    public List<RouteModelRef> getRouteModels() {
+        return routeModels;
+    }
+
+    public UserDelegationDto setRouteModels(List<RouteModelRef> routeModels) {
+        this.routeModels = routeModels != null ? routeModels : new ArrayList<>();
+        return this;
+    }
+
+    public Set<String> getRouteModelIds() {
+        Set<String> ids = new LinkedHashSet<>();
+        for (RouteModelRef ref : routeModels) {
+            if (ref != null && ref.getId() != null && !ref.getId().isEmpty()) {
+                ids.add(ref.getId());
+            }
+        }
+        return ids;
+    }
+
+    public int getActiveRouteModelCount() {
+        int count = 0;
+        for (RouteModelRef ref : routeModels) {
+            if (ref != null && !ref.isDeleted()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public Long getStartTimestamp() {

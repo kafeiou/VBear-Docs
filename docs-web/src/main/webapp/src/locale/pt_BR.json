@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Ignorado automaticamente (solicitante sem delegados configurados)",
     "auto_del_skipped_not_listed": "Ignorado automaticamente ({user} não está nos delegados pré-configurados)",
     "auto_del_skipped_no_date": "Ignorado automaticamente (sem intervalo de datas válido)",
-    "auto_del_skipped_admin": "Ignorado automaticamente (administradores ou contas inativas inelegíveis)"
+    "auto_del_skipped_admin": "Ignorado automaticamente (administradores ou contas inativas inelegíveis)",
+    "filter_delegation_all": "Todos pendentes",
+    "filter_delegation_self": "Meus",
+    "filter_delegation_delegated": "Delegados"
   },
   "workflow_form": {
     "init_fields_title": "Campos do formulário inicial (opcional)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Escopo da delegação",
+    "scope_all_short": "Delegação total",
+    "scope_workflow_short": "Fluxos específicos",
+    "scope_all_option": "Delegação total (alternar conta para todas as tarefas)",
+    "scope_workflow_option": "Apenas fluxos específicos (sem alternar conta, aprovação direta)",
+    "scope_all_hint": "O delegado pode alternar para sua conta para ver documentos e aprovar todos os fluxos.",
+    "scope_workflow_hint": "O delegado não pode alternar para sua conta e só aprova os fluxos selecionados sem ver outros documentos ou tags.",
+    "select_workflows_label": "Fluxos permitidos",
+    "select_workflows_placeholder": "Selecione um ou mais fluxos",
+    "select_workflow_required": "Selecione pelo menos um fluxo para delegar.",
+    "model_deleted_tag": "Excluído",
+    "no_active_models_warn": "Sem fluxos ativos",
+    "deleted_models_cleanup_hint": "Modelos excluídos anteriormente foram removidos. Selecione pelo menos um fluxo ativo antes de salvar.",
+    "go_workflow_sign_btn": "Ir aprovar",
+    "delete_model_warning": "Aviso: {count} regra(s) de delegação usam este modelo. Fluxos em andamento continuam assináveis, mas novos não.",
+    "signing_as_delegate_banner": "Aprovando esta etapa como delegado de \"{principal}\"",
+    "select_delegated_principal_label": "Assinar em nome de",
+    "selected_workflows_count": "{count} fluxos selecionados"
   }
 }

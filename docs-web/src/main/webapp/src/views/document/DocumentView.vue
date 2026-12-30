@@ -104,12 +104,27 @@ const canDownload = computed(() =>
   doc.value ? canDownloadFile(appStore.info, authStore.user, null, doc.value) : false,
 )
 
+const isDelegatedOnly = computed(() => Boolean(doc.value?.workflow_delegated_only))
+
+function applyStepFromQuery(data: DocumentDetail) {
+  const wantedStepId = typeof route.query.stepId === 'string' ? route.query.stepId : ''
+  if (!wantedStepId || !Array.isArray(data.route_steps)) return
+  const matched = data.route_steps.find((s) => String((s as Record<string, unknown>).id || '') === wantedStepId)
+  if (matched) {
+    data.route_step = matched
+  }
+}
+
 function syncTabFromRoute() {
   const tab = typeof route.params.tab === 'string' ? route.params.tab : ''
+  if (isDelegatedOnly.value && (tab === 'permissions' || tab === 'activity')) {
+    activeTab.value = 'workflow'
+    return
+  }
   if (tab === 'workflow' || tab === 'permissions' || tab === 'activity' || tab === 'content') {
     activeTab.value = tab
   } else {
-    activeTab.value = 'content'
+    activeTab.value = isDelegatedOnly.value ? 'workflow' : 'content'
   }
 }
 
@@ -121,14 +136,22 @@ async function loadDocument(silent = false) {
   }
   try {
     const data = await getDocument(docId.value)
+    applyStepFromQuery(data)
     doc.value = data
     fileCount.value = data.file_count ?? 0
     if (!silent) {
       const explicitTab = typeof route.params.tab === 'string' ? route.params.tab : ''
-      if (data.route_step && !explicitTab) {
+      if (data.workflow_delegated_only && (explicitTab === 'permissions' || explicitTab === 'activity' || !explicitTab)) {
+        activeTab.value = 'workflow'
+      } else if (data.route_step && !explicitTab) {
         activeTab.value = 'workflow'
       } else {
         syncTabFromRoute()
+      }
+      if (data.workflow_delegated_only) {
+        comments.value = []
+      } else {
+        void loadComments()
       }
     }
   } catch (err) {
@@ -145,7 +168,7 @@ async function loadDocument(silent = false) {
 }
 
 async function loadComments() {
-  if (!docId.value) return
+  if (!docId.value || doc.value?.workflow_delegated_only) return
   try {
     comments.value = await listComments(docId.value)
   } catch {
@@ -154,9 +177,17 @@ async function loadComments() {
 }
 
 watch(docId, () => {
-  loadDocument()
-  loadComments()
+  void loadDocument()
 })
+
+watch(
+  () => route.query.stepId,
+  () => {
+    if (doc.value) {
+      applyStepFromQuery(doc.value)
+    }
+  },
+)
 
 watch(
   () => route.params.tab,
@@ -167,8 +198,7 @@ watch(
 
 onMounted(() => {
   directory.ensureLoaded()
-  loadDocument()
-  loadComments()
+  void loadDocument()
 })
 
 function switchTab(tab: 'content' | 'workflow' | 'permissions' | 'activity') {
@@ -480,7 +510,7 @@ function confirmDeleteComment(c: CommentItem) {
               />
             </a>
             <Button
-              v-if="canDownload"
+              v-if="canDownload && !isDelegatedOnly"
               :label="t('document.view.export_pdf')"
               icon="pi pi-file-pdf"
               severity="secondary"
@@ -489,7 +519,7 @@ function confirmDeleteComment(c: CommentItem) {
               @click="pdfDialogOpen = true"
             />
             <Button
-              v-if="authStore.isAuthenticated && authStore.user?.username !== 'guest'"
+              v-if="authStore.isAuthenticated && authStore.user?.username !== 'guest' && !isDelegatedOnly"
               :label="t('notify.button')"
               icon="pi pi-envelope"
               severity="secondary"
@@ -546,6 +576,7 @@ function confirmDeleteComment(c: CommentItem) {
             <Tag v-if="doc.route_step" severity="warn" value="!" class="tab-badge" />
           </button>
           <button
+            v-if="!isDelegatedOnly"
             type="button"
             class="tab-btn"
             :class="{ active: activeTab === 'permissions' }"
@@ -556,6 +587,7 @@ function confirmDeleteComment(c: CommentItem) {
             {{ t('document.view.permissions.permissions') }}
           </button>
           <button
+            v-if="!isDelegatedOnly"
             type="button"
             class="tab-btn"
             :class="{ active: activeTab === 'activity' }"
@@ -595,7 +627,7 @@ function confirmDeleteComment(c: CommentItem) {
       </div>
 
       <!-- Right Sidebar: Active Workflow Reviewer Card + Comments -->
-      <aside class="right-sidebar">
+      <aside v-if="doc.route_step || !isDelegatedOnly" class="right-sidebar">
         <DocumentReviewerCard
           v-if="doc.route_step"
           :document-id="doc.id"
@@ -606,7 +638,7 @@ function confirmDeleteComment(c: CommentItem) {
           @files-uploaded="onStepFilesUploaded"
         />
 
-        <div class="comments-card">
+        <div v-if="!isDelegatedOnly" class="comments-card">
         <div class="comments-header">
           <i class="pi pi-comments" />
           <span>{{ t('document.view.comments') }}</span>

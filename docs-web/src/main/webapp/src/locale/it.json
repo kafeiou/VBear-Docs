@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Saltato automaticamente (nessun delegato configurato)",
     "auto_del_skipped_not_listed": "Saltato automaticamente ({user} non è tra i delegati preconfigurati)",
     "auto_del_skipped_no_date": "Saltato automaticamente (nessun intervallo di date valido)",
-    "auto_del_skipped_admin": "Saltato automaticamente (amministratori o account inattivi non idonei)"
+    "auto_del_skipped_admin": "Saltato automaticamente (amministratori o account inattivi non idonei)",
+    "filter_delegation_all": "Tutti in sospeso",
+    "filter_delegation_self": "Personali",
+    "filter_delegation_delegated": "Delegati"
   },
   "workflow_form": {
     "init_fields_title": "Campi modulo di avvio (facoltativo)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Ambito delega",
+    "scope_all_short": "Delega completa",
+    "scope_workflow_short": "Flussi specifici",
+    "scope_all_option": "Delega completa (cambio account per tutte le attività)",
+    "scope_workflow_option": "Solo flussi specifici (senza cambio account, firma diretta)",
+    "scope_all_hint": "Il delegato può passare al tuo account per consultare documenti e approvare tutti i flussi.",
+    "scope_workflow_hint": "Il delegato non può cambiare account e può approvare solo i flussi selezionati senza vedere altri documenti o tag.",
+    "select_workflows_label": "Flussi consentiti",
+    "select_workflows_placeholder": "Seleziona uno o più flussi",
+    "select_workflow_required": "Seleziona almeno un flusso da delegare.",
+    "model_deleted_tag": "Eliminato",
+    "no_active_models_warn": "Nessun flusso attivo",
+    "deleted_models_cleanup_hint": "I modelli eliminati in precedenza sono stati esclusi. Seleziona almeno un flusso attivo prima di salvare.",
+    "go_workflow_sign_btn": "Vai ad approvare",
+    "delete_model_warning": "Avviso: {count} regola/e di delega fanno riferimento a questo modello. Le istanze in corso restano firmabili, ma non le nuove.",
+    "signing_as_delegate_banner": "Firma di questo passaggio come delegato per \"{principal}\"",
+    "select_delegated_principal_label": "Firma per conto di",
+    "selected_workflows_count": "{count} flussi selezionati"
   }
 }

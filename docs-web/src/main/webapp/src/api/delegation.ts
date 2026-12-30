@@ -1,6 +1,14 @@
 import api, { toFormBody } from './client'
 
 export type DelegationStatus = 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'DISABLED'
+export type DelegationScope = 'ALL' | 'WORKFLOW'
+
+export interface DelegationRouteModelRef {
+  id: string
+  name: string
+  category?: string
+  deleted?: boolean
+}
 
 export interface UserDelegationItem {
   id: string
@@ -11,6 +19,10 @@ export interface UserDelegationItem {
   delegate_username: string
   delegate_name: string
   enabled: boolean
+  scope?: DelegationScope
+  route_model_ids?: string[]
+  route_models?: DelegationRouteModelRef[]
+  active_route_model_count?: number
   start_date: number | null
   end_date: number | null
   note: string | null
@@ -44,6 +56,8 @@ export interface DelegationBatchCreatePayload {
   delegate_usernames: string[]
   principal_username?: string
   enabled?: boolean
+  scope?: DelegationScope
+  route_model_ids?: string[]
   start_date?: number | null
   end_date?: number | null
   note?: string | null
@@ -64,6 +78,8 @@ export interface DelegationSavePayload {
   delegate_username: string
   principal_username?: string
   enabled?: boolean
+  scope?: DelegationScope
+  route_model_ids?: string[]
   start_date?: number | null
   end_date?: number | null
   note?: string | null
@@ -71,6 +87,9 @@ export interface DelegationSavePayload {
 
 export interface DelegationUpdatePayload {
   enabled?: boolean
+  scope?: DelegationScope
+  route_model_ids?: string[]
+  route_models_submitted?: boolean
   start_date?: number | null | ''
   end_date?: number | null | ''
   note?: string | null
@@ -84,6 +103,11 @@ export async function listMyDelegations(): Promise<DelegationListResponse> {
 export async function listAvailableDelegations(): Promise<UserDelegationItem[]> {
   const { data } = await api.get<{ delegations: UserDelegationItem[] }>('/delegation/available')
   return data.delegations ?? []
+}
+
+export async function listDelegationRouteModels(): Promise<DelegationRouteModelRef[]> {
+  const { data } = await api.get<{ route_models: DelegationRouteModelRef[] }>('/delegation/route_models')
+  return data.route_models ?? []
 }
 
 export async function listUserDelegationsForAdmin(username: string): Promise<AdminUserDelegationResponse> {
@@ -116,6 +140,10 @@ export async function batchCreateDelegations(
     enabled: payload.enabled !== false ? 'true' : 'false',
   }
   if (payload.principal_username) params.principal_username = payload.principal_username
+  if (payload.scope) params.scope = payload.scope
+  if (payload.route_model_ids && payload.route_model_ids.length > 0) {
+    params.route_model_id = payload.route_model_ids
+  }
   if (payload.start_date != null) params.start_date = String(payload.start_date)
   if (payload.end_date != null) params.end_date = String(payload.end_date)
   if (payload.note != null) params.note = payload.note
@@ -129,6 +157,10 @@ export async function createDelegation(payload: DelegationSavePayload): Promise<
     enabled: payload.enabled !== false ? 'true' : 'false',
   }
   if (payload.principal_username) params.principal_username = payload.principal_username
+  if (payload.scope) params.scope = payload.scope
+  if (payload.route_model_ids && payload.route_model_ids.length > 0) {
+    params.route_model_id = payload.route_model_ids
+  }
   if (payload.start_date != null) params.start_date = String(payload.start_date)
   if (payload.end_date != null) params.end_date = String(payload.end_date)
   if (payload.note != null) params.note = payload.note
@@ -139,6 +171,11 @@ export async function createDelegation(payload: DelegationSavePayload): Promise<
 export async function updateDelegation(id: string, payload: DelegationUpdatePayload): Promise<{ id: string; status: DelegationStatus }> {
   const params: Record<string, unknown> = {}
   if (payload.enabled !== undefined) params.enabled = payload.enabled ? 'true' : 'false'
+  if (payload.scope !== undefined) params.scope = payload.scope
+  if (payload.route_models_submitted) params.route_models_submitted = 'true'
+  if (payload.route_model_ids !== undefined) {
+    params.route_model_id = payload.route_model_ids
+  }
   if (payload.start_date !== undefined) {
     params.start_date = payload.start_date === null || payload.start_date === '' ? '' : String(payload.start_date)
   }

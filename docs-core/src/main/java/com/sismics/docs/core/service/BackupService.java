@@ -77,6 +77,8 @@ public class BackupService {
             "T_AUDIT_LOG",
             "T_ROUTE_MODEL",
             "T_ROUTE_MODEL_VERSION",
+            "T_USER_DELEGATION",
+            "T_USER_DELEGATION_ROUTE_MODEL",
             "T_ROUTE_STEP_MODEL",
             "T_ROUTE",
             "T_ROUTE_STEP",

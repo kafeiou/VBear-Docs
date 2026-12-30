@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Tự động bỏ qua (người khởi tạo chưa thiết lập người ủy quyền hợp lệ)",
     "auto_del_skipped_not_listed": "Tự động bỏ qua ({user} không nằm trong danh sách người ủy quyền đã thiết lập)",
     "auto_del_skipped_no_date": "Tự động bỏ qua (chưa nhập khoảng thời gian ủy quyền hợp lệ)",
-    "auto_del_skipped_admin": "Tự động bỏ qua (tài khoản quản trị hoặc đã vô hiệu hóa không áp dụng)"
+    "auto_del_skipped_admin": "Tự động bỏ qua (tài khoản quản trị hoặc đã vô hiệu hóa không áp dụng)",
+    "filter_delegation_all": "Tất cả chờ duyệt",
+    "filter_delegation_self": "Của tôi",
+    "filter_delegation_delegated": "Được ủy quyền"
   },
   "workflow_form": {
     "init_fields_title": "Trường biểu mẫu khởi tạo (tùy chọn)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Hoàn tất thao tác hàng loạt ({count} bản ghi).",
     "admin_empty": "Không tìm thấy bản ghi ủy quyền nào phù hợp.",
     "self_manage_switch_label": "Cho phép người dùng tự thiết lập đại diện",
-    "self_manage_disabled_notice": "Ủy quyền đại diện hiện được quản trị viên quản lý tập trung. Bạn có thể xem danh sách và chuyển đổi sang các ủy quyền đã được cấp, nhưng không thể tự thêm hoặc chỉnh sửa."
+    "self_manage_disabled_notice": "Ủy quyền đại diện hiện được quản trị viên quản lý tập trung. Bạn có thể xem danh sách và chuyển đổi sang các ủy quyền đã được cấp, nhưng không thể tự thêm hoặc chỉnh sửa.",
+    "col_scope": "Phạm vi ủy quyền",
+    "scope_all_short": "Ủy quyền toàn phần",
+    "scope_workflow_short": "Quy trình chỉ định",
+    "scope_all_option": "Ủy quyền toàn phần (chuyển đổi tài khoản để xử lý toàn bộ công việc)",
+    "scope_workflow_option": "Chỉ ủy quyền quy trình chỉ định (không đổi tài khoản, ký trực tiếp tại Trung tâm quy trình)",
+    "scope_all_hint": "Người được ủy quyền có thể chuyển sang tài khoản của bạn để xem tài liệu và phê duyệt mọi quy trình.",
+    "scope_workflow_hint": "Người được ủy quyền không thể chuyển tài khoản và chỉ ký trực tiếp các quy trình được chọn, không thấy tài liệu hay thẻ khác của bạn.",
+    "select_workflows_label": "Chọn quy trình được ủy quyền",
+    "select_workflows_placeholder": "Chọn ít nhất 1 quy trình để ủy quyền",
+    "select_workflow_required": "Vui lòng chọn ít nhất 1 quy trình để ủy quyền.",
+    "model_deleted_tag": "Đã xóa",
+    "no_active_models_warn": "Không có quy trình hợp lệ",
+    "deleted_models_cleanup_hint": "Các mẫu quy trình đã xóa trước đó đã được loại bỏ. Vui lòng chọn ít nhất 1 quy trình đang hoạt động khi lưu.",
+    "go_workflow_sign_btn": "Đi tới ký duyệt",
+    "delete_model_warning": "Lưu ý: Hiện có {count} quy tắc ủy quyền đang gắn với mẫu quy trình này. Các hồ sơ đang chạy vẫn có thể ký hoàn tất, nhưng hồ sơ mới sẽ không còn khớp.",
+    "signing_as_delegate_banner": "Đang ký bước này thay cho \"{principal}\"",
+    "select_delegated_principal_label": "Chọn người ủy quyền đại diện ký",
+    "selected_workflows_count": "Đã chọn {count} quy trình"
   }
 }

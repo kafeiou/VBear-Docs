@@ -6,12 +6,14 @@ import com.sismics.docs.core.constant.Constants;
 import com.sismics.docs.core.dao.AuthenticationTokenDao;
 import com.sismics.docs.core.dao.GroupDao;
 import com.sismics.docs.core.dao.RoleBaseFunctionDao;
+import com.sismics.docs.core.dao.RouteModelDao;
 import com.sismics.docs.core.dao.UserDao;
 import com.sismics.docs.core.dao.UserDelegationDao;
 import com.sismics.docs.core.dao.criteria.GroupCriteria;
 import com.sismics.docs.core.dao.dto.GroupDto;
 import com.sismics.docs.core.dao.dto.UserDelegationDto;
 import com.sismics.docs.core.model.jpa.AuthenticationToken;
+import com.sismics.docs.core.model.jpa.RouteModel;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.model.jpa.UserDelegation;
 import com.sismics.docs.core.util.AuditLogUtil;
@@ -86,7 +88,7 @@ public class DelegationResource extends BaseResource {
             UserDao userDao = new UserDao();
             Date now = new Date();
             for (UserDelegationDto dto : dao.findIncomingByDelegateId(principal.getId())) {
-                if (!dto.isActiveNow(now)) {
+                if (!dto.isFullScope() || !dto.isActiveNow(now)) {
                     continue;
                 }
                 User principalUser = userDao.getById(dto.getPrincipalUserId());
@@ -100,6 +102,32 @@ public class DelegationResource extends BaseResource {
 
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("delegations", arr)
+                .build()).build();
+    }
+
+    /**
+     * Lists minimal metadata (id, name, category) of all active workflow route models
+     * so principals and admins can configure workflow-scoped delegations regardless of launch ACLs.
+     */
+    @GET
+    @Path("route_models")
+    public Response listSelectableRouteModels() {
+        if (!authenticate() || principal.isGuest() || Constants.GUEST_USER_ID.equalsIgnoreCase(principal.getName())) {
+            throw new ForbiddenClientException();
+        }
+        List<RouteModel> activeModels = new RouteModelDao().findAll();
+        activeModels.sort(java.util.Comparator
+                .comparing((RouteModel m) -> Strings.nullToEmpty(m.getCategory()), String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(m -> Strings.nullToEmpty(m.getName()), String.CASE_INSENSITIVE_ORDER));
+        JsonArrayBuilder arr = Json.createArrayBuilder();
+        for (RouteModel rm : activeModels) {
+            arr.add(Json.createObjectBuilder()
+                    .add("id", rm.getId())
+                    .add("name", Strings.nullToEmpty(rm.getName()))
+                    .add("category", Strings.nullToEmpty(rm.getCategory())));
+        }
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("route_models", arr)
                 .build()).build();
     }
 
@@ -259,6 +287,8 @@ public class DelegationResource extends BaseResource {
             @FormParam("principal_username") String principalUsername,
             @FormParam("delegate_username") List<String> delegateUsernames,
             @FormParam("enabled") Boolean enabledParam,
+            @FormParam("scope") String scopeParam,
+            @FormParam("route_model_id") List<String> routeModelIds,
             @FormParam("start_date") String startDateStr,
             @FormParam("end_date") String endDateStr,
             @FormParam("note") String note) {
@@ -272,6 +302,8 @@ public class DelegationResource extends BaseResource {
         if (delegateUsernames == null || delegateUsernames.isEmpty()) {
             throw new ClientException("ValidationError", "At least one delegate_username is required");
         }
+        String scope = parseAndValidateScope(scopeParam);
+        List<String> validatedModelIds = validateScopeRouteModels(scope, routeModelIds);
         note = ValidationUtil.validateLength(note, "note", 0, 200, true);
         Date startDate = ValidationUtil.validateDate(startDateStr, "start_date", true);
         Date endDate = ValidationUtil.validateDate(endDateStr, "end_date", true);
@@ -345,15 +377,20 @@ public class DelegationResource extends BaseResource {
                     .setPrincipalUserId(principalUser.getId())
                     .setDelegateUserId(delegateUser.getId())
                     .setEnabled(enabled)
+                    .setScope(scope)
                     .setStartDate(startDate)
                     .setEndDate(endDate)
                     .setNote(StringUtils.stripToNull(note))
                     .setCreatedBy(actorId);
             String id = dao.create(entity);
+            if (UserDelegation.SCOPE_WORKFLOW.equals(scope)) {
+                dao.replaceRouteModels(id, validatedModelIds);
+            }
             idsArr.add(id);
             AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
                     "Delegation created: " + principalUser.getUsername() + " -> " + delegateUser.getUsername()
-                            + " (enabled=" + enabled + ")");
+                            + " (enabled=" + enabled + ", scope=" + scope
+                            + (UserDelegation.SCOPE_WORKFLOW.equals(scope) ? ", models=" + validatedModelIds.size() : "") + ")");
         }
 
         return Response.ok().entity(Json.createObjectBuilder()
@@ -371,6 +408,8 @@ public class DelegationResource extends BaseResource {
             @FormParam("principal_username") String principalUsername,
             @FormParam("delegate_username") String delegateUsername,
             @FormParam("enabled") Boolean enabledParam,
+            @FormParam("scope") String scopeParam,
+            @FormParam("route_model_id") List<String> routeModelIds,
             @FormParam("start_date") String startDateStr,
             @FormParam("end_date") String endDateStr,
             @FormParam("note") String note) {
@@ -382,6 +421,8 @@ public class DelegationResource extends BaseResource {
         checkCanManageDelegation();
 
         ValidationUtil.validateRequired(delegateUsername, "delegate_username");
+        String scope = parseAndValidateScope(scopeParam);
+        List<String> validatedModelIds = validateScopeRouteModels(scope, routeModelIds);
         note = ValidationUtil.validateLength(note, "note", 0, 200, true);
         Date startDate = ValidationUtil.validateDate(startDateStr, "start_date", true);
         Date endDate = ValidationUtil.validateDate(endDateStr, "end_date", true);
@@ -435,30 +476,39 @@ public class DelegationResource extends BaseResource {
                 .setPrincipalUserId(principalUser.getId())
                 .setDelegateUserId(delegateUser.getId())
                 .setEnabled(enabled)
+                .setScope(scope)
                 .setStartDate(startDate)
                 .setEndDate(endDate)
                 .setNote(StringUtils.stripToNull(note))
                 .setCreatedBy(actorId);
         String id = dao.create(entity);
+        if (UserDelegation.SCOPE_WORKFLOW.equals(scope)) {
+            dao.replaceRouteModels(id, validatedModelIds);
+        }
 
         AuditLogUtil.create(principalUser, AuditLogType.UPDATE, actorId,
                 "Delegation created: " + principalUser.getUsername() + " -> " + delegateUser.getUsername()
-                        + " (enabled=" + enabled + ")");
+                        + " (enabled=" + enabled + ", scope=" + scope
+                        + (UserDelegation.SCOPE_WORKFLOW.equals(scope) ? ", models=" + validatedModelIds.size() : "") + ")");
 
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("id", id)
+                .add("scope", scope)
                 .add("status", entity.computeStatus(new Date()))
                 .build()).build();
     }
 
     /**
-     * Updates an existing delegation's enabled toggle, validity window, and note.
+     * Updates an existing delegation's enabled toggle, scope, workflow route models, validity window, and note.
      */
     @POST
     @Path("{id: [a-z0-9\\-]+}")
     public Response update(
             @PathParam("id") String id,
             @FormParam("enabled") Boolean enabledParam,
+            @FormParam("scope") String scopeParam,
+            @FormParam("route_model_id") List<String> routeModelIds,
+            @FormParam("route_models_submitted") Boolean routeModelsSubmitted,
             @FormParam("start_date") String startDateStr,
             @FormParam("end_date") String endDateStr,
             @FormParam("note") String note) {
@@ -479,9 +529,24 @@ public class DelegationResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
+        String previousScope = existing.getScope();
+        String targetScope = !Strings.isNullOrEmpty(scopeParam) ? parseAndValidateScope(scopeParam) : previousScope;
+        boolean hasModelsInput = Boolean.TRUE.equals(routeModelsSubmitted)
+                || (routeModelIds != null && !routeModelIds.isEmpty())
+                || !targetScope.equals(previousScope);
+
+        List<String> validatedModelIds = null;
+        if (UserDelegation.SCOPE_WORKFLOW.equals(targetScope)) {
+            if (hasModelsInput) {
+                // On edit, automatically discard any soft-deleted route model IDs and require >= 1 active model
+                validatedModelIds = validateScopeRouteModelsOnUpdate(routeModelIds);
+            }
+        }
+
         if (enabledParam != null) {
             existing.setEnabled(enabledParam);
         }
+        existing.setScope(targetScope);
         if (startDateStr != null) {
             existing.setStartDate(startDateStr.trim().isEmpty()
                     ? null : ValidationUtil.validateDate(startDateStr, "start_date", true));
@@ -500,9 +565,14 @@ public class DelegationResource extends BaseResource {
         }
 
         dao.update(existing);
+        if (UserDelegation.SCOPE_ALL.equals(targetScope)) {
+            dao.deleteRouteModels(existing.getId());
+        } else if (validatedModelIds != null) {
+            dao.replaceRouteModels(existing.getId(), validatedModelIds);
+        }
 
         Date now = new Date();
-        if (!existing.isEffectiveAt(now)) {
+        if (!existing.isEffectiveAt(now) || !existing.isFullScope()) {
             new AuthenticationTokenDao().deleteDelegationTokensForPair(
                     existing.getPrincipalUserId(), existing.getDelegateUserId());
         }
@@ -514,11 +584,12 @@ public class DelegationResource extends BaseResource {
             AuditLogUtil.create(principalUser, AuditLogType.UPDATE, resolveAuditActorId(),
                     "Delegation updated: " + principalUser.getUsername() + " -> "
                             + (delegateUser != null ? delegateUser.getUsername() : existing.getDelegateUserId())
-                            + " (enabled=" + existing.isEnabled() + ")");
+                            + " (enabled=" + existing.isEnabled() + ", scope=" + existing.getScope() + ")");
         }
 
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("id", existing.getId())
+                .add("scope", existing.getScope())
                 .add("status", existing.computeStatus(now))
                 .build()).build();
     }
@@ -602,6 +673,15 @@ public class DelegationResource extends BaseResource {
         Date now = new Date();
         if (delegation == null || !delegation.isEffectiveAt(now)) {
             throw new ForbiddenClientException();
+        }
+        if (!delegation.isFullScope()) {
+            throw new WebApplicationException(
+                    Response.status(Response.Status.FORBIDDEN)
+                            .entity(Json.createObjectBuilder()
+                                    .add("type", "DelegationScopeNotSwitchable")
+                                    .add("message", "Workflow-scoped delegations cannot switch accounts; approve directly in Workflow Center")
+                                    .build())
+                            .build());
         }
 
         String ip = request.getHeader("x-forwarded-for");
@@ -728,6 +808,16 @@ public class DelegationResource extends BaseResource {
     }
 
     private JsonObjectBuilder toJson(UserDelegationDto dto, Date now) {
+        JsonArrayBuilder modelsArr = Json.createArrayBuilder();
+        JsonArrayBuilder modelIdsArr = Json.createArrayBuilder();
+        for (UserDelegationDto.RouteModelRef ref : dto.getRouteModels()) {
+            modelIdsArr.add(ref.getId());
+            modelsArr.add(Json.createObjectBuilder()
+                    .add("id", ref.getId())
+                    .add("name", Strings.nullToEmpty(ref.getName()))
+                    .add("category", Strings.nullToEmpty(ref.getCategory()))
+                    .add("deleted", ref.isDeleted()));
+        }
         JsonObjectBuilder b = Json.createObjectBuilder()
                 .add("id", dto.getId())
                 .add("principal_username", dto.getPrincipalUsername())
@@ -737,6 +827,10 @@ public class DelegationResource extends BaseResource {
                 .add("delegate_name", JsonUtil.nullable(dto.getDelegateName()))
                 .add("delegate_active", dto.isDelegateActive())
                 .add("enabled", dto.isEnabled())
+                .add("scope", dto.getScope())
+                .add("route_model_ids", modelIdsArr)
+                .add("route_models", modelsArr)
+                .add("active_route_model_count", dto.getActiveRouteModelCount())
                 .add("status", dto.computeStatus(now))
                 .add("active_now", dto.isActiveNow(now))
                 .add("note", JsonUtil.nullable(dto.getNote()))
@@ -753,6 +847,80 @@ public class DelegationResource extends BaseResource {
             b.addNull("end_date");
         }
         return b;
+    }
+
+    private String parseAndValidateScope(String rawScope) {
+        if (rawScope == null || rawScope.trim().isEmpty()) {
+            return UserDelegation.SCOPE_ALL;
+        }
+        String upper = rawScope.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!UserDelegation.SCOPE_ALL.equals(upper) && !UserDelegation.SCOPE_WORKFLOW.equals(upper)) {
+            throw new ClientException("ValidationError", "Unsupported delegation scope");
+        }
+        return upper;
+    }
+
+    private List<String> validateScopeRouteModels(String scope, List<String> rawIds) {
+        if (!UserDelegation.SCOPE_WORKFLOW.equals(scope)) {
+            return java.util.Collections.emptyList();
+        }
+        Set<String> uniqueIds = collectTrimmedIds(rawIds);
+        if (uniqueIds.isEmpty()) {
+            throw new ClientException("ValidationError", "At least one active workflow template is required for WORKFLOW scope");
+        }
+        RouteModelDao rmDao = new RouteModelDao();
+        List<String> valid = new java.util.ArrayList<>(uniqueIds.size());
+        for (String modelId : uniqueIds) {
+            RouteModel rm = rmDao.getActiveById(modelId);
+            if (rm == null) {
+                throw new ClientException("ValidationError", "Workflow template not found or deleted");
+            }
+            valid.add(rm.getId());
+        }
+        return valid;
+    }
+
+    private List<String> validateScopeRouteModelsOnUpdate(List<String> rawIds) {
+        Set<String> uniqueIds = collectTrimmedIds(rawIds);
+        RouteModelDao rmDao = new RouteModelDao();
+        List<String> activeValid = new java.util.ArrayList<>();
+        for (String modelId : uniqueIds) {
+            RouteModel active = rmDao.getActiveById(modelId);
+            if (active != null) {
+                activeValid.add(active.getId());
+            } else {
+                // Allow previously soft-deleted models to be dropped automatically on edit,
+                // but reject completely fabricated non-existent IDs.
+                RouteModel any = com.sismics.util.context.ThreadLocalContext.get().getEntityManager()
+                        .find(RouteModel.class, modelId);
+                if (any == null) {
+                    throw new ClientException("ValidationError", "Workflow template not found");
+                }
+            }
+        }
+        if (activeValid.isEmpty()) {
+            throw new ClientException("ValidationError", "At least one active workflow template is required for WORKFLOW scope");
+        }
+        return activeValid;
+    }
+
+    private static Set<String> collectTrimmedIds(List<String> rawIds) {
+        Set<String> set = new java.util.LinkedHashSet<>();
+        if (rawIds == null) {
+            return set;
+        }
+        for (String raw : rawIds) {
+            if (raw == null) {
+                continue;
+            }
+            for (String part : raw.split(",")) {
+                String trimmed = part.trim();
+                if (!trimmed.isEmpty()) {
+                    set.add(trimmed);
+                }
+            }
+        }
+        return set;
     }
 
     /**

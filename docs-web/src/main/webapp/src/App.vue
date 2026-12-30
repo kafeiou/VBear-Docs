@@ -46,7 +46,12 @@ const reindexPercent = computed(() => {
 
 <template>
   <Toast position="top-right" />
-  <ConfirmDialog />
+  <ConfirmDialog
+    :pt="{
+      root: { style: 'max-width: 34rem; width: 92vw;' },
+      message: { style: 'white-space: pre-line; line-height: 1.55;' },
+    }"
+  />
   <RouterView />
 
   <div v-if="showGlobalOverlay" class="fbv-maintenance-overlay" role="alertdialog" aria-modal="true">

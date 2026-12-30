@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Аутоматски прескочено (подносилац нема подешене заменике)",
     "auto_del_skipped_not_listed": "Аутоматски прескочено ({user} није на листи унапред подешених заменика)",
     "auto_del_skipped_no_date": "Аутоматски прескочено (није унет исправан опсег датума)",
-    "auto_del_skipped_admin": "Аутоматски прескочено (администратори и неактивни налози су изузети)"
+    "auto_del_skipped_admin": "Аутоматски прескочено (администратори и неактивни налози су изузети)",
+    "filter_delegation_all": "Svi na čekanju",
+    "filter_delegation_self": "Moji",
+    "filter_delegation_delegated": "Delegirani"
   },
   "workflow_form": {
     "init_fields_title": "Поља почетног обрасца (опционо)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Opseg delegiranja",
+    "scope_all_short": "Potpuno delegiranje",
+    "scope_workflow_short": "Određeni tokovi",
+    "scope_all_option": "Potpuno delegiranje (prebacivanje naloga za sve zadatke)",
+    "scope_workflow_option": "Samo određeni tokovi (bez prebacivanja naloga, direktno odobravanje)",
+    "scope_all_hint": "Zamenik može preći na vaš nalog radi pristupa dokumentima i svim tokovima posla.",
+    "scope_workflow_hint": "Zamenik ne može preći na vaš nalog i direktno odobrava samo izabrane tokove bez uvida u ostale dokumente.",
+    "select_workflows_label": "Dozvoljeni tokovi posla",
+    "select_workflows_placeholder": "Izaberite jedan ili više tokova",
+    "select_workflow_required": "Izaberite najmanje jedan tok posla za delegiranje.",
+    "model_deleted_tag": "Obrisano",
+    "no_active_models_warn": "Nema aktivnih tokova",
+    "deleted_models_cleanup_hint": "Obrisani šabloni su isključeni. Izaberite najmanje jedan aktivan tok pre čuvanja.",
+    "go_workflow_sign_btn": "Idi na odobravanje",
+    "delete_model_warning": "Napomena: {count} pravilo/a delegiranja koristi ovaj šablon. Tokovi u toku se mogu potpisati, ali novi neće odgovarati.",
+    "signing_as_delegate_banner": "Odobravanje ovog koraka kao zamenik za „{principal}”",
+    "select_delegated_principal_label": "Potpiši u ime",
+    "selected_workflows_count": "Izabrano tokova: {count}"
   }
 }

@@ -15,11 +15,16 @@ import Message from 'primevue/message'
 import Dialog from 'primevue/dialog'
 import Chip from 'primevue/chip'
 import ToggleSwitch from 'primevue/toggleswitch'
+import MultiSelect from 'primevue/multiselect'
+import RadioButton from 'primevue/radiobutton'
 import {
   batchCreateDelegations,
   deleteDelegation,
+  listDelegationRouteModels,
   listUserDelegationsForAdmin,
   updateDelegation,
+  type DelegationRouteModelRef,
+  type DelegationScope,
   type DelegationStatus,
   type UserDelegationItem,
 } from '@/api/delegation'
@@ -87,12 +92,33 @@ const delPickedUser = ref<SelectedTarget | null>(null)
 const delSelectedUsers = ref<SelectedTarget[]>([])
 const delOrgFilter = ref('ALL')
 const delGroups = ref<GroupItem[]>([])
+const delRouteModels = ref<DelegationRouteModelRef[]>([])
 const delSaving = ref(false)
-const delForm = reactive({
+const delForm = reactive<{
+  enabled: boolean
+  scope: DelegationScope
+  route_model_ids: string[]
+  start_local: string
+  end_local: string
+  note: string
+}>({
   enabled: true,
+  scope: 'ALL',
+  route_model_ids: [],
   start_local: '',
   end_local: '',
   note: '',
+})
+
+const delGroupedRouteModelOptions = computed(() => {
+  const groups = new Map<string, DelegationRouteModelRef[]>()
+  for (const rm of delRouteModels.value) {
+    const cat = (rm.category || '').trim() || t('workflow_picker.uncategorized')
+    const arr = groups.get(cat) || []
+    arr.push(rm)
+    groups.set(cat, arr)
+  }
+  return Array.from(groups.entries()).map(([label, items]) => ({ label, items }))
 })
 
 const canManageUserDelegations = computed(
@@ -313,7 +339,12 @@ function openCreateUserDelegation() {
   if (delGroups.value.length === 0) {
     void listGroups(1, true, true).then((g) => { delGroups.value = g }).catch(() => {})
   }
+  if (delRouteModels.value.length === 0) {
+    void listDelegationRouteModels().then((m) => { delRouteModels.value = m }).catch(() => {})
+  }
   delForm.enabled = true
+  delForm.scope = 'ALL'
+  delForm.route_model_ids = []
   delForm.start_local = ''
   delForm.end_local = ''
   delForm.note = ''
@@ -342,12 +373,17 @@ function removeUserEditDelegate(username: string) {
 
 function openEditUserDelegation(item: UserDelegationItem) {
   delEditingItem.value = item
+  if (delRouteModels.value.length === 0) {
+    void listDelegationRouteModels().then((m) => { delRouteModels.value = m }).catch(() => {})
+  }
   delPickedUser.value = {
     type: 'USER',
     name: item.delegate_username,
     label: item.delegate_name ? `${item.delegate_name} (${item.delegate_username})` : item.delegate_username,
   }
   delForm.enabled = item.enabled
+  delForm.scope = item.scope === 'WORKFLOW' ? 'WORKFLOW' : 'ALL'
+  delForm.route_model_ids = (item.route_models || []).filter((rm) => !rm.deleted).map((rm) => rm.id)
   delForm.start_local = toDelLocalInput(item.start_date)
   delForm.end_local = toDelLocalInput(item.end_date)
   delForm.note = item.note || ''
@@ -362,11 +398,18 @@ async function saveUserDelegation() {
     toast.add({ severity: 'warn', summary: t('delegation.title'), detail: t('delegation.invalid_date_range'), life: 4000 })
     return
   }
+  if (delForm.scope === 'WORKFLOW' && delForm.route_model_ids.length === 0) {
+    toast.add({ severity: 'warn', summary: t('delegation.title'), detail: t('delegation.select_workflow_required'), life: 4000 })
+    return
+  }
   delSaving.value = true
   try {
     if (delEditingItem.value) {
       await updateDelegation(delEditingItem.value.id, {
         enabled: delForm.enabled,
+        scope: delForm.scope,
+        route_models_submitted: delForm.scope === 'WORKFLOW',
+        route_model_ids: delForm.scope === 'WORKFLOW' ? delForm.route_model_ids : [],
         start_date: startMs,
         end_date: endMs,
         note: delForm.note.trim(),
@@ -384,6 +427,8 @@ async function saveUserDelegation() {
         principal_username: routeUsername.value,
         delegate_usernames: names,
         enabled: delForm.enabled,
+        scope: delForm.scope,
+        route_model_ids: delForm.scope === 'WORKFLOW' ? delForm.route_model_ids : undefined,
         start_date: startMs,
         end_date: endMs,
         note: delForm.note.trim(),
@@ -1172,6 +1217,7 @@ onMounted(() => {
             <thead>
               <tr>
                 <th>{{ t('delegation.col_delegate') }}</th>
+                <th>{{ t('delegation.col_scope') }}</th>
                 <th>{{ t('delegation.col_status') }}</th>
                 <th>{{ t('delegation.col_window') }}</th>
                 <th>{{ t('delegation.col_enabled') }}</th>
@@ -1183,6 +1229,42 @@ onMounted(() => {
                 <td>
                   <strong>{{ d.delegate_name || d.delegate_username }}</strong>
                   <div class="muted">{{ d.delegate_username }}</div>
+                </td>
+                <td>
+                  <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
+                    <Tag
+                      :value="d.scope === 'WORKFLOW' ? t('delegation.scope_workflow_short') : t('delegation.scope_all_short')"
+                      :severity="d.scope === 'WORKFLOW' ? 'secondary' : 'info'"
+                    />
+                    <div v-if="d.scope === 'WORKFLOW'" style="display: flex; flex-wrap: wrap; gap: 4px;">
+                      <span
+                        v-for="rm in (d.route_models || []).slice(0, 4)"
+                        :key="rm.id"
+                        :style="{
+                          fontSize: '0.78rem',
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          background: 'rgba(148,163,184,0.16)',
+                          textDecoration: rm.deleted ? 'line-through' : 'none',
+                          opacity: rm.deleted ? 0.65 : 1,
+                        }"
+                      >
+                        {{ rm.name }}<template v-if="rm.deleted"> ({{ t('delegation.model_deleted_tag') }})</template>
+                      </span>
+                      <span
+                        v-if="(d.route_models?.length || 0) > 4"
+                        style="font-size: 0.78rem; padding: 1px 6px; border-radius: 4px; background: rgba(148,163,184,0.16);"
+                        :title="(d.route_models || []).map((rm) => rm.deleted ? `${rm.name} (${t('delegation.model_deleted_tag')})` : rm.name).join(', ')"
+                      >
+                        +{{ (d.route_models?.length || 0) - 4 }}
+                      </span>
+                      <Tag
+                        v-if="(d.active_route_model_count ?? 0) === 0"
+                        severity="warn"
+                        :value="t('delegation.no_active_models_warn')"
+                      />
+                    </div>
+                  </div>
                 </td>
                 <td>
                   <Tag :value="t(`delegation.status_${d.status.toLowerCase()}`)" :severity="delStatusSeverity(d.status)" />
@@ -1265,6 +1347,38 @@ onMounted(() => {
           <div style="display: flex; align-items: center; justify-content: space-between;">
             <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.col_enabled') }}</label>
             <ToggleSwitch v-model="delForm.enabled" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.col_scope') }}</label>
+            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+              <RadioButton v-model="delForm.scope" input-id="ue-del-scope-all" value="ALL" />
+              <span>{{ t('delegation.scope_all_option') }}</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+              <RadioButton v-model="delForm.scope" input-id="ue-del-scope-wf" value="WORKFLOW" />
+              <span>{{ t('delegation.scope_workflow_option') }}</span>
+            </label>
+          </div>
+          <div v-if="delForm.scope === 'WORKFLOW'" style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.select_workflows_label') }}</label>
+            <MultiSelect
+              v-model="delForm.route_model_ids"
+              :options="delGroupedRouteModelOptions"
+              option-group-label="label"
+              option-group-children="items"
+              option-label="name"
+              option-value="id"
+              filter
+              :filter-fields="['name', 'category']"
+              display="chip"
+              :max-selected-labels="3"
+              :selected-items-label="t('delegation.selected_workflows_count', { count: delForm.route_model_ids.length })"
+              scroll-height="260px"
+              show-clear
+              :virtual-scroller-options="delRouteModels.length > 50 ? { itemSize: 38 } : undefined"
+              fluid
+              :placeholder="t('delegation.select_workflows_placeholder')"
+            />
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <label style="font-weight: 600; font-size: 0.88rem;">{{ t('delegation.start_date') }}</label>

@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "自動スキップ（起票者に有効な代理人が設定されていません）",
     "auto_del_skipped_not_listed": "自動スキップ（指定された {user} は事前登録済みの代理人ではありません）",
     "auto_del_skipped_no_date": "自動スキップ（有効な代理期間が入力されていません）",
-    "auto_del_skipped_admin": "自動スキップ（管理者または無効アカウントは対象外）"
+    "auto_del_skipped_admin": "自動スキップ（管理者または無効アカウントは対象外）",
+    "filter_delegation_all": "すべて",
+    "filter_delegation_self": "自分宛",
+    "filter_delegation_delegated": "代理分"
   },
   "workflow_form": {
     "init_fields_title": "開始フォーム項目（任意）",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "一括処理が完了しました（{count} 件）。",
     "admin_empty": "条件に一致する代理人設定はありません。",
     "self_manage_switch_label": "一般ユーザーの代理人自己設定を許可",
-    "self_manage_disabled_notice": "現在、職務代理人は管理者により一括管理されています。設定内容の閲覧や付与された代理への切替は可能ですが、追加・変更は管理者へご依頼ください。"
+    "self_manage_disabled_notice": "現在、職務代理人は管理者により一括管理されています。設定内容の閲覧や付与された代理への切替は可能ですが、追加・変更は管理者へご依頼ください。",
+    "col_scope": "代理範囲",
+    "scope_all_short": "全業務代理",
+    "scope_workflow_short": "指定ワークフローのみ",
+    "scope_all_option": "全業務代理（アカウント切替により全業務を代行可能）",
+    "scope_workflow_option": "指定ワークフローのみ（アカウント切替不要・ワークフローセンターで直接代理承認）",
+    "scope_all_hint": "代理人はアカウントを切り替えて文書閲覧や全ワークフロー承認を行えます。",
+    "scope_workflow_hint": "代理人はアカウントを切り替えられず、指定された承認待ちワークフローのみ直接代理承認できます（他の文書・タグ・履歴は非公開）。",
+    "select_workflows_label": "代理対象のワークフロー",
+    "select_workflows_placeholder": "代理するワークフローを1つ以上選択",
+    "select_workflow_required": "代理するワークフローを1つ以上選択してください。",
+    "model_deleted_tag": "削除済",
+    "no_active_models_warn": "有効なフローなし",
+    "deleted_models_cleanup_hint": "削除済みのワークフローテンプレートは自動除外されました。保存前に有効なワークフローを1つ以上選択してください。",
+    "go_workflow_sign_btn": "代理承認へ",
+    "delete_model_warning": "注意：現在 {count} 件の代理設定がこのワークフローテンプレートに紐づいています。削除後も進行中の申請は代理承認できますが、新規申請は対象外となります。",
+    "signing_as_delegate_banner": "「{principal}」の代理としてこのステップを承認中",
+    "select_delegated_principal_label": "代理対象の承認者を選択",
+    "selected_workflows_count": "{count} 件のワークフローを選択中"
   }
 }

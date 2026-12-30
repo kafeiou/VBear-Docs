@@ -9,6 +9,7 @@ import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import Dialog from 'primevue/dialog'
 import RadioButton from 'primevue/radiobutton'
+import Select from 'primevue/select'
 import {
   getDocumentRoutes,
   validateRouteStep,
@@ -68,6 +69,7 @@ const stepUploading = ref(false)
 const submitting = ref(false)
 const errorMsg = ref('')
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const selectedDelegatedForUserId = ref('')
 
 // Reject modal state
 const rejectDialogOpen = ref(false)
@@ -78,6 +80,34 @@ const rejectModel = reactive({
 })
 
 const hasParallelSteps = computed(() => (props.routeSteps?.length || 0) > 1)
+
+const hasMultipleDelegatedCandidates = computed(() =>
+  Boolean(props.routeStep?.is_delegated && (props.routeStep.delegated_candidates?.length || 0) > 1),
+)
+
+const delegatedCandidateOptions = computed(() =>
+  (props.routeStep?.delegated_candidates || []).map((c) => ({
+    value: c.user_id,
+    label: c.name ? `${c.name} (${c.username})` : directory.formatUserDisplay(c.username),
+  })),
+)
+
+const activeDelegatedCandidate = computed(() => {
+  const candidates = props.routeStep?.delegated_candidates || []
+  if (candidates.length > 0) {
+    return candidates.find((c) => c.user_id === selectedDelegatedForUserId.value) || candidates[0]
+  }
+  return null
+})
+
+const activeDelegatedPrincipalLabel = computed(() => {
+  if (activeDelegatedCandidate.value) {
+    const c = activeDelegatedCandidate.value
+    return c.name ? `${c.name} (${c.username})` : directory.formatUserDisplay(c.username)
+  }
+  return props.routeStep?.delegated_for_name
+    || directory.formatUserDisplay(props.routeStep?.delegated_for_username)
+})
 
 const canImpersonateStepTarget = computed(() =>
   Boolean(
@@ -118,6 +148,8 @@ function onImpersonateStepTarget() {
 function syncFromStep(step: ActiveRouteStep | undefined) {
   workflowComment.value = ''
   errorMsg.value = ''
+  selectedDelegatedForUserId.value =
+    step?.delegated_for_user_id || step?.delegated_candidates?.[0]?.user_id || ''
   if (step?.form_fields && step.form_fields.length > 0) {
     stepFormData.value = hydrateFormData(step.form_fields, {})
   } else {
@@ -143,6 +175,13 @@ function targetLabel(target?: { type: string; name: string }): string {
   if (target.type === 'UNASSIGNED') return t('workflow_center.unassigned_badge')
   if (target.type === 'GROUP') return directory.formatGroupDisplay(target.name)
   return directory.formatUserDisplay(target.name)
+}
+
+function parallelStepButtonLabel(ps: ActiveRouteStep): string {
+  const base = targetLabel(ps.target)
+  if (!ps.is_delegated) return base
+  const pLabel = ps.delegated_for_name || directory.formatUserDisplay(ps.delegated_for_username)
+  return `${base} [${t('delegation.workflow_badge', { principal: pLabel })}]`
 }
 
 function triggerStepUpload() {
@@ -211,6 +250,9 @@ async function submitTransition(
       comment: commentText,
       stepId: step.id,
     }
+    if (step.is_delegated && selectedDelegatedForUserId.value) {
+      payload.delegatedForUserId = selectedDelegatedForUserId.value
+    }
     if (returnToStepId) payload.returnToStepId = returnToStepId
     if (stepFields.length > 0) {
       payload.formData = serializeFormData(stepFields, stepFormData.value)
@@ -244,8 +286,14 @@ async function onActionClick(transition: 'VALIDATED' | 'APPROVED' | 'REJECTED') 
     return
   }
 
-  // Always open rejection confirmation modal & compute valid earlier steps (excluding USER steps targeting self)
+  // Always open rejection confirmation modal & compute valid earlier steps (excluding USER steps targeting self / delegated principal)
   const currentUsername = authStore.user?.username || ''
+  const delegatedPrincipalUsername = props.routeStep.is_delegated
+    ? (activeDelegatedCandidate.value?.username || props.routeStep.delegated_for_username || '')
+    : ''
+  const excludedSelfUsernames = new Set<string>(
+    [currentUsername, delegatedPrincipalUsername].filter(Boolean),
+  )
   const candidates: ReturnCandidate[] = []
   try {
     const routes = await getDocumentRoutes(props.documentId)
@@ -266,7 +314,7 @@ async function onActionClick(transition: 'VALIDATED' | 'APPROVED' | 'REJECTED') 
       for (let j = lastRejectIdx + 1; j < curIdx; j++) {
         const cand = active.steps[j]
         if (!cand.end_date || cand.type === 'NOTIFY' || cand.type === 'ACTIVATE_DELEGATION') continue
-        if (cand.target?.type === 'USER' && cand.target.name === currentUsername) {
+        if (cand.target?.type === 'USER' && excludedSelfUsernames.has(cand.target.name)) {
           continue
         }
         candidates.push({
@@ -317,7 +365,7 @@ async function confirmReject() {
           v-for="ps in routeSteps"
           :key="ps.id"
           type="button"
-          :label="targetLabel(ps.target)"
+          :label="parallelStepButtonLabel(ps)"
           size="small"
           :severity="ps.id === routeStep.id ? 'primary' : 'secondary'"
           :outlined="ps.id !== routeStep.id"
@@ -347,6 +395,37 @@ async function confirmReject() {
         />
       </div>
     </div>
+
+    <!-- Workflow-Scoped Delegated Signing Banner -->
+    <Message
+      v-if="routeStep.is_delegated"
+      severity="info"
+      :closable="false"
+      data-testid="rev-delegated-banner"
+    >
+      <div class="rev-delegated-banner-body">
+        <div>
+          <strong>
+            <i class="pi pi-user-edit" />
+            {{ t('delegation.signing_as_delegate_banner', { principal: activeDelegatedPrincipalLabel }) }}
+          </strong>
+        </div>
+        <div v-if="hasMultipleDelegatedCandidates" class="rev-delegated-picker">
+          <label class="rev-delegated-picker-lbl">
+            {{ t('delegation.select_delegated_principal_label') }}
+          </label>
+          <Select
+            v-model="selectedDelegatedForUserId"
+            :options="delegatedCandidateOptions"
+            option-label="label"
+            option-value="value"
+            size="small"
+            fluid
+            data-testid="rev-delegated-principal-select"
+          />
+        </div>
+      </div>
+    </Message>
 
     <template v-if="routeStep.transitionable">
       <!-- Step-Scoped File Upload -->
@@ -594,6 +673,25 @@ async function confirmReject() {
 .rev-proxy-hint {
   font-size: 0.8rem;
   margin-top: 2px;
+}
+
+.rev-delegated-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.rev-delegated-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rev-delegated-picker-lbl {
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .rev-action-btns {

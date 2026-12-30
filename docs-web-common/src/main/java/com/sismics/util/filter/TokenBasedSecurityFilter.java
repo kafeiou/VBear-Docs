@@ -178,6 +178,7 @@ public class TokenBasedSecurityFilter extends SecurityFilter {
                     && !isUserAdmin(user)
                     && !isUserAdmin(delegateActor)
                     && delegation != null
+                    && delegation.isFullScope()
                     && delegation.isEffectiveAt(now);
             if (!valid) {
                 handleExpiredToken(authTokenDao, authTokenId);

@@ -158,11 +158,59 @@ public class RouteResource extends BaseResource {
     }
 
     private void addTransitionFlags(JsonObjectBuilder step, RouteStepDto routeStepDto, List<String> targetIdList) {
+        addTransitionFlagsWithDelegation(step, routeStepDto, targetIdList, null);
+    }
+
+    private void addTransitionFlagsWithDelegation(JsonObjectBuilder step, RouteStepDto routeStepDto,
+                                                  List<String> targetIdList,
+                                                  com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch delMatch) {
         boolean isDirectTarget = !RoutingUtil.UNASSIGNED_TARGET_ID.equals(routeStepDto.getTargetId())
                 && targetIdList.contains(routeStepDto.getTargetId());
-        boolean isProxy = !isDirectTarget && canManageWorkflows();
-        step.add("transitionable", isDirectTarget || isProxy);
+        boolean isDelegated = !isDirectTarget && delMatch != null;
+        boolean isProxy = !isDirectTarget && !isDelegated && canManageWorkflows();
+        step.add("transitionable", isDirectTarget || isDelegated || isProxy);
         step.add("is_proxy", isProxy);
+        step.add("is_delegated", isDelegated);
+        if (isDelegated) {
+            appendDelegationMatchMetadata(step, delMatch);
+        }
+    }
+
+    private static void appendDelegationMatchMetadata(JsonObjectBuilder stepObj,
+                                                      com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch delMatch) {
+        if (delMatch == null) {
+            return;
+        }
+        com.sismics.docs.core.service.WorkflowDelegationService.DelegatedPrincipalCandidate primary = delMatch.getPrimaryPrincipal();
+        stepObj.add("is_delegated", true)
+                .add("delegated_for_user_id", Strings.nullToEmpty(primary.getUserId()))
+                .add("delegated_for_username", Strings.nullToEmpty(primary.getUsername()))
+                .add("delegated_for_name", Strings.nullToEmpty(primary.getName()));
+        JsonArrayBuilder candsArr = Json.createArrayBuilder();
+        for (com.sismics.docs.core.service.WorkflowDelegationService.DelegatedPrincipalCandidate c : delMatch.getCandidates()) {
+            candsArr.add(Json.createObjectBuilder()
+                    .add("user_id", Strings.nullToEmpty(c.getUserId()))
+                    .add("username", Strings.nullToEmpty(c.getUsername()))
+                    .add("name", Strings.nullToEmpty(c.getName())));
+        }
+        stepObj.add("delegated_candidates", candsArr);
+    }
+
+    private static void addDelegatedStepStageTokens(Set<String> viewerStages,
+                                                    List<RouteStepDto> routeSteps,
+                                                    Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> delegatedStepsMap) {
+        if (delegatedStepsMap == null || delegatedStepsMap.isEmpty() || routeSteps == null || routeSteps.isEmpty()) {
+            return;
+        }
+        Map<String, String> tokenMap = WorkflowFormUtil.buildLogicalStepTokenMap(routeSteps);
+        for (RouteStepDto s : routeSteps) {
+            if (delegatedStepsMap.containsKey(s.getId())) {
+                String tok = tokenMap.get(s.getId());
+                if (tok != null) {
+                    viewerStages.add(tok);
+                }
+            }
+        }
     }
 
     /**
@@ -1306,7 +1354,8 @@ public class RouteResource extends BaseResource {
                              @FormParam("formData") String formData,
                              @FormParam("routeFormData") String routeFormData,
                              @FormParam("returnToStepId") String returnToStepId,
-                             @FormParam("stepId") String stepId) {
+                             @FormParam("stepId") String stepId,
+                             @FormParam("delegatedForUserId") String delegatedForUserIdParam) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -1315,8 +1364,15 @@ public class RouteResource extends BaseResource {
         AclDao aclDao = new AclDao();
         DocumentDao documentDao = new DocumentDao();
         List<String> targetIdList = getTargetIdList(null);
+        com.sismics.docs.core.service.WorkflowDelegationService wfDelSvc =
+                new com.sismics.docs.core.service.WorkflowDelegationService();
+        Date now = new Date();
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> delegatedStepsMap =
+                wfDelSvc.resolveDelegatedStepsForDocument(
+                        principal.getId(), targetIdList, isCurrentRequestDelegating(), documentId, now);
+
         DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, targetIdList);
-        if (documentDto == null && canManageWorkflows()) {
+        if (documentDto == null && (canManageWorkflows() || !delegatedStepsMap.isEmpty())) {
             documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
         }
         if (documentDto == null) {
@@ -1349,15 +1405,34 @@ public class RouteResource extends BaseResource {
                 }
             }
             if (routeStepDto == null) {
+                for (RouteStepDto s : currentBatch) {
+                    if (delegatedStepsMap.containsKey(s.getId())) {
+                        routeStepDto = s;
+                        break;
+                    }
+                }
+            }
+            if (routeStepDto == null) {
                 routeStepDto = currentBatch.get(0);
             }
         }
 
-        // Check permission to validate this step (direct target or admin/workflow-manager proxy)
+        // Check permission to validate this step (direct target, workflow-scoped delegate, or admin/workflow-manager proxy)
         boolean isDirectTarget = !RoutingUtil.UNASSIGNED_TARGET_ID.equals(routeStepDto.getTargetId())
                 && targetIdList.contains(routeStepDto.getTargetId());
-        boolean isProxy = !isDirectTarget && canManageWorkflows();
-        if (!isDirectTarget && !isProxy) {
+        com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch wfDelegatedMatch = null;
+        if (!isDirectTarget) {
+            try {
+                wfDelegatedMatch = wfDelSvc.resolveDelegatedStep(
+                        principal.getId(), targetIdList, isCurrentRequestDelegating(),
+                        documentId, routeStepDto.getId(), delegatedForUserIdParam, now).orElse(null);
+            } catch (SecurityException se) {
+                throw new ForbiddenClientException();
+            }
+        }
+        boolean isWorkflowDelegated = !isDirectTarget && wfDelegatedMatch != null;
+        boolean isProxy = !isDirectTarget && !isWorkflowDelegated && canManageWorkflows();
+        if (!isDirectTarget && !isWorkflowDelegated && !isProxy) {
             if (RoutingUtil.UNASSIGNED_TARGET_ID.equals(routeStepDto.getTargetId())) {
                 throw new ClientException("StepUnassigned", "This step has no assigned reviewer yet and must be assigned by an administrator");
             }
@@ -1468,7 +1543,10 @@ public class RouteResource extends BaseResource {
 
         boolean isDelegating = isCurrentRequestDelegating();
         String effectiveValidatorId = isDelegating ? getDelegateActorId() : principal.getId();
-        String delegatedForUserId = isDelegating ? principal.getId() : null;
+        String delegatedForUserId = isDelegating
+                ? principal.getId()
+                : (isWorkflowDelegated ? wfDelegatedMatch.getPrimaryPrincipal().getUserId() : null);
+        String selfCheckUserId = isWorkflowDelegated ? delegatedForUserId : principal.getId();
 
         // Validate the step; if REJECTED, either return to an earlier step (preserving history) or terminate the route
         String completedParallelGroup = routeStepDto.getParallelGroup();
@@ -1509,7 +1587,7 @@ public class RouteResource extends BaseResource {
             }
             RouteStepDto returnTarget = allSteps.get(targetIdx);
             if (AclTargetType.USER.name().equals(returnTarget.getTargetType())
-                    && principal.getId().equals(returnTarget.getTargetId())) {
+                    && selfCheckUserId.equals(returnTarget.getTargetId())) {
                 throw new ClientException("ReturnToSelfNotAllowed", "Cannot return a step to yourself");
             }
             String suffix = "[→ " + returnTarget.getName() + "]";
@@ -1573,10 +1651,19 @@ public class RouteResource extends BaseResource {
             }
         }
 
+        if (isWorkflowDelegated) {
+            Route auditedRoute = ThreadLocalContext.get().getEntityManager().find(Route.class, routeStepDto.getRouteId());
+            if (auditedRoute != null) {
+                com.sismics.docs.core.util.AuditLogUtil.create(auditedRoute, AuditLogType.UPDATE, principal.getId(),
+                        "[Delegate: " + principal.getName() + " -> " + wfDelegatedMatch.getPrimaryPrincipal().getUsername()
+                                + "] " + routeStepTransition.name() + " step: " + routeStepDto.getName());
+            }
+        }
+
         // Advance and dynamically evaluate subsequent steps once the current step/batch finishes
         if (routeStepTransition != RouteStepTransition.REJECTED && batchFinished) {
             advanceAndEvaluateNextSteps(documentId, routeStepDto.getRouteId(), routeStepDao,
-                    principal.getId(), isProxy || isDelegating, completedParallelGroup != null);
+                    principal.getId(), isProxy || isDelegating || isWorkflowDelegated, completedParallelGroup != null);
         }
 
         List<RouteStepDto> nextBatch = routeStepDao.getCurrentSteps(documentId);
@@ -1585,8 +1672,12 @@ public class RouteResource extends BaseResource {
             RoutingUtil.sendRouteStepsEmail(documentId, nextBatch);
         }
 
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> nextDelegatedMap =
+                wfDelSvc.resolveDelegatedStepsForDocument(
+                        principal.getId(), targetIdList, isCurrentRequestDelegating(), documentId, new Date());
         boolean stillReadable = aclDao.checkPermission(documentId, PermType.READ, targetIdList)
-                || (canManageWorkflows() && !nextBatch.isEmpty());
+                || (canManageWorkflows() && !nextBatch.isEmpty())
+                || !nextDelegatedMap.isEmpty();
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("readable", stillReadable);
         if (!nextBatch.isEmpty()) {
@@ -1595,13 +1686,17 @@ public class RouteResource extends BaseResource {
             for (RouteStepDto s : nextBatch) {
                 if (!RoutingUtil.UNASSIGNED_TARGET_ID.equals(s.getTargetId()) && targetIdList.contains(s.getTargetId())) {
                     primaryNext = s;
+                } else if (nextDelegatedMap.containsKey(s.getId())
+                        && !(!RoutingUtil.UNASSIGNED_TARGET_ID.equals(primaryNext.getTargetId())
+                                && targetIdList.contains(primaryNext.getTargetId()))) {
+                    primaryNext = s;
                 }
                 JsonObjectBuilder sb = s.toJson();
-                addTransitionFlags(sb, s, targetIdList);
+                addTransitionFlagsWithDelegation(sb, s, targetIdList, nextDelegatedMap.get(s.getId()));
                 stepsArr.add(sb);
             }
             JsonObjectBuilder step = primaryNext.toJson();
-            addTransitionFlags(step, primaryNext, targetIdList);
+            addTransitionFlagsWithDelegation(step, primaryNext, targetIdList, nextDelegatedMap.get(primaryNext.getId()));
             response.add("route_step", step);
             response.add("route_steps", stepsArr);
         }
@@ -2040,9 +2135,22 @@ public class RouteResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
+        List<String> targetIdList = getTargetIdList(null);
+        boolean isWfMgr = canManageWorkflows();
+        com.sismics.docs.core.service.WorkflowDelegationService wfDelSvc =
+                new com.sismics.docs.core.service.WorkflowDelegationService();
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> delegatedStepsMap =
+                wfDelSvc.resolveDelegatedStepsForDocument(
+                        principal.getId(), targetIdList, isCurrentRequestDelegating(), documentId, new Date());
+        Set<String> delegatedRouteIds = new java.util.LinkedHashSet<>();
+        for (com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch m : delegatedStepsMap.values()) {
+            delegatedRouteIds.add(m.getRouteId());
+        }
+
         DocumentDao documentDao = new DocumentDao();
-        DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, getTargetIdList(null));
-        if (documentDto == null && canManageWorkflows()) {
+        DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, targetIdList);
+        boolean hasOwnReadAcl = documentDto != null;
+        if (documentDto == null && (isWfMgr || !delegatedRouteIds.isEmpty())) {
             documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
         }
         if (documentDto == null) {
@@ -2055,9 +2163,14 @@ public class RouteResource extends BaseResource {
         RouteStepDao routeStepDao = new RouteStepDao();
         List<RouteDto> routeDtoList = routeDao.findByCriteria(new RouteCriteria()
                 .setDocumentId(documentId), new SortCriteria(2, false));
-        List<String> targetIdList = getTargetIdList(null);
-        boolean isWfMgr = canManageWorkflows();
         for (RouteDto routeDto : routeDtoList) {
+            // Security Layer #1: when accessing solely via workflow-scoped delegation,
+            // never expose unrelated historical routes on the same document
+            if (!hasOwnReadAcl && !isWfMgr
+                    && !delegatedRouteIds.contains(routeDto.getId())
+                    && !routeDao.isRouteParticipant(routeDto.getId(), principal.getId(), targetIdList)) {
+                continue;
+            }
             List<RouteStepDto> routeStepDtoList = routeStepDao.findByCriteria(new RouteStepCriteria()
                     .setRouteId(routeDto.getId()), new SortCriteria(6, true));
             JsonArrayBuilder steps = Json.createArrayBuilder();
@@ -2070,22 +2183,32 @@ public class RouteResource extends BaseResource {
                 }
             }
             for (RouteStepDto routeStepDto : routeStepDtoList) {
-                boolean isCurrentPending = routeStepDto.getId().equals(activeStepId);
+                boolean isCurrentPending = routeStepDto.getId().equals(activeStepId) || delegatedStepsMap.containsKey(routeStepDto.getId());
+                boolean isDelegatedStep = delegatedStepsMap.containsKey(routeStepDto.getId());
                 boolean canReassignStep = routeStepDto.getEndDateTimestamp() == null
+                        && routeStepDto.getType() != RouteStepType.NOTIFY
+                        && routeStepDto.getType() != RouteStepType.ACTIVATE_DELEGATION
                         && (isWfMgr || (routeStepDto.isAllowReassign() && isCurrentPending
-                                && !RoutingUtil.UNASSIGNED_TARGET_ID.equals(routeStepDto.getTargetId())
-                                && targetIdList.contains(routeStepDto.getTargetId())));
-                steps.add(routeStepDto.toJson().add("can_reassign", canReassignStep));
+                                && ((!RoutingUtil.UNASSIGNED_TARGET_ID.equals(routeStepDto.getTargetId())
+                                        && targetIdList.contains(routeStepDto.getTargetId()))
+                                    || isDelegatedStep)));
+                JsonObjectBuilder stepObj = routeStepDto.toJson().add("can_reassign", canReassignStep);
+                if (isDelegatedStep) {
+                    appendDelegationMatchMetadata(stepObj, delegatedStepsMap.get(routeStepDto.getId()));
+                }
+                steps.add(stepObj);
             }
 
             String routeStatus = computeRouteStatus(routeStepDtoList);
-            boolean docWritable = new AclDao().checkPermission(documentId, PermType.WRITE, targetIdList);
+            boolean docWritable = hasOwnReadAcl && new AclDao().checkPermission(documentId, PermType.WRITE, targetIdList);
             boolean isCreator = principal.getId() != null && principal.getId().equals(routeDto.getCreatorUserId());
             boolean canManageShare = !"PENDING".equals(routeStatus)
                     && (isWfMgr || docWritable || isCreator);
             boolean canCancel = "PENDING".equals(routeStatus) && (isWfMgr || isCreator);
-            Set<String> viewerStages = WorkflowFormUtil.resolveViewerStageTokens(
-                    principal.getId(), principal.getName(), principal.getGroupIdSet(), routeDto.getCreatorUserId(), routeStepDtoList);
+            Set<String> viewerStages = new java.util.LinkedHashSet<>(WorkflowFormUtil.resolveViewerStageTokens(
+                    principal.getId(), principal.getName(), principal.getGroupIdSet(), routeDto.getCreatorUserId(), routeStepDtoList));
+            // Security Layer #3: grant ONLY the single active delegated step token(s), never initiator/other steps
+            addDelegatedStepStageTokens(viewerStages, routeStepDtoList, delegatedStepsMap);
             JsonArray rawFields = WorkflowFormUtil.parseArrayOrEmpty(routeDto.getFormFields());
             JsonObject rawData = WorkflowFormUtil.parseObjectOrEmpty(routeDto.getFormData());
             JsonArray visFields = WorkflowFormUtil.filterVisibleFields(rawFields, viewerStages, isWfMgr);
@@ -2138,14 +2261,24 @@ public class RouteResource extends BaseResource {
         if ("guest".equalsIgnoreCase(principal.getName())) {
             return Response.ok().entity(Json.createObjectBuilder()
                     .add("pending_count", 0)
+                    .add("self_pending_count", 0)
+                    .add("delegated_pending_count", 0)
                     .add("unassigned_count", 0)
                     .build()).build();
         }
         RouteDao routeDao = new RouteDao();
-        long pendingCount = routeDao.countPendingRoutes(getTargetIdList(null));
+        List<String> targetIdList = getTargetIdList(null);
+        Set<String> selfPendingIds = routeDao.findPendingRouteIds(targetIdList);
+        Set<String> delegatedPendingIds = new com.sismics.docs.core.service.WorkflowDelegationService()
+                .findAllDirectDelegatedPendingRouteIds(
+                        principal.getId(), targetIdList, isCurrentRequestDelegating(), new Date());
+        Set<String> totalPendingIds = new java.util.LinkedHashSet<>(selfPendingIds);
+        totalPendingIds.addAll(delegatedPendingIds);
         long unassignedCount = canManageWorkflows() ? routeDao.countUnassignedRoutes() : 0L;
         return Response.ok().entity(Json.createObjectBuilder()
-                .add("pending_count", pendingCount)
+                .add("pending_count", totalPendingIds.size())
+                .add("self_pending_count", selfPendingIds.size())
+                .add("delegated_pending_count", delegatedPendingIds.size())
                 .add("unassigned_count", unassignedCount)
                 .build()).build();
     }
@@ -2204,6 +2337,8 @@ public class RouteResource extends BaseResource {
         JsonArrayBuilder delegationsArr = Json.createArrayBuilder();
         if (!Constants.GUEST_USER_ID.equals(targetUser.getId()) && !isUserAdminWithGroups(targetUser, groupDao)) {
             Date now = new Date();
+            com.sismics.docs.core.service.WorkflowDelegationService wfDelSvc =
+                    new com.sismics.docs.core.service.WorkflowDelegationService();
             List<com.sismics.docs.core.dao.dto.UserDelegationDto> incoming =
                     new com.sismics.docs.core.dao.UserDelegationDao().findIncomingByDelegateId(targetUser.getId());
             for (com.sismics.docs.core.dao.dto.UserDelegationDto dto : incoming) {
@@ -2219,12 +2354,13 @@ public class RouteResource extends BaseResource {
                     continue;
                 }
                 List<String> principalTargetIds = buildUserTargetIds(principalUser.getId(), groupDao);
-                Set<String> principalRouteIds = new java.util.LinkedHashSet<>(routeDao.findPendingRouteIds(principalTargetIds));
-                principalRouteIds.removeAll(selfRouteIds);
+                Set<String> principalRouteIds = wfDelSvc.findPendingRouteIdsForDelegation(
+                        dto, principalTargetIds, selfRouteIds, routeDao);
                 allDelegatedRouteIds.addAll(principalRouteIds);
                 delegationsArr.add(Json.createObjectBuilder()
                         .add("username", Strings.nullToEmpty(principalUser.getUsername()))
                         .add("name", Strings.nullToEmpty(principalUser.getName()))
+                        .add("scope", dto.getScope())
                         .add("pending_count", principalRouteIds.size()));
             }
         }
@@ -2283,6 +2419,7 @@ public class RouteResource extends BaseResource {
     @GET
     @Path("list")
     public Response list(@QueryParam("scope") String scope,
+                         @QueryParam("delegationFilter") String delegationFilterParam,
                          @QueryParam("dateFrom") String dateFromStr,
                          @QueryParam("dateTo") String dateToStr,
                          @QueryParam("tz_offset") Integer tzOffset,
@@ -2333,24 +2470,127 @@ public class RouteResource extends BaseResource {
         int resolvedLimit = limit == null || limit <= 0 ? 50 : Math.min(limit, 200);
 
         RouteDao routeDao = new RouteDao();
-        boolean filterUnassigned = "all".equals(resolvedScope) && Boolean.TRUE.equals(unassignedOnly);
-        Map<String, Object> result = routeDao.findWorkflowItems(
-                resolvedScope, principal.getId(), getTargetIdList(null),
-                dateFrom, dateTo, keyword, category, filterUnassigned, resolvedOffset, resolvedLimit);
+        List<String> targetIdList = getTargetIdList(null);
+        List<Map<String, Object>> items;
+        int totalCount;
+        int selfTotal = 0;
+        int delegatedTotal = 0;
 
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
+        if ("pending".equals(resolvedScope)) {
+            String delFilter = Strings.isNullOrEmpty(delegationFilterParam)
+                    ? "all" : delegationFilterParam.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!"all".equals(delFilter) && !"self".equals(delFilter) && !"delegated".equals(delFilter)) {
+                delFilter = "all";
+            }
+
+            List<Map<String, Object>> selfRows = routeDao.findPendingStepRows(
+                    targetIdList, null, dateFrom, dateTo, keyword, category);
+            Set<String> selfTargetSet = new HashSet<>(targetIdList);
+            for (Map<String, Object> sr : selfRows) {
+                sr.put("is_delegated", Boolean.FALSE);
+            }
+            selfTotal = selfRows.size();
+
+            // Merge active WORKFLOW-scoped delegated pending steps (with self-wins priority & group candidate aggregation)
+            com.sismics.docs.core.service.WorkflowDelegationService wfDelSvc =
+                    new com.sismics.docs.core.service.WorkflowDelegationService();
+            List<com.sismics.docs.core.service.WorkflowDelegationService.ActiveWorkflowDelegation> activeDels =
+                    wfDelSvc.findActiveIncomingWorkflowDelegations(principal.getId(), isCurrentRequestDelegating(), new Date());
+            Map<String, Map<String, Object>> delegatedByStepKey = new java.util.LinkedHashMap<>();
+            for (com.sismics.docs.core.service.WorkflowDelegationService.ActiveWorkflowDelegation del : activeDels) {
+                List<Map<String, Object>> dRows = routeDao.findPendingStepRows(
+                        del.getPrincipalTargetIds(), del.getAllowedRouteModelIds(), dateFrom, dateTo, keyword, category);
+                for (Map<String, Object> dr : dRows) {
+                    String stepTargetId = (String) dr.get("step_target_id");
+                    if (stepTargetId != null && selfTargetSet.contains(stepTargetId)) {
+                        continue; // Self-wins priority
+                    }
+                    String key = dr.get("route_id") + ":" + dr.get("step_id");
+                    Map<String, Object> existing = delegatedByStepKey.get(key);
+                    Map<String, String> cand = new java.util.LinkedHashMap<>();
+                    cand.put("user_id", del.getPrincipalUserId());
+                    cand.put("username", del.getPrincipalUsername());
+                    cand.put("name", del.getPrincipalName());
+                    if (existing == null) {
+                        dr.put("is_delegated", Boolean.TRUE);
+                        dr.put("delegated_for_user_id", del.getPrincipalUserId());
+                        dr.put("delegated_for_username", del.getPrincipalUsername());
+                        dr.put("delegated_for_name", del.getPrincipalName());
+                        List<Map<String, String>> cands = new ArrayList<>();
+                        cands.add(cand);
+                        dr.put("delegated_candidates", cands);
+                        delegatedByStepKey.put(key, dr);
+                    } else {
+                        @SuppressWarnings("unchecked")
+                        List<Map<String, String>> cands = (List<Map<String, String>>) existing.get("delegated_candidates");
+                        boolean dup = false;
+                        for (Map<String, String> c : cands) {
+                            if (del.getPrincipalUserId().equals(c.get("user_id"))) {
+                                dup = true;
+                                break;
+                            }
+                        }
+                        if (!dup) {
+                            cands.add(cand);
+                        }
+                    }
+                }
+            }
+            List<Map<String, Object>> delegatedRows = new ArrayList<>(delegatedByStepKey.values());
+            delegatedTotal = delegatedRows.size();
+
+            List<Map<String, Object>> merged = new ArrayList<>();
+            if (!"delegated".equals(delFilter)) {
+                merged.addAll(selfRows);
+            }
+            if (!"self".equals(delFilter)) {
+                merged.addAll(delegatedRows);
+            }
+            merged.sort((a, b) -> {
+                long ta = ((Number) a.get("create_date")).longValue();
+                long tb = ((Number) b.get("create_date")).longValue();
+                int cmp = Long.compare(tb, ta);
+                if (cmp != 0) {
+                    return cmp;
+                }
+                boolean da = Boolean.TRUE.equals(a.get("is_delegated"));
+                boolean db = Boolean.TRUE.equals(b.get("is_delegated"));
+                return Boolean.compare(da, db);
+            });
+            totalCount = merged.size();
+            int fromIdx = Math.max(0, Math.min(resolvedOffset, totalCount));
+            int toIdx = Math.max(fromIdx, Math.min(fromIdx + resolvedLimit, totalCount));
+            items = merged.subList(fromIdx, toIdx);
+        } else {
+            boolean filterUnassigned = "all".equals(resolvedScope) && Boolean.TRUE.equals(unassignedOnly);
+            Map<String, Object> result = routeDao.findWorkflowItems(
+                    resolvedScope, principal.getId(), targetIdList,
+                    dateFrom, dateTo, keyword, category, filterUnassigned, resolvedOffset, resolvedLimit);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> foundItems = (List<Map<String, Object>>) result.get("items");
+            items = foundItems;
+            totalCount = ((Number) result.get("total")).intValue();
+        }
+
         JsonArrayBuilder arr = Json.createArrayBuilder();
         for (Map<String, Object> it : items) {
             String itFieldsStr = (String) it.get("form_fields");
             String itDataStr = (String) it.get("form_data");
+            boolean isDelegatedItem = Boolean.TRUE.equals(it.get("is_delegated"));
+            String itemStepId = it.get("step_id") != null ? String.valueOf(it.get("step_id")) : "";
             JsonArray itSummary;
             if (!canManageWorkflows() && itFieldsStr != null && itFieldsStr.contains("\"visible_to\"")) {
                 List<RouteStepDto> itSteps = new RouteStepDao().findByCriteria(
                         new RouteStepCriteria().setRouteId(String.valueOf(it.get("route_id"))), new SortCriteria(6, true));
                 String itCreatorId = it.get("creator_user_id") != null ? String.valueOf(it.get("creator_user_id")) : null;
-                Set<String> itStages = WorkflowFormUtil.resolveViewerStageTokens(
-                        principal.getId(), principal.getName(), principal.getGroupIdSet(), itCreatorId, itSteps);
+                Set<String> itStages = new java.util.LinkedHashSet<>(WorkflowFormUtil.resolveViewerStageTokens(
+                        principal.getId(), principal.getName(), principal.getGroupIdSet(), itCreatorId, itSteps));
+                if (isDelegatedItem && !itemStepId.isEmpty()) {
+                    String singleToken = WorkflowFormUtil.buildLogicalStepTokenMap(itSteps).get(itemStepId);
+                    if (singleToken != null) {
+                        itStages.add(singleToken);
+                    }
+                }
                 JsonArray rawItF = WorkflowFormUtil.parseArrayOrEmpty(itFieldsStr);
                 JsonObject rawItD = WorkflowFormUtil.parseObjectOrEmpty(itDataStr);
                 JsonArray visItF = WorkflowFormUtil.filterVisibleFields(rawItF, itStages, false);
@@ -2359,13 +2599,14 @@ public class RouteResource extends BaseResource {
             } else {
                 itSummary = WorkflowFormUtil.buildSummaryFields(itFieldsStr, itDataStr, null, 4);
             }
-            arr.add(Json.createObjectBuilder()
+            JsonObjectBuilder itemObj = Json.createObjectBuilder()
                     .add("route_id", String.valueOf(it.get("route_id")))
                     .add("document_id", String.valueOf(it.get("document_id")))
                     .add("document_title", String.valueOf(it.get("document_title")))
                     .add("route_name", String.valueOf(it.get("route_name")))
                     .add("route_category", String.valueOf(it.get("route_category")))
                     .add("route_version", ((Number) it.get("route_version")).intValue())
+                    .add("step_id", itemStepId)
                     .add("step_name", String.valueOf(it.get("step_name")))
                     .add("step_type", String.valueOf(it.get("step_type")))
                     .add("current_step_target", String.valueOf(it.get("current_step_target")))
@@ -2377,13 +2618,36 @@ public class RouteResource extends BaseResource {
                     .add("create_date", ((Number) it.get("create_date")).longValue())
                     .add("creator_username", String.valueOf(it.get("creator_username")))
                     .add("creator_name", String.valueOf(it.get("creator_name")))
-                    .add("summary_fields", itSummary));
+                    .add("is_delegated", isDelegatedItem)
+                    .add("summary_fields", itSummary);
+            if (isDelegatedItem) {
+                itemObj.add("delegated_for_user_id", Strings.nullToEmpty((String) it.get("delegated_for_user_id")))
+                        .add("delegated_for_username", Strings.nullToEmpty((String) it.get("delegated_for_username")))
+                        .add("delegated_for_name", Strings.nullToEmpty((String) it.get("delegated_for_name")));
+                JsonArrayBuilder candsArr = Json.createArrayBuilder();
+                @SuppressWarnings("unchecked")
+                List<Map<String, String>> cands = (List<Map<String, String>>) it.get("delegated_candidates");
+                if (cands != null) {
+                    for (Map<String, String> c : cands) {
+                        candsArr.add(Json.createObjectBuilder()
+                                .add("user_id", Strings.nullToEmpty(c.get("user_id")))
+                                .add("username", Strings.nullToEmpty(c.get("username")))
+                                .add("name", Strings.nullToEmpty(c.get("name"))));
+                    }
+                }
+                itemObj.add("delegated_candidates", candsArr);
+            }
+            arr.add(itemObj);
         }
 
-        return Response.ok().entity(Json.createObjectBuilder()
-                .add("total", ((Number) result.get("total")).intValue())
-                .add("items", arr)
-                .build()).build();
+        JsonObjectBuilder respBuilder = Json.createObjectBuilder()
+                .add("total", totalCount)
+                .add("items", arr);
+        if ("pending".equals(resolvedScope)) {
+            respBuilder.add("self_total", selfTotal)
+                    .add("delegated_total", delegatedTotal);
+        }
+        return Response.ok().entity(respBuilder.build()).build();
     }
 
     /**
@@ -2410,7 +2674,19 @@ public class RouteResource extends BaseResource {
         List<String> targetIdList = getTargetIdList(null);
         boolean isWfMgr = canManageWorkflows();
         boolean docReadable = new AclDao().checkPermission(documentId, PermType.READ, targetIdList);
-        boolean isParticipant = isWfMgr || docReadable || routeDao.isRouteParticipant(routeId, principal.getId(), targetIdList);
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> allDocDelSteps =
+                new com.sismics.docs.core.service.WorkflowDelegationService().resolveDelegatedStepsForDocument(
+                        principal.getId(), targetIdList, isCurrentRequestDelegating(), documentId, new Date());
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> routeDelSteps =
+                new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> entry : allDocDelSteps.entrySet()) {
+            if (routeId.equals(entry.getValue().getRouteId())) {
+                routeDelSteps.put(entry.getKey(), entry.getValue());
+            }
+        }
+        boolean hasDelegatedStepOnRoute = !routeDelSteps.isEmpty();
+        boolean isParticipant = isWfMgr || docReadable || hasDelegatedStepOnRoute
+                || routeDao.isRouteParticipant(routeId, principal.getId(), targetIdList);
         if (!isParticipant) {
             throw new ForbiddenClientException();
         }
@@ -2427,14 +2703,19 @@ public class RouteResource extends BaseResource {
         com.sismics.docs.core.dao.RouteStepReadDao routeStepReadDao = new com.sismics.docs.core.dao.RouteStepReadDao();
         JsonArrayBuilder stepsArr = Json.createArrayBuilder();
         for (RouteStepDto stepDto : stepList) {
-            boolean isCurrentPending = stepDto.getId().equals(activeStepId);
+            boolean isDelegatedStep = routeDelSteps.containsKey(stepDto.getId());
+            boolean isCurrentPending = stepDto.getId().equals(activeStepId) || isDelegatedStep;
             boolean canReassignStep = stepDto.getEndDateTimestamp() == null
                     && stepDto.getType() != RouteStepType.NOTIFY
                     && stepDto.getType() != RouteStepType.ACTIVATE_DELEGATION
                     && (isWfMgr || (stepDto.isAllowReassign() && isCurrentPending
-                            && !RoutingUtil.UNASSIGNED_TARGET_ID.equals(stepDto.getTargetId())
-                            && targetIdList.contains(stepDto.getTargetId())));
+                            && ((!RoutingUtil.UNASSIGNED_TARGET_ID.equals(stepDto.getTargetId())
+                                    && targetIdList.contains(stepDto.getTargetId()))
+                                || isDelegatedStep)));
             JsonObjectBuilder stepJson = stepDto.toJson().add("can_reassign", canReassignStep);
+            if (isDelegatedStep) {
+                appendDelegationMatchMetadata(stepJson, routeDelSteps.get(stepDto.getId()));
+            }
             if (stepDto.getType() == RouteStepType.NOTIFY && stepDto.getEndDateTimestamp() != null) {
                 List<Object[]> recRows = routeStepReadDao.findRecipientsByStepId(stepDto.getId());
                 int readCnt = 0;
@@ -2470,8 +2751,9 @@ public class RouteResource extends BaseResource {
                 && (isWfMgr || docWritable || isCreator);
         boolean canCancel = "PENDING".equals(status) && (isWfMgr || isCreator);
 
-        Set<String> detailViewerStages = WorkflowFormUtil.resolveViewerStageTokens(
-                principal.getId(), principal.getName(), principal.getGroupIdSet(), creatorUserId, stepList);
+        Set<String> detailViewerStages = new java.util.LinkedHashSet<>(WorkflowFormUtil.resolveViewerStageTokens(
+                principal.getId(), principal.getName(), principal.getGroupIdSet(), creatorUserId, stepList));
+        addDelegatedStepStageTokens(detailViewerStages, stepList, routeDelSteps);
         JsonArray detailRawFields = WorkflowFormUtil.parseArrayOrEmpty((String) header.get("form_fields"));
         JsonObject detailRawData = WorkflowFormUtil.parseObjectOrEmpty((String) header.get("form_data"));
         JsonArray detailVisFields = WorkflowFormUtil.filterVisibleFields(detailRawFields, detailViewerStages, isWfMgr);
@@ -2483,7 +2765,7 @@ public class RouteResource extends BaseResource {
                 .add("route_model_id", String.valueOf(header.get("route_model_id")))
                 .add("document_id", documentId)
                 .add("document_title", String.valueOf(header.get("document_title")))
-                .add("document_readable", docReadable)
+                .add("document_readable", docReadable || hasDelegatedStepOnRoute)
                 .add("route_name", String.valueOf(header.get("route_name")))
                 .add("route_version", ((Number) header.get("route_version")).intValue())
                 .add("description", String.valueOf(header.get("description")))
@@ -2668,7 +2950,8 @@ public class RouteResource extends BaseResource {
     public Response reassignStep(@PathParam("stepId") String stepId,
                                  @FormParam("targetType") String targetTypeStr,
                                  @FormParam("targetName") String targetName,
-                                 @FormParam("reason") String reason) {
+                                 @FormParam("reason") String reason,
+                                 @FormParam("delegatedForUserId") String delegatedForUserIdParam) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -2689,14 +2972,32 @@ public class RouteResource extends BaseResource {
             throw new NotFoundException();
         }
         String documentId = String.valueOf(header.get("document_id"));
-        RouteStepDto currentBefore = routeStepDao.getCurrentStep(documentId);
-        boolean isCurrentStep = currentBefore != null && stepId.equals(currentBefore.getId());
+        List<RouteStepDto> currentSteps = routeStepDao.getCurrentSteps(documentId);
+        boolean isCurrentStep = false;
+        for (RouteStepDto cs : currentSteps) {
+            if (stepId.equals(cs.getId())) {
+                isCurrentStep = true;
+                break;
+            }
+        }
 
+        List<String> targetIdList = getTargetIdList(null);
         boolean isWfMgr = canManageWorkflows();
         boolean isAllowedAssignee = step.isAllowReassign() && isCurrentStep
                 && !RoutingUtil.UNASSIGNED_TARGET_ID.equals(step.getTargetId())
-                && getTargetIdList(null).contains(step.getTargetId());
-        if (!isWfMgr && !isAllowedAssignee) {
+                && targetIdList.contains(step.getTargetId());
+        com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch delMatch = null;
+        if (!isWfMgr && !isAllowedAssignee && step.isAllowReassign() && isCurrentStep) {
+            try {
+                delMatch = new com.sismics.docs.core.service.WorkflowDelegationService()
+                        .resolveDelegatedStep(principal.getId(), targetIdList, isCurrentRequestDelegating(),
+                                documentId, stepId, delegatedForUserIdParam, new Date())
+                        .orElse(null);
+            } catch (SecurityException se) {
+                throw new ForbiddenClientException();
+            }
+        }
+        if (!isWfMgr && !isAllowedAssignee && delMatch == null) {
             throw new ForbiddenClientException();
         }
 
@@ -2764,15 +3065,19 @@ public class RouteResource extends BaseResource {
         for (int i = 0; i < existingLogs.size(); i++) {
             logEntries.add(existingLogs.getJsonObject(i));
         }
-        JsonObject newEntry = Json.createObjectBuilder()
+        JsonObjectBuilder newEntryBuilder = Json.createObjectBuilder()
                 .add("at", System.currentTimeMillis())
                 .add("by", principal.getName())
                 .add("from_type", prevTargetType)
                 .add("from_name", prevTargetName)
                 .add("to_type", targetType.name())
                 .add("to_name", resolvedTargetName)
-                .add("reason", reason)
-                .build();
+                .add("reason", reason);
+        if (delMatch != null) {
+            newEntryBuilder.add("delegated_for", delMatch.getPrimaryPrincipal().getUsername())
+                    .add("delegated_for_name", delMatch.getPrimaryPrincipal().getName());
+        }
+        JsonObject newEntry = newEntryBuilder.build();
         logEntries.add(newEntry);
 
         String serializedLogs = buildCappedJsonArray(logEntries, 3950);
@@ -2781,7 +3086,13 @@ public class RouteResource extends BaseResource {
         // Audit log on parent Route
         Route routeEntity = ThreadLocalContext.get().getEntityManager().find(Route.class, step.getRouteId());
         if (routeEntity != null) {
-            com.sismics.docs.core.util.AuditLogUtil.create(routeEntity, AuditLogType.UPDATE, principal.getId());
+            if (delMatch != null) {
+                com.sismics.docs.core.util.AuditLogUtil.create(routeEntity, AuditLogType.UPDATE, principal.getId(),
+                        "[Delegate: " + principal.getName() + " -> " + delMatch.getPrimaryPrincipal().getUsername()
+                                + "] Reassigned step " + step.getName() + " to " + resolvedTargetName);
+            } else {
+                com.sismics.docs.core.util.AuditLogUtil.create(routeEntity, AuditLogType.UPDATE, principal.getId());
+            }
         }
 
         com.sismics.docs.core.model.context.AppContext.getInstance()
@@ -3032,7 +3343,12 @@ public class RouteResource extends BaseResource {
                 }
                 String resolvedDocId = String.valueOf(header.get("document_id"));
                 boolean docReadable = new AclDao().checkPermission(resolvedDocId, PermType.READ, targetIdList);
-                if (!isWfMgr && !docReadable && !routeDao.isRouteParticipant(routeId.trim(), principal.getId(), targetIdList)) {
+                Set<String> delegatedRouteIds = new com.sismics.docs.core.service.WorkflowDelegationService()
+                        .findDelegatedRouteIdsForDocument(
+                                principal.getId(), targetIdList, isCurrentRequestDelegating(), resolvedDocId, new Date());
+                if (!isWfMgr && !docReadable
+                        && !delegatedRouteIds.contains(routeId.trim())
+                        && !routeDao.isRouteParticipant(routeId.trim(), principal.getId(), targetIdList)) {
                     throw new ForbiddenClientException();
                 }
                 documentDto = new DocumentDto();
@@ -3062,11 +3378,29 @@ public class RouteResource extends BaseResource {
                 ValidationUtil.validateRequired(documentId, "documentId");
                 DocumentDao documentDao = new DocumentDao();
                 documentDto = documentDao.getDocument(documentId, PermType.READ, targetIdList);
+                boolean hasOwnReadAcl = documentDto != null;
+                Set<String> delegatedRouteIds = !hasOwnReadAcl
+                        ? new com.sismics.docs.core.service.WorkflowDelegationService().findDelegatedRouteIdsForDocument(
+                                principal.getId(), targetIdList, isCurrentRequestDelegating(), documentId, new Date())
+                        : java.util.Collections.emptySet();
+                if (documentDto == null && !delegatedRouteIds.isEmpty()) {
+                    documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+                }
                 if (documentDto == null) {
                     throw new NotFoundException();
                 }
-                routeDtoList = routeDao.findByCriteria(new RouteCriteria()
+                List<RouteDto> allDocRoutes = routeDao.findByCriteria(new RouteCriteria()
                         .setDocumentId(documentId), new SortCriteria(2, true));
+                if (!hasOwnReadAcl && !isWfMgr) {
+                    routeDtoList = new ArrayList<>();
+                    for (RouteDto r : allDocRoutes) {
+                        if (delegatedRouteIds.contains(r.getId())) {
+                            routeDtoList.add(r);
+                        }
+                    }
+                } else {
+                    routeDtoList = allDocRoutes;
+                }
                 if (routeDtoList.isEmpty()) {
                     throw new NotFoundException();
                 }
@@ -3077,13 +3411,22 @@ public class RouteResource extends BaseResource {
         int roundNum = 1;
         boolean pdfIsPublicShare = !Strings.isNullOrEmpty(shareToken);
         boolean pdfIsWfMgr = !pdfIsPublicShare && canManageWorkflows();
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> pdfDelegatedMap =
+                !pdfIsPublicShare
+                        ? new com.sismics.docs.core.service.WorkflowDelegationService().resolveDelegatedStepsForDocument(
+                                principal.getId(), getTargetIdList(null), isCurrentRequestDelegating(), documentId, new Date())
+                        : java.util.Collections.emptyMap();
         for (RouteDto routeDto : routeDtoList) {
             List<RouteStepDto> steps = routeStepDao.findByCriteria(new RouteStepCriteria()
                     .setRouteId(routeDto.getId()), new SortCriteria(6, true));
-            Set<String> pdfViewerStages = pdfIsPublicShare
-                    ? java.util.Collections.emptySet()
-                    : WorkflowFormUtil.resolveViewerStageTokens(
-                            principal.getId(), principal.getName(), principal.getGroupIdSet(), routeDto.getCreatorUserId(), steps);
+            Set<String> pdfViewerStages;
+            if (pdfIsPublicShare) {
+                pdfViewerStages = java.util.Collections.emptySet();
+            } else {
+                pdfViewerStages = new java.util.LinkedHashSet<>(WorkflowFormUtil.resolveViewerStageTokens(
+                        principal.getId(), principal.getName(), principal.getGroupIdSet(), routeDto.getCreatorUserId(), steps));
+                addDelegatedStepStageTokens(pdfViewerStages, steps, pdfDelegatedMap);
+            }
             JsonArray rawPdfFields = WorkflowFormUtil.parseArrayOrEmpty(routeDto.getFormFields());
             JsonObject rawPdfData = WorkflowFormUtil.parseObjectOrEmpty(routeDto.getFormData());
             JsonArray visPdfFields = WorkflowFormUtil.filterVisibleFields(rawPdfFields, pdfViewerStages, pdfIsWfMgr);

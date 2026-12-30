@@ -120,6 +120,15 @@ public class RouteModelResource extends BaseResource {
             }
         }
 
+        java.util.Map<String, Long> delegationCountMap = java.util.Collections.emptyMap();
+        if (isManager && !routeModelDtoList.isEmpty()) {
+            java.util.List<String> modelIds = new java.util.ArrayList<>(routeModelDtoList.size());
+            for (RouteModelDto rm : routeModelDtoList) {
+                modelIds.add(rm.getId());
+            }
+            delegationCountMap = new com.sismics.docs.core.dao.UserDelegationDao().countDelegationsByRouteModelIds(modelIds);
+        }
+
         for (RouteModelDto routeModelDto : routeModelDtoList) {
             JsonObjectBuilder mb = Json.createObjectBuilder()
                     .add("id", routeModelDto.getId())
@@ -145,6 +154,7 @@ public class RouteModelResource extends BaseResource {
                     aclsArr.add(ao);
                 }
                 mb.add("acls", aclsArr);
+                mb.add("delegation_count", delegationCountMap.getOrDefault(routeModelDto.getId(), 0L));
             }
             routeModels.add(mb);
         }
@@ -770,6 +780,28 @@ public class RouteModelResource extends BaseResource {
         JsonObjectBuilder response = Json.createObjectBuilder()
                 .add("status", "ok");
         return Response.ok().entity(response.build()).build();
+    }
+
+    /**
+     * Returns the number of workflow-scoped delegations referencing this route model (for pre-delete warnings).
+     */
+    @GET
+    @Path("{id: [a-z0-9\\-]+}/delegation_count")
+    public Response getDelegationCount(@PathParam("id") String id) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkWorkflowManager();
+
+        RouteModel routeModel = new RouteModelDao().getActiveById(id);
+        if (routeModel == null) {
+            throw new NotFoundException();
+        }
+        long count = new com.sismics.docs.core.dao.UserDelegationDao().countDelegationsByRouteModelId(routeModel.getId());
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("id", routeModel.getId())
+                .add("delegation_count", count)
+                .build()).build();
     }
 
     /**

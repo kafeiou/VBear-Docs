@@ -84,6 +84,7 @@ export interface DocumentDetail {
   download_blocked_by_tag?: boolean
   download_exempt?: boolean
   download_blocking_tag_names?: string[]
+  workflow_delegated_only?: boolean
   share_allow_export?: boolean
   share_allow_upload?: boolean
   share_upload_only?: boolean

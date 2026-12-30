@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Pominięto automatycznie (brak skonfigurowanych zastępców)",
     "auto_del_skipped_not_listed": "Pominięto automatycznie ({user} nie znajduje się na liście zastępców)",
     "auto_del_skipped_no_date": "Pominięto automatycznie (brak prawidłowego zakresu dat)",
-    "auto_del_skipped_admin": "Pominięto automatycznie (konta administratorów lub nieaktywne nie podlegają)"
+    "auto_del_skipped_admin": "Pominięto automatycznie (konta administratorów lub nieaktywne nie podlegają)",
+    "filter_delegation_all": "Wszystkie oczekujące",
+    "filter_delegation_self": "Własne",
+    "filter_delegation_delegated": "Zastępstwa"
   },
   "workflow_form": {
     "init_fields_title": "Pola formularza startowego (opcjonalne)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Zakres zastępstwa",
+    "scope_all_short": "Pełne zastępstwo",
+    "scope_workflow_short": "Wybrane obiegi",
+    "scope_all_option": "Pełne zastępstwo (przełączanie konta do wszystkich zadań)",
+    "scope_workflow_option": "Tylko wybrane obiegi (bez przełączania konta, bezpośrednia akceptacja)",
+    "scope_all_hint": "Zastępca może przełączyć się na Twoje konto, przeglądać dokumenty i zatwierdzać wszystkie obiegi.",
+    "scope_workflow_hint": "Zastępca nie może przełączyć się na Twoje konto i zatwierdza wyłącznie wybrane obiegi bez dostępu do innych dokumentów.",
+    "select_workflows_label": "Dozwolone obiegi",
+    "select_workflows_placeholder": "Wybierz co najmniej jeden obieg",
+    "select_workflow_required": "Wybierz co najmniej jeden obieg do delegowania.",
+    "model_deleted_tag": "Usunięty",
+    "no_active_models_warn": "Brak aktywnych obiegów",
+    "deleted_models_cleanup_hint": "Usunięte szablony zostały pominięte. Wybierz co najmniej jeden aktywny obieg przed zapisaniem.",
+    "go_workflow_sign_btn": "Przejdź do akceptacji",
+    "delete_model_warning": "Uwaga: {count} reguł(a) zastępstwa korzysta z tego szablonu. Trwające obiegi można nadal podpisać, ale nowe już nie.",
+    "signing_as_delegate_banner": "Zatwierdzanie tego kroku w zastępstwie za „{principal}”",
+    "select_delegated_principal_label": "Podpisz w imieniu",
+    "selected_workflows_count": "Wybrano obiegów: {count}"
   }
 }

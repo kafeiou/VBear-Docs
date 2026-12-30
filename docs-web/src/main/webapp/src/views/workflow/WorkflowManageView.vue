@@ -186,9 +186,14 @@ function onBuiltInLoaded(payload: {
 }
 
 function confirmDelete(m: RouteModelItem) {
+  const delCount = m.delegation_count ?? 0
+  const baseMsg = t('settings.workflow.edit.delete_workflow_message')
+  const msg = delCount > 0
+    ? `${baseMsg}\n\n${t('delegation.delete_model_warning', { count: delCount })}`
+    : baseMsg
   confirm.require({
     header: t('settings.workflow.edit.delete_workflow_title'),
-    message: t('settings.workflow.edit.delete_workflow_message'),
+    message: msg,
     icon: 'pi pi-exclamation-triangle',
     acceptLabel: t('delete'),
     rejectLabel: t('cancel'),

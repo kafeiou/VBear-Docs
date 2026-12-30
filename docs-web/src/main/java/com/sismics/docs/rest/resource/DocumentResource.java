@@ -192,13 +192,25 @@ public class DocumentResource extends BaseResource {
         Share activeShare = com.sismics.docs.rest.util.ShareAccessUtil.resolveActiveShareForDocument(shareId, documentId);
 
         DocumentDao documentDao = new DocumentDao();
-        DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, getTargetIdList(shareId));
-        if (documentDto == null && shareId == null && canManageWorkflows() && new RouteStepDao().getCurrentStep(documentId) != null) {
-            documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+        List<String> viewerTargetIds = getTargetIdList(shareId);
+        DocumentDto documentDto = documentDao.getDocument(documentId, PermType.READ, viewerTargetIds);
+        boolean hasOwnReadAcl = documentDto != null;
+        Map<String, com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch> delegatedStepsMap =
+                (shareId == null && !principal.isAnonymous())
+                        ? new com.sismics.docs.core.service.WorkflowDelegationService().resolveDelegatedStepsForDocument(
+                                principal.getId(), getTargetIdList(null), isCurrentRequestDelegating(), documentId, new Date())
+                        : Collections.emptyMap();
+        if (documentDto == null && shareId == null) {
+            if (canManageWorkflows() && new RouteStepDao().getCurrentStep(documentId) != null) {
+                documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+            } else if (!delegatedStepsMap.isEmpty()) {
+                documentDto = documentDao.getDocumentByIdWithoutAcl(documentId);
+            }
         }
         if (documentDto == null) {
             throw new NotFoundException();
         }
+        boolean delegatedAccessOnly = !hasOwnReadAcl && shareId == null && !canManageWorkflows() && !delegatedStepsMap.isEmpty();
 
         boolean shareUploadOnly = activeShare != null && activeShare.isUploadOnly();
         boolean shareAllowUpload = activeShare != null && activeShare.isAllowUpload();
@@ -277,7 +289,8 @@ public class DocumentResource extends BaseResource {
                 .add("share_upload_limit_reached", shareUploadLimitReached)
                 .add("can_download", canDownload)
                 .add("download_blocked_by_tag", downloadDecision.isBlockedByTag())
-                .add("download_exempt", downloadDecision.isExempt());
+                .add("download_exempt", downloadDecision.isExempt())
+                .add("workflow_delegated_only", delegatedAccessOnly);
         if (activeShare != null) {
             if (activeShare.getExpireDate() != null) {
                 document.add("share_expire_date", activeShare.getExpireDate().getTime());
@@ -295,8 +308,8 @@ public class DocumentResource extends BaseResource {
         }
 
         List<TagDto> tagDtoList = null;
-        if (principal.isAnonymous()) {
-            // No tags in anonymous mode (sharing)
+        if (principal.isAnonymous() || delegatedAccessOnly) {
+            // No tags in anonymous mode (sharing) or minimal workflow-delegated review mode
             document.add("tags", Json.createArrayBuilder());
         } else {
             // Add tags visible by the current user on this document
@@ -309,52 +322,61 @@ public class DocumentResource extends BaseResource {
             document.add("tags", createTagsArrayBuilder(tagDtoList));
         }
 
-        // Add ACL
-        AclUtil.addAcls(document, documentId, getTargetIdList(shareId));
+        // Security Layer #2: minimal review projection strips ACLs, inherited ACLs, contributors & relations
+        if (delegatedAccessOnly) {
+            document.add("writable", false);
+            document.add("acls", Json.createArrayBuilder());
+            document.add("inherited_acls", Json.createArrayBuilder());
+            document.add("contributors", Json.createArrayBuilder());
+            document.add("relations", Json.createArrayBuilder());
+        } else {
+            // Add ACL
+            AclUtil.addAcls(document, documentId, getTargetIdList(shareId));
 
-        // Add computed ACL
-        if (tagDtoList != null) {
-            JsonArrayBuilder aclList = Json.createArrayBuilder();
-            for (TagDto tagDto : tagDtoList) {
-                AclDao aclDao = new AclDao();
-                List<AclDto> aclDtoList = aclDao.getBySourceId(tagDto.getId(), AclType.USER);
-                for (AclDto aclDto : aclDtoList) {
-                    aclList.add(Json.createObjectBuilder()
-                            .add("perm", aclDto.getPerm().name())
-                            .add("source_id", tagDto.getId())
-                            .add("source_name", tagDto.getName())
-                            .add("source_color", tagDto.getColor())
-                            .add("id", aclDto.getTargetId())
-                            .add("name", JsonUtil.nullable(aclDto.getTargetName()))
-                            .add("type", aclDto.getTargetType()));
+            // Add computed ACL
+            if (tagDtoList != null) {
+                JsonArrayBuilder aclList = Json.createArrayBuilder();
+                for (TagDto tagDto : tagDtoList) {
+                    AclDao aclDao = new AclDao();
+                    List<AclDto> aclDtoList = aclDao.getBySourceId(tagDto.getId(), AclType.USER);
+                    for (AclDto aclDto : aclDtoList) {
+                        aclList.add(Json.createObjectBuilder()
+                                .add("perm", aclDto.getPerm().name())
+                                .add("source_id", tagDto.getId())
+                                .add("source_name", tagDto.getName())
+                                .add("source_color", tagDto.getColor())
+                                .add("id", aclDto.getTargetId())
+                                .add("name", JsonUtil.nullable(aclDto.getTargetName()))
+                                .add("type", aclDto.getTargetType()));
+                    }
                 }
+                document.add("inherited_acls", aclList);
             }
-            document.add("inherited_acls", aclList);
-        }
 
-        // Add contributors
-        ContributorDao contributorDao = new ContributorDao();
-        List<ContributorDto> contributorDtoList = contributorDao.getByDocumentId(documentId);
-        JsonArrayBuilder contributorList = Json.createArrayBuilder();
-        for (ContributorDto contributorDto : contributorDtoList) {
-            contributorList.add(Json.createObjectBuilder()
-                    .add("username", contributorDto.getUsername())
-                    .add("name", JsonUtil.nullable(contributorDto.getName()))
-                    .add("email", contributorDto.getEmail()));
-        }
-        document.add("contributors", contributorList);
+            // Add contributors
+            ContributorDao contributorDao = new ContributorDao();
+            List<ContributorDto> contributorDtoList = contributorDao.getByDocumentId(documentId);
+            JsonArrayBuilder contributorList = Json.createArrayBuilder();
+            for (ContributorDto contributorDto : contributorDtoList) {
+                contributorList.add(Json.createObjectBuilder()
+                        .add("username", contributorDto.getUsername())
+                        .add("name", JsonUtil.nullable(contributorDto.getName()))
+                        .add("email", contributorDto.getEmail()));
+            }
+            document.add("contributors", contributorList);
 
-        // Add relations
-        RelationDao relationDao = new RelationDao();
-        List<RelationDto> relationDtoList = relationDao.getByDocumentId(documentId);
-        JsonArrayBuilder relationList = Json.createArrayBuilder();
-        for (RelationDto relationDto : relationDtoList) {
-            relationList.add(Json.createObjectBuilder()
-                    .add("id", relationDto.getId())
-                    .add("title", relationDto.getTitle())
-                    .add("source", relationDto.isSource()));
+            // Add relations
+            RelationDao relationDao = new RelationDao();
+            List<RelationDto> relationDtoList = relationDao.getByDocumentId(documentId);
+            JsonArrayBuilder relationList = Json.createArrayBuilder();
+            for (RelationDto relationDto : relationDtoList) {
+                relationList.add(Json.createObjectBuilder()
+                        .add("id", relationDto.getId())
+                        .add("title", relationDto.getTitle())
+                        .add("source", relationDto.isSource()));
+            }
+            document.add("relations", relationList);
         }
-        document.add("relations", relationList);
 
         // Add current route step(s) (supports both single and parallel active batches)
         List<RouteStepDto> activeSteps = new RouteStepDao().getCurrentSteps(documentId);
@@ -384,9 +406,16 @@ public class DocumentResource extends BaseResource {
             for (RouteStepDto s : activeSteps) {
                 boolean isDirect = !com.sismics.docs.core.util.RoutingUtil.UNASSIGNED_TARGET_ID.equals(s.getTargetId())
                         && targetIdList.contains(s.getTargetId());
-                boolean isProxy = !isDirect && isWfMgr;
-                if (isDirect && !(!com.sismics.docs.core.util.RoutingUtil.UNASSIGNED_TARGET_ID.equals(primaryStep.getTargetId())
-                        && targetIdList.contains(primaryStep.getTargetId()))) {
+                com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch delMatch =
+                        !isDirect ? delegatedStepsMap.get(s.getId()) : null;
+                boolean isDelegated = delMatch != null;
+                boolean isProxy = !isDirect && !isDelegated && isWfMgr;
+                boolean primaryIsDirect = !com.sismics.docs.core.util.RoutingUtil.UNASSIGNED_TARGET_ID.equals(primaryStep.getTargetId())
+                        && targetIdList.contains(primaryStep.getTargetId());
+                boolean primaryIsDelegated = !primaryIsDirect && delegatedStepsMap.containsKey(primaryStep.getId());
+                if (isDirect && !primaryIsDirect) {
+                    primaryStep = s;
+                } else if (isDelegated && !primaryIsDirect && !primaryIsDelegated) {
                     primaryStep = s;
                 }
                 String sToken = stepTokenMap.get(s.getId());
@@ -394,29 +423,40 @@ public class DocumentResource extends BaseResource {
                         ? com.sismics.docs.core.util.WorkflowFormUtil.filterEditableFields(routeAllFields, sToken)
                         : Json.createArrayBuilder().build();
                 JsonObjectBuilder sb = s.toJson();
-                sb.add("transitionable", isDirect || isProxy);
+                sb.add("transitionable", isDirect || isDelegated || isProxy);
                 sb.add("is_proxy", isProxy);
+                sb.add("is_delegated", isDelegated);
+                if (isDelegated) {
+                    appendDelegationMatchJson(sb, delMatch);
+                }
                 sb.add("editable_route_fields", sEditableRouteFields);
                 if (!sEditableRouteFields.isEmpty()) {
                     sb.add("route_form_data", com.sismics.docs.core.util.WorkflowFormUtil.filterVisibleData(
-                            sEditableRouteFields, routeAllData, Collections.singleton(sToken), true));
+                            sEditableRouteFields, routeAllData, Collections.singleton(sToken), false));
                 }
                 activeStepsArr.add(sb);
             }
             boolean primaryDirect = !com.sismics.docs.core.util.RoutingUtil.UNASSIGNED_TARGET_ID.equals(primaryStep.getTargetId())
                     && targetIdList.contains(primaryStep.getTargetId());
-            boolean primaryProxy = !primaryDirect && isWfMgr;
+            com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch primaryDelMatch =
+                    !primaryDirect ? delegatedStepsMap.get(primaryStep.getId()) : null;
+            boolean primaryDelegated = primaryDelMatch != null;
+            boolean primaryProxy = !primaryDirect && !primaryDelegated && isWfMgr;
             String pToken = stepTokenMap.get(primaryStep.getId());
             JsonArray pEditableRouteFields = pToken != null
                     ? com.sismics.docs.core.util.WorkflowFormUtil.filterEditableFields(routeAllFields, pToken)
                     : Json.createArrayBuilder().build();
             JsonObjectBuilder step = primaryStep.toJson();
-            step.add("transitionable", primaryDirect || primaryProxy);
+            step.add("transitionable", primaryDirect || primaryDelegated || primaryProxy);
             step.add("is_proxy", primaryProxy);
+            step.add("is_delegated", primaryDelegated);
+            if (primaryDelegated) {
+                appendDelegationMatchJson(step, primaryDelMatch);
+            }
             step.add("editable_route_fields", pEditableRouteFields);
             if (!pEditableRouteFields.isEmpty()) {
                 step.add("route_form_data", com.sismics.docs.core.util.WorkflowFormUtil.filterVisibleData(
-                        pEditableRouteFields, routeAllData, Collections.singleton(pToken), true));
+                        pEditableRouteFields, routeAllData, Collections.singleton(pToken), false));
             }
             document.add("route_step", step);
             document.add("route_steps", activeStepsArr);
@@ -439,10 +479,10 @@ public class DocumentResource extends BaseResource {
         }
 
         // Add can_change_allow_download permission flag
-        // Personal space tags must NOT escalate a non-creator collaborator's download-control privileges
-        boolean canChangeAllowDownload = hasBaseFunction(BaseFunction.ADMIN) ||
-                (principal.getId() != null && principal.getId().equals(documentDto.getUserId()));
-        if (!canChangeAllowDownload && tagDtoList != null && !principal.isAnonymous()) {
+        // Personal space tags and workflow-delegated-only access must NOT escalate download-control privileges
+        boolean canChangeAllowDownload = !delegatedAccessOnly && (hasBaseFunction(BaseFunction.ADMIN) ||
+                (principal.getId() != null && principal.getId().equals(documentDto.getUserId())));
+        if (!delegatedAccessOnly && !canChangeAllowDownload && tagDtoList != null && !principal.isAnonymous()) {
             AclDao aclDao = new AclDao();
             TagDao personalCheckTagDao = new TagDao();
             List<String> targetIdList = getTargetIdList(null);
@@ -1414,6 +1454,25 @@ public class DocumentResource extends BaseResource {
             }
             relationDao.updateRelationList(documentId, documentIdSet);
         }
+    }
+
+    private static void appendDelegationMatchJson(JsonObjectBuilder stepObj,
+                                                  com.sismics.docs.core.service.WorkflowDelegationService.DelegatedStepMatch delMatch) {
+        if (delMatch == null) {
+            return;
+        }
+        com.sismics.docs.core.service.WorkflowDelegationService.DelegatedPrincipalCandidate primary = delMatch.getPrimaryPrincipal();
+        stepObj.add("delegated_for_user_id", com.google.common.base.Strings.nullToEmpty(primary.getUserId()))
+                .add("delegated_for_username", com.google.common.base.Strings.nullToEmpty(primary.getUsername()))
+                .add("delegated_for_name", com.google.common.base.Strings.nullToEmpty(primary.getName()));
+        JsonArrayBuilder candsArr = Json.createArrayBuilder();
+        for (com.sismics.docs.core.service.WorkflowDelegationService.DelegatedPrincipalCandidate c : delMatch.getCandidates()) {
+            candsArr.add(Json.createObjectBuilder()
+                    .add("user_id", com.google.common.base.Strings.nullToEmpty(c.getUserId()))
+                    .add("username", com.google.common.base.Strings.nullToEmpty(c.getUsername()))
+                    .add("name", com.google.common.base.Strings.nullToEmpty(c.getName())));
+        }
+        stepObj.add("delegated_candidates", candsArr);
     }
 
     private JsonObjectBuilder createDocumentObjectBuilder(DocumentDto documentDto) {

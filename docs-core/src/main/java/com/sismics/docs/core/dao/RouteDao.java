@@ -245,6 +245,165 @@ public class RouteDao {
     }
 
     /**
+     * Returns distinct active pending route IDs targeting any ID in {@code targetIdList}
+     * whose source {@code RTE_IDROUTEMODEL_C} is in {@code routeModelIds} (PostgreSQL-safe, skips empty IN).
+     */
+    @SuppressWarnings("unchecked")
+    public Set<String> findPendingRouteIdsByModels(Collection<String> targetIdList, Collection<String> routeModelIds) {
+        if (targetIdList == null || targetIdList.isEmpty() || routeModelIds == null || routeModelIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        List<String> targets = new ArrayList<>(targetIdList);
+        List<String> models = new ArrayList<>(routeModelIds);
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createNativeQuery(
+                "select distinct r.RTE_ID_C "
+                        + "from T_ROUTE r "
+                        + "join T_DOCUMENT d on d.DOC_ID_C = r.RTE_IDDOCUMENT_C and d.DOC_DELETEDATE_D is null "
+                        + "join T_ROUTE_STEP rs on rs.RTP_IDROUTE_C = r.RTE_ID_C and rs.RTP_ENDDATE_D is null and rs.RTP_DELETEDATE_D is null "
+                        + "where r.RTE_DELETEDATE_D is null "
+                        + "and r.RTE_IDROUTEMODEL_C in (:routeModelIds) "
+                        + "and " + ACTIVE_STEP_BATCH_PREDICATE + " "
+                        + "and rs.RTP_IDTARGET_C in (:targetIdList)");
+        q.setParameter("routeModelIds", models);
+        q.setParameter("targetIdList", targets);
+        List<Object> rows = q.getResultList();
+        Set<String> ids = new LinkedHashSet<>(rows.size());
+        for (Object row : rows) {
+            if (row != null) {
+                ids.add(row.toString());
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Returns step-level pending workflow rows (preserving parallel batch {@code step_id} and {@code step_target_id})
+     * matching {@code targetIdList} and optional {@code routeModelIds} filter (PostgreSQL-safe ANSI SQL).
+     */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> findPendingStepRows(Collection<String> targetIdList,
+                                                         Collection<String> routeModelIds,
+                                                         Date dateFrom, Date dateTo,
+                                                         String keyword, String category) {
+        if (targetIdList == null || targetIdList.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (routeModelIds != null && routeModelIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Map<String, Object> params = new HashMap<>();
+        List<String> where = new ArrayList<>();
+
+        String sql = "select r.RTE_ID_C, d.DOC_ID_C, d.DOC_TITLE_C, r.RTE_NAME_C, r.RTE_VERSION_N, "
+                + "rs.RTP_ID_C, rs.RTP_IDTARGET_C, rs.RTP_NAME_C, rs.RTP_TYPE_C, r.RTE_IDROUTEMODEL_C, "
+                + "r.RTE_CREATEDATE_D, uc.USE_USERNAME_C, uc.USE_NAME_C, rm.RTM_CATEGORY_C, "
+                + "r.RTE_FORMFIELDS_C, r.RTE_FORMDATA_C, "
+                + "coalesce(nullif(ut.USE_NAME_C, ''), ut.USE_USERNAME_C, gt.GRP_NAME_C, ''), "
+                + "case when exists (select 1 from T_ROUTE_STEP rsu2 where rsu2.RTP_IDROUTE_C = r.RTE_ID_C "
+                + "and rsu2.RTP_ENDDATE_D is null and rsu2.RTP_DELETEDATE_D is null and rsu2.RTP_IDTARGET_C = 'UNASSIGNED') then 1 else 0 end "
+                + "from T_ROUTE r "
+                + "join T_DOCUMENT d on d.DOC_ID_C = r.RTE_IDDOCUMENT_C and d.DOC_DELETEDATE_D is null "
+                + "left join T_ROUTE_MODEL rm on rm.RTM_ID_C = r.RTE_IDROUTEMODEL_C "
+                + "join T_ROUTE_STEP rs on rs.RTP_IDROUTE_C = r.RTE_ID_C and rs.RTP_ENDDATE_D is null and rs.RTP_DELETEDATE_D is null "
+                + "left join T_USER ut on ut.USE_ID_C = rs.RTP_IDTARGET_C "
+                + "left join T_GROUP gt on gt.GRP_ID_C = rs.RTP_IDTARGET_C "
+                + "left join T_AUDIT_LOG al on al.LOG_IDENTITY_C = r.RTE_ID_C and al.LOG_CLASSENTITY_C = 'Route' and al.LOG_TYPE_C = 'CREATE' "
+                + "left join T_USER uc on uc.USE_ID_C = coalesce(r.RTE_IDCREATOR_C, al.LOG_IDUSER_C) ";
+
+        where.add("r.RTE_DELETEDATE_D is null");
+        where.add(ACTIVE_STEP_BATCH_PREDICATE);
+        where.add("rs.RTP_IDTARGET_C in (:targetIdList)");
+        params.put("targetIdList", new ArrayList<>(targetIdList));
+
+        if (routeModelIds != null) {
+            where.add("r.RTE_IDROUTEMODEL_C in (:routeModelIds)");
+            params.put("routeModelIds", new ArrayList<>(routeModelIds));
+        }
+        if (dateFrom != null) {
+            where.add("r.RTE_CREATEDATE_D >= :dateFrom");
+            params.put("dateFrom", dateFrom);
+        }
+        if (dateTo != null) {
+            where.add("r.RTE_CREATEDATE_D <= :dateTo");
+            params.put("dateTo", dateTo);
+        }
+        if (!Strings.isNullOrEmpty(keyword)) {
+            where.add("(lower(d.DOC_TITLE_C) like :kw or lower(r.RTE_NAME_C) like :kw or lower(coalesce(rm.RTM_CATEGORY_C, '')) like :kw)");
+            params.put("kw", "%" + keyword.trim().toLowerCase(Locale.ROOT) + "%");
+        }
+        String catTrimmed = category == null ? "" : category.trim();
+        if (!catTrimmed.isEmpty()) {
+            if ("__uncategorized__".equals(catTrimmed)) {
+                where.add("(rm.RTM_CATEGORY_C is null or rm.RTM_CATEGORY_C = '')");
+            } else {
+                where.add("rm.RTM_CATEGORY_C = :category");
+                params.put("category", catTrimmed);
+            }
+        }
+
+        sql += " where " + Joiner.on(" and ").join(where) + " order by r.RTE_CREATEDATE_D desc, rs.RTP_ORDER_N asc";
+        Query q = em.createNativeQuery(sql);
+        for (Map.Entry<String, Object> e : params.entrySet()) {
+            q.setParameter(e.getKey(), e.getValue());
+        }
+        List<Object[]> rows = q.getResultList();
+        List<Map<String, Object>> items = new ArrayList<>(rows.size());
+        Set<String> seenStepKeys = new HashSet<>();
+        for (Object[] o : rows) {
+            int i = 0;
+            String routeId = (String) o[i++];
+            String docId = (String) o[i++];
+            String docTitle = (String) o[i++];
+            String routeName = (String) o[i++];
+            Number ver = (Number) o[i++];
+            String stepId = (String) o[i++];
+            String stepTargetId = (String) o[i++];
+            String stepName = (String) o[i++];
+            String stepType = (String) o[i++];
+            String routeModelId = (String) o[i++];
+            long createTs = QueryUtil.toEpochMillisOrZero(o[i++]);
+            String creatorUsername = (String) o[i++];
+            String creatorName = (String) o[i++];
+            String routeCategory = (String) o[i++];
+            String formFields = com.sismics.docs.core.util.WorkflowFormUtil.clobToString(o[i++]);
+            String formData = com.sismics.docs.core.util.WorkflowFormUtil.clobToString(o[i++]);
+            String currentStepTarget = (String) o[i++];
+            Number hasUnassignedNum = (Number) o[i];
+
+            if (!seenStepKeys.add(routeId + ":" + stepId)) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("route_id", routeId);
+            item.put("document_id", docId);
+            item.put("document_title", Strings.nullToEmpty(docTitle));
+            item.put("route_name", Strings.nullToEmpty(routeName));
+            item.put("route_category", Strings.nullToEmpty(routeCategory));
+            item.put("route_model_id", Strings.nullToEmpty(routeModelId));
+            item.put("route_version", ver == null ? 1 : ver.intValue());
+            item.put("step_id", Strings.nullToEmpty(stepId));
+            item.put("step_target_id", Strings.nullToEmpty(stepTargetId));
+            item.put("step_name", Strings.nullToEmpty(stepName));
+            item.put("step_type", Strings.nullToEmpty(stepType));
+            item.put("status", "PENDING");
+            item.put("comment", "");
+            item.put("action_date", createTs);
+            item.put("create_date", createTs);
+            item.put("creator_username", Strings.nullToEmpty(creatorUsername));
+            item.put("creator_name", Strings.nullToEmpty(creatorName));
+            item.put("form_fields", formFields);
+            item.put("form_data", formData);
+            item.put("current_step_target", Strings.nullToEmpty(currentStepTarget));
+            item.put("current_step_unassigned", false);
+            item.put("has_unassigned_step", hasUnassignedNum != null && hasUnassignedNum.intValue() == 1);
+            items.add(item);
+        }
+        return items;
+    }
+
+    /**
      * Counts distinct active routes that have at least one unfinished UNASSIGNED step.
      */
     public long countUnassignedRoutes() {

@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Αυτόματη παράλειψη (δεν έχουν οριστεί αναπληρωτές)",
     "auto_del_skipped_not_listed": "Αυτόματη παράλειψη (ο χρήστης {user} δεν είναι προκαθορισμένος αναπληρωτής)",
     "auto_del_skipped_no_date": "Αυτόματη παράλειψη (δεν δόθηκε έγκυρο διάστημα ημερομηνιών)",
-    "auto_del_skipped_admin": "Αυτόματη παράλειψη (διαχειριστές ή ανενεργοί λογαριασμοί δεν ισχύουν)"
+    "auto_del_skipped_admin": "Αυτόματη παράλειψη (διαχειριστές ή ανενεργοί λογαριασμοί δεν ισχύουν)",
+    "filter_delegation_all": "Όλες οι εκκρεμείς",
+    "filter_delegation_self": "Δικές μου",
+    "filter_delegation_delegated": "Με ανάθεση"
   },
   "workflow_form": {
     "init_fields_title": "Πεδία φόρμας έναρξης (προαιρετικό)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Εύρος ανάθεσης",
+    "scope_all_short": "Πλήρης ανάθεση",
+    "scope_workflow_short": "Συγκεκριμένες ροές",
+    "scope_all_option": "Πλήρης ανάθεση (εναλλαγή λογαριασμού για όλες τις εργασίες)",
+    "scope_workflow_option": "Μόνο συγκεκριμένες ροές (χωρίς εναλλαγή λογαριασμού, άμεση έγκριση)",
+    "scope_all_hint": "Ο εκπρόσωπος μπορεί να μεταβεί στον λογαριασμό σας για έγγραφα και όλες τις ροές εργασίας.",
+    "scope_workflow_hint": "Ο εκπρόσωπος δεν μπορεί να αλλάξει λογαριασμό και εγκρίνει απευθείας μόνο τις επιλεγμένες ροές χωρίς πρόσβαση σε άλλα έγγραφα.",
+    "select_workflows_label": "Επιτρεπόμενες ροές εργασίας",
+    "select_workflows_placeholder": "Επιλέξτε μία ή περισσότερες ροές",
+    "select_workflow_required": "Επιλέξτε τουλάχιστον μία ροή εργασίας.",
+    "model_deleted_tag": "Διαγραμμένο",
+    "no_active_models_warn": "Καμία ενεργή ροή",
+    "deleted_models_cleanup_hint": "Τα διαγραμμένα πρότυπα εξαιρέθηκαν. Επιλέξτε τουλάχιστον μία ενεργή ροή πριν την αποθήκευση.",
+    "go_workflow_sign_btn": "Μετάβαση για έγκριση",
+    "delete_model_warning": "Προσοχή: {count} κανόνας/ες ανάθεσης χρησιμοποιούν αυτό το πρότυπο. Οι ενεργές ροές ολοκληρώνονται κανονικά, όχι όμως οι νέες.",
+    "signing_as_delegate_banner": "Έγκριση αυτού του βήματος ως εκπρόσωπος του/της «{principal}»",
+    "select_delegated_principal_label": "Υπογραφή εκ μέρους του/της",
+    "selected_workflows_count": "Επιλέχθηκαν {count} ροές"
   }
 }

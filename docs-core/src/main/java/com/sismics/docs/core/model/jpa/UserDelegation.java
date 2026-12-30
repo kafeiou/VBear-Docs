@@ -15,6 +15,9 @@ import java.util.Date;
 @Entity
 @Table(name = "T_USER_DELEGATION")
 public class UserDelegation {
+    public static final String SCOPE_ALL = "ALL";
+    public static final String SCOPE_WORKFLOW = "WORKFLOW";
+
     @Id
     @Column(name = "UDL_ID_C", length = 36)
     private String id;
@@ -27,6 +30,9 @@ public class UserDelegation {
 
     @Column(name = "UDL_ENABLED_B", nullable = false)
     private boolean enabled = true;
+
+    @Column(name = "UDL_SCOPE_C", nullable = false, length = 20)
+    private String scope = SCOPE_ALL;
 
     @Column(name = "UDL_STARTDATE_D")
     private Date startDate;
@@ -80,6 +86,34 @@ public class UserDelegation {
     public UserDelegation setEnabled(boolean enabled) {
         this.enabled = enabled;
         return this;
+    }
+
+    public String getScope() {
+        return normalizeScope(scope);
+    }
+
+    public UserDelegation setScope(String scope) {
+        this.scope = normalizeScope(scope);
+        return this;
+    }
+
+    public boolean isWorkflowScope() {
+        return SCOPE_WORKFLOW.equals(getScope());
+    }
+
+    public boolean isFullScope() {
+        return SCOPE_ALL.equals(getScope());
+    }
+
+    public static String normalizeScope(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return SCOPE_ALL;
+        }
+        String upper = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if (SCOPE_WORKFLOW.equals(upper)) {
+            return SCOPE_WORKFLOW;
+        }
+        return SCOPE_ALL;
     }
 
     public Date getStartDate() {
@@ -178,6 +212,7 @@ public class UserDelegation {
                 .add("principalUserId", principalUserId)
                 .add("delegateUserId", delegateUserId)
                 .add("enabled", enabled)
+                .add("scope", scope)
                 .add("startDate", startDate)
                 .add("endDate", endDate)
                 .toString();

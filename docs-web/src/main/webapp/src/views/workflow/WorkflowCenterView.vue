@@ -60,6 +60,9 @@ const dateTo = ref('')
 const keyword = ref('')
 const selectedCategory = ref(ALL_SENTINEL)
 const unassignedOnly = ref(false)
+const delegationFilter = ref<'all' | 'self' | 'delegated'>('all')
+const selfTotal = ref(0)
+const delegatedTotal = ref(0)
 
 const items = ref<RouteListItem[]>([])
 const total = ref(0)
@@ -192,6 +195,7 @@ function canMaintainRoute(it: RouteListItem): boolean {
 async function selectScope(nextScope: ScopeTab) {
   const wasManage = isManageTab.value
   scope.value = nextScope
+  delegationFilter.value = 'all'
   offset.value = 0
   if (wasManage) {
     await router.push({ name: 'workflow' })
@@ -274,9 +278,12 @@ async function loadList() {
       q: keyword.value.trim() || undefined,
       category: selectedCategory.value === ALL_SENTINEL ? undefined : selectedCategory.value,
       unassignedOnly: scope.value === 'all' && unassignedOnly.value,
+      delegationFilter: scope.value === 'pending' ? delegationFilter.value : undefined,
     })
     items.value = resp.items
     total.value = resp.total
+    selfTotal.value = resp.self_total ?? 0
+    delegatedTotal.value = resp.delegated_total ?? 0
     if (scope.value === 'pending') {
       void workspaceStore.refreshWorkflowBadge()
     }
@@ -292,12 +299,20 @@ function searchList() {
   void loadList()
 }
 
+function setDelegationFilter(next: 'all' | 'self' | 'delegated') {
+  if (delegationFilter.value === next) return
+  delegationFilter.value = next
+  offset.value = 0
+  void loadList()
+}
+
 function clearFilters() {
   dateFrom.value = ''
   dateTo.value = ''
   keyword.value = ''
   selectedCategory.value = ALL_SENTINEL
   unassignedOnly.value = false
+  delegationFilter.value = 'all'
   offset.value = 0
   void loadList()
 }
@@ -335,6 +350,7 @@ function openDocument(it: RouteListItem) {
   void router.push({
     name: 'workflow-document-view-tab',
     params: { id: it.document_id, tab: 'workflow' },
+    query: it.step_id ? { stepId: it.step_id } : undefined,
   })
 }
 
@@ -1030,6 +1046,39 @@ onMounted(async () => {
         <span class="wf-muted-sm">{{ t('workflow_center.date_hint') }}</span>
       </form>
 
+      <div
+        v-if="scope === 'pending' && (delegatedTotal > 0 || delegationFilter !== 'all')"
+        class="wf-delegation-filter-bar"
+        data-testid="wf-delegation-filter-bar"
+      >
+        <Button
+          type="button"
+          size="small"
+          :outlined="delegationFilter !== 'all'"
+          :label="`${t('workflow_center.filter_delegation_all')} (${selfTotal + delegatedTotal})`"
+          data-testid="wf-del-filter-all"
+          @click="setDelegationFilter('all')"
+        />
+        <Button
+          type="button"
+          size="small"
+          :outlined="delegationFilter !== 'self'"
+          :label="`${t('workflow_center.filter_delegation_self')} (${selfTotal})`"
+          data-testid="wf-del-filter-self"
+          @click="setDelegationFilter('self')"
+        />
+        <Button
+          type="button"
+          size="small"
+          severity="info"
+          :outlined="delegationFilter !== 'delegated'"
+          icon="pi pi-user-edit"
+          :label="`${t('workflow_center.filter_delegation_delegated')} (${delegatedTotal})`"
+          data-testid="wf-del-filter-delegated"
+          @click="setDelegationFilter('delegated')"
+        />
+      </div>
+
       <Message v-if="errorMsg" severity="error" :closable="false">
         {{ errorMsg }}
       </Message>
@@ -1102,7 +1151,7 @@ onMounted(async () => {
             <tbody>
               <tr
                 v-for="it in items"
-                :key="it.route_id"
+                :key="`${it.route_id}:${it.step_id || ''}`"
                 style="cursor: pointer;"
                 data-testid="wf-list-row"
                 @click="onRowClick(it)"
@@ -1114,7 +1163,16 @@ onMounted(async () => {
                   <Tag v-if="it.route_version" :value="`v${it.route_version}`" severity="info" style="margin-left: 4px;" />
                 </td>
                 <td>
-                  <strong>{{ it.document_title }}</strong>
+                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <strong>{{ it.document_title }}</strong>
+                    <Tag
+                      v-if="it.is_delegated"
+                      severity="info"
+                      icon="pi pi-user-edit"
+                      :value="t('delegation.workflow_badge', { principal: it.delegated_for_name || directory.formatUserDisplay(it.delegated_for_username) })"
+                      data-testid="wf-row-delegated-badge"
+                    />
+                  </div>
                   <div v-if="it.summary_fields && it.summary_fields.length > 0" class="wf-summary-row">
                     <span
                       v-for="(sf, sIdx) in it.summary_fields"
@@ -1381,6 +1439,13 @@ onMounted(async () => {
 .wf-btn-pair {
   display: inline-flex;
   gap: 4px;
+}
+
+.wf-delegation-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .wf-state-box {

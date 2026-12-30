@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "U anashkalua automatikisht (nisësi nuk ka zëvendësues të konfiguruar)",
     "auto_del_skipped_not_listed": "U anashkalua automatikisht ({user} nuk është në listën e zëvendësuesve)",
     "auto_del_skipped_no_date": "U anashkalua automatikisht (nuk u dha interval i vlefshëm datash)",
-    "auto_del_skipped_admin": "U anashkalua automatikisht (administratorët ose llogaritë joaktive nuk përfshihen)"
+    "auto_del_skipped_admin": "U anashkalua automatikisht (administratorët ose llogaritë joaktive nuk përfshihen)",
+    "filter_delegation_all": "Të gjitha në pritje",
+    "filter_delegation_self": "Të miat",
+    "filter_delegation_delegated": "Të deleguara"
   },
   "workflow_form": {
     "init_fields_title": "Fushat e formularit fillestar (opsionale)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Shtrirja e delegimit",
+    "scope_all_short": "Delegim i plotë",
+    "scope_workflow_short": "Rrjedha specifike",
+    "scope_all_option": "Delegim i plotë (kalim llogarie për të gjitha detyrat)",
+    "scope_workflow_option": "Vetëm rrjedha specifike (pa kalim llogarie, miratim i drejtpërdrejtë)",
+    "scope_all_hint": "I deleguari mund të kalojë në llogarinë tuaj për dokumentet dhe të gjitha rrjedhat e punës.",
+    "scope_workflow_hint": "I deleguari nuk mund të kalojë në llogarinë tuaj dhe miraton drejtpërdrejt vetëm rrjedhat e zgjedhura.",
+    "select_workflows_label": "Rrjedhat e lejuara të punës",
+    "select_workflows_placeholder": "Zgjidhni një ose më shumë rrjedha",
+    "select_workflow_required": "Zgjidhni të paktën një rrjedhë pune për delegim.",
+    "model_deleted_tag": "I fshirë",
+    "no_active_models_warn": "Asnjë rrjedhë aktive",
+    "deleted_models_cleanup_hint": "Modelet e fshira më parë u përjashtuan. Zgjidhni të paktën një rrjedhë aktive para ruajtjes.",
+    "go_workflow_sign_btn": "Shko te miratimet",
+    "delete_model_warning": "Kujdes: {count} rregull(a) delegimi lidhen me këtë model. Rrjedhat në vazhdim mund të nënshkruhen, por jo të rejat.",
+    "signing_as_delegate_banner": "Po miratoni këtë hap si i deleguar për \"{principal}\"",
+    "select_delegated_principal_label": "Nënshkruaj në emër të",
+    "selected_workflows_count": "{count} rrjedha të zgjedhura"
   }
 }

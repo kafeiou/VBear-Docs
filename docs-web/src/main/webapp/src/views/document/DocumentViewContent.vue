@@ -111,7 +111,7 @@ function canEditInOnlyOffice(file: FileItem): boolean {
 }
 
 function canViewInOnlyOffice(file: FileItem): boolean {
-  return onlyOfficeAvailable.value && isOnlyOfficeViewable(file.name)
+  return !props.document.workflow_delegated_only && onlyOfficeAvailable.value && isOnlyOfficeViewable(file.name)
 }
 
 function openInOnlyOffice(file: FileItem, mode: 'edit' | 'view') {

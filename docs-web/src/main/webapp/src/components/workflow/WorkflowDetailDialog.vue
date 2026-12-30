@@ -520,6 +520,12 @@ watch(
                   <div class="wf-reassign-log" data-testid="wf-reassign-log-item">
                     <div class="wf-reassign-header">
                       [{{ t('workflow_reassign.log_badge') }}] {{ formatCompactDateTime(rl.at) }}
+                      <Tag
+                        v-if="rl.delegated_for"
+                        :value="t('delegation.workflow_badge', { principal: rl.delegated_for_name || directory.formatUserDisplay(rl.delegated_for) })"
+                        severity="info"
+                        style="margin-left: 4px; font-size: 0.7rem;"
+                      />
                     </div>
                     <div class="wf-reassign-route">
                       {{ resolveReassignTargetName(rl.from_type, rl.from_name) }} -> {{ resolveReassignTargetName(rl.to_type, rl.to_name) }}

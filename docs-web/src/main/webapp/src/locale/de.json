@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Automatisch übersprungen (kein Vertreter konfiguriert)",
     "auto_del_skipped_not_listed": "Automatisch übersprungen ({user} ist nicht als Vertreter hinterlegt)",
     "auto_del_skipped_no_date": "Automatisch übersprungen (kein gültiger Zeitraum angegeben)",
-    "auto_del_skipped_admin": "Automatisch übersprungen (Administratoren oder deaktivierte Konten ausgeschlossen)"
+    "auto_del_skipped_admin": "Automatisch übersprungen (Administratoren oder deaktivierte Konten ausgeschlossen)",
+    "filter_delegation_all": "Alle offenen",
+    "filter_delegation_self": "Eigene",
+    "filter_delegation_delegated": "Vertretung"
   },
   "workflow_form": {
     "init_fields_title": "Start-Formularfelder (optional)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Vertretungsumfang",
+    "scope_all_short": "Vollvertretung",
+    "scope_workflow_short": "Bestimmte Workflows",
+    "scope_all_option": "Vollvertretung (Kontowechsel für alle Aufgaben)",
+    "scope_workflow_option": "Nur bestimmte Workflows (kein Kontowechsel, direkte Freigabe im Workflow-Center)",
+    "scope_all_hint": "Der Vertreter kann in Ihr Konto wechseln, Dokumente einsehen und alle Workflows freigeben.",
+    "scope_workflow_hint": "Der Vertreter kann nicht in Ihr Konto wechseln und nur ausgewählte offene Workflows direkt freigeben.",
+    "select_workflows_label": "Erlaubte Workflows",
+    "select_workflows_placeholder": "Mindestens einen Workflow auswählen",
+    "select_workflow_required": "Bitte wählen Sie mindestens einen Workflow aus.",
+    "model_deleted_tag": "Gelöscht",
+    "no_active_models_warn": "Keine aktiven Workflows",
+    "deleted_models_cleanup_hint": "Gelöschte Workflow-Vorlagen wurden ausgeschlossen. Wählen Sie vor dem Speichern mindestens einen aktiven Workflow.",
+    "go_workflow_sign_btn": "Zur Freigabe",
+    "delete_model_warning": "Hinweis: {count} Vertretungsregel(n) verweisen auf diese Workflow-Vorlage. Laufende Vorgänge bleiben freigebbar, neue jedoch nicht.",
+    "signing_as_delegate_banner": "Sie prüfen diesen Schritt in Vertretung für „{principal}“",
+    "select_delegated_principal_label": "Freigeben im Namen von",
+    "selected_workflows_count": "{count} Workflows ausgewählt"
   }
 }

@@ -10,6 +10,8 @@ import Chip from 'primevue/chip'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import MultiSelect from 'primevue/multiselect'
+import RadioButton from 'primevue/radiobutton'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
@@ -19,8 +21,11 @@ import {
   batchCreateDelegations,
   deleteDelegation,
   listAllDelegationsForAdmin,
+  listDelegationRouteModels,
   listMyDelegations,
   updateDelegation,
+  type DelegationRouteModelRef,
+  type DelegationScope,
   type DelegationStatus,
   type UserDelegationItem,
 } from '@/api/delegation'
@@ -74,6 +79,7 @@ const selectedIds = ref<string[]>([])
 // Shared org & user index for department filtering & display
 const allUsers = ref<UserListItem[]>([])
 const allGroups = ref<GroupItem[]>([])
+const availableRouteModels = ref<DelegationRouteModelRef[]>([])
 
 // Create / Edit Dialog state
 const dialogVisible = ref(false)
@@ -85,10 +91,32 @@ const pickedDelegate = ref<SelectedTarget | null>(null)
 const selectedDelegates = ref<SelectedTarget[]>([])
 const form = reactive({
   enabled: true,
+  scope: 'ALL' as DelegationScope,
+  route_model_ids: [] as string[],
   start_local: '',
   end_local: '',
   note: '',
 })
+
+const groupedRouteModelOptions = computed(() => {
+  const groups = new Map<string, DelegationRouteModelRef[]>()
+  for (const m of availableRouteModels.value) {
+    const cat = (m.category || '').trim() || t('workflow_picker.uncategorized')
+    const arr = groups.get(cat) || []
+    arr.push(m)
+    groups.set(cat, arr)
+  }
+  return Array.from(groups.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([label, items]) => ({ label, items }))
+})
+
+const editingHasDeletedModels = computed(() =>
+  Boolean(
+    editingItem.value?.scope === 'WORKFLOW'
+    && (editingItem.value.route_models || []).some((rm) => rm.deleted),
+  ),
+)
 
 const isAdminOverviewMode = computed(
   () => authStore.isAdmin && !authStore.isImpersonating && !authStore.isDelegating,
@@ -198,6 +226,8 @@ const filteredAdminList = computed(() => {
         item.delegate_username,
         item.delegate_name,
         dOrg,
+        item.scope || 'ALL',
+        ...(item.route_models || []).map((rm) => rm.name),
         item.note || '',
       ]
         .join(' ')
@@ -289,12 +319,14 @@ function formatWindow(item: UserDelegationItem): string {
 
 async function loadDirectoryMetadata() {
   try {
-    const [users, groups] = await Promise.all([
+    const [users, groups, routeModels] = await Promise.all([
       listUsers(1, true).catch(() => []),
       listGroups(1, true, true).catch(() => []),
+      listDelegationRouteModels().catch(() => []),
     ])
     allUsers.value = users
     allGroups.value = groups
+    availableRouteModels.value = routeModels
   } catch {
     // Non-fatal; department labels gracefully degrade to empty
   }
@@ -337,7 +369,12 @@ function openCreateDialog() {
   dialogDelegateOrgFilter.value = 'ALL'
   pickedDelegate.value = null
   selectedDelegates.value = []
+  if (availableRouteModels.value.length === 0) {
+    void listDelegationRouteModels().then((m) => { availableRouteModels.value = m }).catch(() => {})
+  }
   form.enabled = true
+  form.scope = 'ALL'
+  form.route_model_ids = []
   form.start_local = ''
   form.end_local = ''
   form.note = ''
@@ -346,6 +383,9 @@ function openCreateDialog() {
 
 function openEditDialog(item: UserDelegationItem) {
   editingItem.value = item
+  if (availableRouteModels.value.length === 0) {
+    void listDelegationRouteModels().then((m) => { availableRouteModels.value = m }).catch(() => {})
+  }
   dialogPrincipal.value = {
     type: 'USER',
     name: item.principal_username,
@@ -358,6 +398,8 @@ function openEditDialog(item: UserDelegationItem) {
   }
   selectedDelegates.value = []
   form.enabled = item.enabled
+  form.scope = item.scope === 'WORKFLOW' ? 'WORKFLOW' : 'ALL'
+  form.route_model_ids = (item.route_models || []).filter((rm) => !rm.deleted).map((rm) => rm.id)
   form.start_local = toLocalDateTimeInput(item.start_date)
   form.end_local = toLocalDateTimeInput(item.end_date)
   form.note = item.note || ''
@@ -398,12 +440,24 @@ async function saveDialog() {
     })
     return
   }
+  if (form.scope === 'WORKFLOW' && form.route_model_ids.length === 0) {
+    toast.add({
+      severity: 'warn',
+      summary: t('delegation.title'),
+      detail: t('delegation.select_workflow_required'),
+      life: 4000,
+    })
+    return
+  }
 
   saving.value = true
   try {
     if (editingItem.value) {
       await updateDelegation(editingItem.value.id, {
         enabled: form.enabled,
+        scope: form.scope,
+        route_models_submitted: form.scope === 'WORKFLOW',
+        route_model_ids: form.scope === 'WORKFLOW' ? form.route_model_ids : [],
         start_date: startMs,
         end_date: endMs,
         note: form.note.trim(),
@@ -442,6 +496,8 @@ async function saveDialog() {
         principal_username: isAdminOverviewMode.value ? dialogPrincipal.value?.name : undefined,
         delegate_usernames: names,
         enabled: form.enabled,
+        scope: form.scope,
+        route_model_ids: form.scope === 'WORKFLOW' ? form.route_model_ids : undefined,
         start_date: startMs,
         end_date: endMs,
         note: form.note.trim(),
@@ -593,6 +649,10 @@ function onAdminBatch(action: 'DISABLE' | 'DELETE' | 'PURGE_EXPIRED') {
   })
 }
 
+function goToWorkflowPending() {
+  void router.push({ name: 'workflow' })
+}
+
 async function onSwitchIntoPrincipal(item: UserDelegationItem) {
   if (switching.value || item.status !== 'ACTIVE') return
   switching.value = true
@@ -740,6 +800,7 @@ onMounted(() => {
                   </th>
                   <th>{{ t('delegation.col_principal') }}</th>
                   <th>{{ t('delegation.col_delegate') }}</th>
+                  <th>{{ t('delegation.col_scope') }}</th>
                   <th>{{ t('delegation.col_status') }}</th>
                   <th>{{ t('delegation.col_window') }}</th>
                   <th>{{ t('delegation.col_note') }}</th>
@@ -777,6 +838,36 @@ onMounted(() => {
                       <span v-if="getOrgLabelForUsername(item.delegate_username)">
                         · {{ getOrgLabelForUsername(item.delegate_username) }}
                       </span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="scope-cell">
+                      <Tag
+                        :value="item.scope === 'WORKFLOW' ? t('delegation.scope_workflow_short') : t('delegation.scope_all_short')"
+                        :severity="item.scope === 'WORKFLOW' ? 'secondary' : 'info'"
+                      />
+                      <div v-if="item.scope === 'WORKFLOW'" class="scope-models">
+                        <span
+                          v-for="rm in (item.route_models || []).slice(0, 4)"
+                          :key="rm.id"
+                          class="scope-model-chip"
+                          :class="{ 'is-deleted': rm.deleted }"
+                        >
+                          {{ rm.name }}<template v-if="rm.deleted"> ({{ t('delegation.model_deleted_tag') }})</template>
+                        </span>
+                        <span
+                          v-if="(item.route_models?.length || 0) > 4"
+                          class="scope-model-chip"
+                          :title="(item.route_models || []).map((rm) => rm.deleted ? `${rm.name} (${t('delegation.model_deleted_tag')})` : rm.name).join(', ')"
+                        >
+                          +{{ (item.route_models?.length || 0) - 4 }}
+                        </span>
+                        <Tag
+                          v-if="(item.active_route_model_count ?? 0) === 0"
+                          severity="warn"
+                          :value="t('delegation.no_active_models_warn')"
+                        />
+                      </div>
                     </div>
                   </td>
                   <td>
@@ -887,6 +978,7 @@ onMounted(() => {
             <thead>
               <tr>
                 <th>{{ t('delegation.col_delegate') }}</th>
+                <th>{{ t('delegation.col_scope') }}</th>
                 <th>{{ t('delegation.col_status') }}</th>
                 <th>{{ t('delegation.col_window') }}</th>
                 <th>{{ t('delegation.col_note') }}</th>
@@ -907,6 +999,36 @@ onMounted(() => {
                     <span v-if="getOrgLabelForUsername(item.delegate_username)">
                       · {{ getOrgLabelForUsername(item.delegate_username) }}
                     </span>
+                  </div>
+                </td>
+                <td>
+                  <div class="scope-cell">
+                    <Tag
+                      :value="item.scope === 'WORKFLOW' ? t('delegation.scope_workflow_short') : t('delegation.scope_all_short')"
+                      :severity="item.scope === 'WORKFLOW' ? 'secondary' : 'info'"
+                    />
+                    <div v-if="item.scope === 'WORKFLOW'" class="scope-models">
+                      <span
+                        v-for="rm in (item.route_models || []).slice(0, 4)"
+                        :key="rm.id"
+                        class="scope-model-chip"
+                        :class="{ 'is-deleted': rm.deleted }"
+                      >
+                        {{ rm.name }}<template v-if="rm.deleted"> ({{ t('delegation.model_deleted_tag') }})</template>
+                      </span>
+                      <span
+                        v-if="(item.route_models?.length || 0) > 4"
+                        class="scope-model-chip"
+                        :title="(item.route_models || []).map((rm) => rm.deleted ? `${rm.name} (${t('delegation.model_deleted_tag')})` : rm.name).join(', ')"
+                      >
+                        +{{ (item.route_models?.length || 0) - 4 }}
+                      </span>
+                      <Tag
+                        v-if="(item.active_route_model_count ?? 0) === 0"
+                        severity="warn"
+                        :value="t('delegation.no_active_models_warn')"
+                      />
+                    </div>
                   </div>
                 </td>
                 <td>
@@ -972,6 +1094,7 @@ onMounted(() => {
             <thead>
               <tr>
                 <th>{{ t('delegation.col_principal') }}</th>
+                <th>{{ t('delegation.col_scope') }}</th>
                 <th>{{ t('delegation.col_status') }}</th>
                 <th>{{ t('delegation.col_window') }}</th>
                 <th>{{ t('delegation.col_note') }}</th>
@@ -994,19 +1117,59 @@ onMounted(() => {
                   </div>
                 </td>
                 <td>
+                  <div class="scope-cell">
+                    <Tag
+                      :value="item.scope === 'WORKFLOW' ? t('delegation.scope_workflow_short') : t('delegation.scope_all_short')"
+                      :severity="item.scope === 'WORKFLOW' ? 'secondary' : 'info'"
+                    />
+                    <div v-if="item.scope === 'WORKFLOW'" class="scope-models">
+                      <span
+                        v-for="rm in (item.route_models || []).slice(0, 4)"
+                        :key="rm.id"
+                        class="scope-model-chip"
+                        :class="{ 'is-deleted': rm.deleted }"
+                      >
+                        {{ rm.name }}<template v-if="rm.deleted"> ({{ t('delegation.model_deleted_tag') }})</template>
+                      </span>
+                      <span
+                        v-if="(item.route_models?.length || 0) > 4"
+                        class="scope-model-chip"
+                        :title="(item.route_models || []).map((rm) => rm.deleted ? `${rm.name} (${t('delegation.model_deleted_tag')})` : rm.name).join(', ')"
+                      >
+                        +{{ (item.route_models?.length || 0) - 4 }}
+                      </span>
+                      <Tag
+                        v-if="(item.active_route_model_count ?? 0) === 0"
+                        severity="warn"
+                        :value="t('delegation.no_active_models_warn')"
+                      />
+                    </div>
+                  </div>
+                </td>
+                <td>
                   <Tag :value="statusLabel(item.status)" :severity="statusSeverity(item.status)" />
                 </td>
                 <td>{{ formatWindow(item) }}</td>
                 <td class="muted">{{ item.note || '-' }}</td>
                 <td class="col-right">
                   <Button
-                    v-if="item.status === 'ACTIVE' && !authStore.isDelegating && !authStore.isImpersonating"
+                    v-if="item.status === 'ACTIVE' && (item.scope || 'ALL') === 'ALL' && !authStore.isDelegating && !authStore.isImpersonating"
                     icon="pi pi-sign-in"
                     size="small"
                     :label="t('delegation.switch_btn')"
                     :loading="switching"
                     :data-testid="`delegation-incoming-switch-${item.principal_username}`"
                     @click="onSwitchIntoPrincipal(item)"
+                  />
+                  <Button
+                    v-else-if="item.status === 'ACTIVE' && item.scope === 'WORKFLOW' && !authStore.isDelegating && !authStore.isImpersonating"
+                    icon="pi pi-sitemap"
+                    size="small"
+                    severity="info"
+                    outlined
+                    :label="t('delegation.go_workflow_sign_btn')"
+                    :data-testid="`delegation-incoming-go-workflow-${item.principal_username}`"
+                    @click="goToWorkflowPending"
                   />
                   <span v-else class="muted">-</span>
                 </td>
@@ -1104,6 +1267,62 @@ onMounted(() => {
         <div class="field-row inline-switch">
           <label class="field-label">{{ t('delegation.col_enabled') }}</label>
           <ToggleSwitch v-model="form.enabled" data-testid="delegation-dialog-enabled" />
+        </div>
+
+        <div class="field-row">
+          <label class="field-label">{{ t('delegation.col_scope') }}</label>
+          <div class="scope-radio-list">
+            <label class="scope-radio-opt">
+              <RadioButton
+                v-model="form.scope"
+                input-id="del-scope-all"
+                value="ALL"
+                data-testid="delegation-dialog-scope-all"
+              />
+              <div>
+                <div class="scope-radio-title">{{ t('delegation.scope_all_option') }}</div>
+                <div class="scope-radio-desc">{{ t('delegation.scope_all_hint') }}</div>
+              </div>
+            </label>
+            <label class="scope-radio-opt">
+              <RadioButton
+                v-model="form.scope"
+                input-id="del-scope-workflow"
+                value="WORKFLOW"
+                data-testid="delegation-dialog-scope-workflow"
+              />
+              <div>
+                <div class="scope-radio-title">{{ t('delegation.scope_workflow_option') }}</div>
+                <div class="scope-radio-desc">{{ t('delegation.scope_workflow_hint') }}</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div v-if="form.scope === 'WORKFLOW'" class="field-row" data-testid="delegation-dialog-models-wrap">
+          <label class="field-label">{{ t('delegation.select_workflows_label') }}</label>
+          <MultiSelect
+            v-model="form.route_model_ids"
+            :options="groupedRouteModelOptions"
+            option-group-label="label"
+            option-group-children="items"
+            option-label="name"
+            option-value="id"
+            filter
+            :filter-fields="['name', 'category']"
+            display="chip"
+            :max-selected-labels="3"
+            :selected-items-label="t('delegation.selected_workflows_count', { count: form.route_model_ids.length })"
+            scroll-height="260px"
+            show-clear
+            :virtual-scroller-options="availableRouteModels.length > 50 ? { itemSize: 38 } : undefined"
+            fluid
+            :placeholder="t('delegation.select_workflows_placeholder')"
+            data-testid="delegation-dialog-models"
+          />
+          <small v-if="editingHasDeletedModels" class="help-text">
+            {{ t('delegation.deleted_models_cleanup_hint') }}
+          </small>
         </div>
 
         <div class="field-row">
@@ -1400,5 +1619,58 @@ onMounted(() => {
   border: 1px solid var(--fbv-border);
   border-radius: 6px;
   background: var(--fbv-surface-alt);
+}
+
+.scope-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.scope-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.scope-model-chip {
+  display: inline-block;
+  font-size: 0.78rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.scope-model-chip.is-deleted {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.scope-radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scope-radio-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--fbv-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.scope-radio-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.scope-radio-desc {
+  color: var(--fbv-text-muted);
+  font-size: 0.78rem;
+  margin-top: 2px;
 }
 </style>

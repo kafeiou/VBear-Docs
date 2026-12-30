@@ -166,6 +166,7 @@ export interface RouteModelItem {
   acls?: DocumentAclItem[]
   read_acls?: RouteModelAclSummary[]
   writable?: boolean
+  delegation_count?: number
 }
 
 export interface BuiltInTemplateItem {
@@ -210,6 +211,12 @@ export interface RouteSummaryField {
   value: string
 }
 
+export interface DelegatedPrincipalCandidate {
+  user_id: string
+  username: string
+  name?: string
+}
+
 export interface RouteListItem {
   route_id: string
   document_id: string
@@ -218,6 +225,7 @@ export interface RouteListItem {
   route_category?: string
   route_version?: number
   status: 'PENDING' | 'COMPLETED' | 'REJECTED' | 'CANCELLED' | string
+  step_id?: string
   step_name?: string
   current_step_target?: string
   current_step_unassigned?: boolean
@@ -225,6 +233,11 @@ export interface RouteListItem {
   creator_username?: string
   creator_name?: string
   action_date?: number
+  is_delegated?: boolean
+  delegated_for_user_id?: string
+  delegated_for_username?: string
+  delegated_for_name?: string
+  delegated_candidates?: DelegatedPrincipalCandidate[]
   summary_fields?: RouteSummaryField[]
 }
 
@@ -234,6 +247,8 @@ export interface RouteStepReassignLog {
   to_type?: string
   to_name: string
   by: string
+  delegated_for?: string
+  delegated_for_name?: string
   at: number
   reason?: string
 }
@@ -297,6 +312,11 @@ export interface ActiveRouteStep {
   }
   transitionable?: boolean
   is_proxy?: boolean
+  is_delegated?: boolean
+  delegated_for_user_id?: string
+  delegated_for_username?: string
+  delegated_for_name?: string
+  delegated_candidates?: DelegatedPrincipalCandidate[]
   allow_upload?: boolean
   require_upload?: boolean
   allow_reject?: boolean
@@ -715,6 +735,7 @@ export async function testRouteModelWebhook(
 
 export async function listRoutes(params: {
   scope: 'pending' | 'initiated' | 'reviewed' | 'all'
+  delegationFilter?: 'all' | 'self' | 'delegated'
   offset?: number
   limit?: number
   dateFrom?: string
@@ -722,12 +743,15 @@ export async function listRoutes(params: {
   q?: string
   category?: string
   unassignedOnly?: boolean
-}): Promise<{ items: RouteListItem[]; total: number }> {
+}): Promise<{ items: RouteListItem[]; total: number; self_total?: number; delegated_total?: number }> {
   const query: Record<string, unknown> = {
     scope: params.scope,
     offset: params.offset ?? 0,
     limit: params.limit ?? 50,
     tz_offset: new Date().getTimezoneOffset(),
+  }
+  if (params.scope === 'pending' && params.delegationFilter) {
+    query.delegationFilter = params.delegationFilter
   }
   if (params.dateFrom) query.dateFrom = params.dateFrom
   if (params.dateTo) query.dateTo = params.dateTo
@@ -735,12 +759,19 @@ export async function listRoutes(params: {
   if (params.category) query.category = params.category
   if (params.scope === 'all' && params.unassignedOnly) query.unassignedOnly = true
 
-  const { data } = await api.get<{ items?: RouteListItem[]; total?: number }>('/route/list', {
+  const { data } = await api.get<{
+    items?: RouteListItem[]
+    total?: number
+    self_total?: number
+    delegated_total?: number
+  }>('/route/list', {
     params: query,
   })
   return {
     items: data?.items ?? [],
     total: data?.total ?? 0,
+    self_total: data?.self_total,
+    delegated_total: data?.delegated_total,
   }
 }
 
@@ -794,6 +825,7 @@ export async function validateRouteStep(payload: {
   returnToStepId?: string | null
   formData?: string
   routeFormData?: string
+  delegatedForUserId?: string
 }): Promise<{
   readable?: boolean
   route_step?: ActiveRouteStep
@@ -808,6 +840,7 @@ export async function validateRouteStep(payload: {
   if (payload.returnToStepId) body.returnToStepId = payload.returnToStepId
   if (payload.formData) body.formData = payload.formData
   if (payload.routeFormData) body.routeFormData = payload.routeFormData
+  if (payload.delegatedForUserId) body.delegatedForUserId = payload.delegatedForUserId
 
   const { data } = await api.post<{
     readable?: boolean
@@ -829,7 +862,7 @@ export async function cancelRoute(documentId: string, comment?: string): Promise
 
 export async function reassignRouteStep(
   stepId: string,
-  payload: { targetType: string; targetName: string; reason: string },
+  payload: { targetType: string; targetName: string; reason: string; delegatedForUserId?: string },
 ): Promise<{ step?: RouteStepDetail; is_current_step?: boolean }> {
   const { data } = await api.post<{ step?: RouteStepDetail; is_current_step?: boolean }>(
     `/route/step/${encodeURIComponent(stepId)}/reassign`,

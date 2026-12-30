@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Ignoré automatiquement (aucun délégué configuré)",
     "auto_del_skipped_not_listed": "Ignoré automatiquement ({user} ne figure pas dans les délégués préconfigurés)",
     "auto_del_skipped_no_date": "Ignoré automatiquement (aucune période valide renseignée)",
-    "auto_del_skipped_admin": "Ignoré automatiquement (administrateurs ou comptes désactivés non éligibles)"
+    "auto_del_skipped_admin": "Ignoré automatiquement (administrateurs ou comptes désactivés non éligibles)",
+    "filter_delegation_all": "Tout en attente",
+    "filter_delegation_self": "Mes tâches",
+    "filter_delegation_delegated": "Déléguées"
   },
   "workflow_form": {
     "init_fields_title": "Champs du formulaire d'initiation (facultatif)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Portée de délégation",
+    "scope_all_short": "Délégation complète",
+    "scope_workflow_short": "Workflows spécifiques",
+    "scope_all_option": "Délégation complète (changement de compte pour toutes les tâches)",
+    "scope_workflow_option": "Workflows spécifiques uniquement (sans changement de compte, signature directe)",
+    "scope_all_hint": "Le délégué peut basculer sur votre compte pour consulter vos documents et valider tous les workflows.",
+    "scope_workflow_hint": "Le délégué ne peut pas basculer sur votre compte et signe uniquement les workflows sélectionnés sans accéder au reste.",
+    "select_workflows_label": "Workflows autorisés",
+    "select_workflows_placeholder": "Sélectionnez au moins un workflow",
+    "select_workflow_required": "Veuillez sélectionner au moins un workflow à déléguer.",
+    "model_deleted_tag": "Supprimé",
+    "no_active_models_warn": "Aucun workflow actif",
+    "deleted_models_cleanup_hint": "Les modèles supprimés précédemment liés ont été exclus. Sélectionnez au moins un workflow actif avant d’enregistrer.",
+    "go_workflow_sign_btn": "Aller signer",
+    "delete_model_warning": "Attention : {count} règle(s) de délégation référencent ce modèle. Les instances en cours restent signables, mais pas les nouvelles.",
+    "signing_as_delegate_banner": "Validation de cette étape par délégation pour « {principal} »",
+    "select_delegated_principal_label": "Signer au nom de",
+    "selected_workflows_count": "{count} workflows sélectionnés"
   }
 }

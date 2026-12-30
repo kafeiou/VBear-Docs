@@ -1983,7 +1983,10 @@
     "auto_del_skipped_no_delegate": "Пропущено автоматически (у инициатора не настроены заместители)",
     "auto_del_skipped_not_listed": "Пропущено автоматически ({user} отсутствует в списке заместителей инициатора)",
     "auto_del_skipped_no_date": "Пропущено автоматически (не указан корректный период замещения)",
-    "auto_del_skipped_admin": "Пропущено автоматически (администраторы и отключённые аккаунты исключены)"
+    "auto_del_skipped_admin": "Пропущено автоматически (администраторы и отключённые аккаунты исключены)",
+    "filter_delegation_all": "Все ожидающие",
+    "filter_delegation_self": "Мои",
+    "filter_delegation_delegated": "По делегированию"
   },
   "workflow_form": {
     "init_fields_title": "Поля стартовой формы (необязательно)",
@@ -2449,6 +2452,24 @@
     "batch_action_success": "Batch action completed ({count} record(s) affected).",
     "admin_empty": "No matching delegation records found.",
     "self_manage_switch_label": "Allow users to self-manage delegates",
-    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators."
+    "self_manage_disabled_notice": "User delegations are centrally managed by administrators. You may view your assigned delegates and switch into active delegations granted to you, but adding or modifying delegates is restricted to administrators.",
+    "col_scope": "Область делегирования",
+    "scope_all_short": "Полное делегирование",
+    "scope_workflow_short": "Выбранные процессы",
+    "scope_all_option": "Полное делегирование (переключение учетной записи для всех задач)",
+    "scope_workflow_option": "Только выбранные процессы (без переключения, прямое согласование)",
+    "scope_all_hint": "Заместитель может переключиться на вашу учетную запись и работать со всеми документами и процессами.",
+    "scope_workflow_hint": "Заместитель не может переключиться на ваш аккаунт и согласует только выбранные процессы без доступа к остальным документам.",
+    "select_workflows_label": "Разрешенные рабочие процессы",
+    "select_workflows_placeholder": "Выберите один или несколько процессов",
+    "select_workflow_required": "Выберите хотя бы один процесс для делегирования.",
+    "model_deleted_tag": "Удален",
+    "no_active_models_warn": "Нет активных процессов",
+    "deleted_models_cleanup_hint": "Ранее привязанные удаленные шаблоны исключены. Выберите хотя бы один активный процесс перед сохранением.",
+    "go_workflow_sign_btn": "К согласованию",
+    "delete_model_warning": "Внимание: {count} правил(о) делегирования ссылаются на этот шаблон. Текущие заявки можно завершить, новые не будут сопоставляться.",
+    "signing_as_delegate_banner": "Согласование этого шага по делегированию за «{principal}»",
+    "select_delegated_principal_label": "Подписать от имени",
+    "selected_workflows_count": "Выбрано процессов: {count}"
   }
 }
