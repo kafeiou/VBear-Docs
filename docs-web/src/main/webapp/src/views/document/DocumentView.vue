@@ -70,6 +70,20 @@ const sendingComment = ref(false)
 const deleteDialogOpen = ref(false)
 const deletingDoc = ref(false)
 const visibleDocTags = computed(() => doc.value?.tags ?? [])
+const isPermanentDeleteMode = computed(() => Boolean(appStore.info?.file_delete))
+const isDocCreator = computed(() =>
+  Boolean(
+    doc.value?.creator
+    && authStore.user?.username
+    && doc.value.creator === authStore.user.username,
+  ),
+)
+const docCreatorDisplay = computed(() =>
+  doc.value ? directory.formatUserDisplay(doc.value.creator, doc.value.creator_name) : '',
+)
+const showTrashCreatorNotice = computed(() =>
+  !isPermanentDeleteMode.value && Boolean(doc.value?.creator) && !isDocCreator.value,
+)
 
 // Share dialog
 const shareDialogOpen = ref(false)
@@ -188,8 +202,13 @@ function goEdit() {
   }
 }
 
-function confirmDelete() {
+async function confirmDelete() {
   if (!doc.value) return
+  try {
+    await appStore.refresh()
+  } catch {
+    // Fall back to cached appStore.info
+  }
   deleteDialogOpen.value = true
 }
 
@@ -760,6 +779,23 @@ function confirmDeleteComment(c: CommentItem) {
           </p>
         </div>
 
+        <div
+          v-if="isPermanentDeleteMode"
+          class="delete-trash-notice is-permanent"
+          data-testid="doc-delete-trash-notice"
+        >
+          <i class="pi pi-exclamation-triangle" />
+          <span>{{ t('document.view.delete_document_permanent_warning') }}</span>
+        </div>
+        <div
+          v-else-if="showTrashCreatorNotice"
+          class="delete-trash-notice is-other-creator"
+          data-testid="doc-delete-trash-notice"
+        >
+          <i class="pi pi-trash" />
+          <span>{{ t('document.view.delete_document_trash_creator_notice', { creator: docCreatorDisplay }) }}</span>
+        </div>
+
         <div class="dialog-footer">
           <Button
             :label="t('cancel')"
@@ -1107,6 +1143,40 @@ function confirmDeleteComment(c: CommentItem) {
   font-size: 0.82rem;
   color: var(--fbv-text-muted);
   line-height: 1.45;
+}
+
+.delete-trash-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.delete-trash-notice i {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.delete-trash-notice.is-other-creator {
+  border: 1px solid color-mix(in srgb, #d97706 45%, var(--fbv-border-color));
+  background: color-mix(in srgb, #f59e0b 10%, var(--fbv-surface-subtle));
+}
+
+.delete-trash-notice.is-other-creator i {
+  color: #d97706;
+}
+
+.delete-trash-notice.is-permanent {
+  border: 1px solid color-mix(in srgb, #dc2626 55%, var(--fbv-border-color));
+  background: color-mix(in srgb, #ef4444 12%, var(--fbv-surface-subtle));
+  font-weight: 500;
+}
+
+.delete-trash-notice.is-permanent i {
+  color: #dc2626;
 }
 
 @media (max-width: 1120px) {
