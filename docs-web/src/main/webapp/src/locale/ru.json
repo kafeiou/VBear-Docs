@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Личное пространство тегов",
       "message_personal_tag_space": "При включении каждый пользователь (кроме гостя) автоматически получает приватный корневой тег и может создавать личные подтеги. При отключении существующие теги и документы остаются видимыми, но создание новых запрещено.",
       "enable_personal_tag_space": "Включить личное пространство",
-      "disable_personal_tag_space": "Отключить личное пространство"
+      "disable_personal_tag_space": "Отключить личное пространство",
+      "pending_intranet_title": "Клиент в трее (Запрос ожидающих согласований в интранете)",
+      "pending_intranet_desc": "Позволяет настольному клиенту VBear (vbear-tray.jar) в доверенной внутренней сети запрашивать число ожидающих согласований (личных и по активным замещениям) по табельному ID без пароля и API-ключа.",
+      "pending_intranet_enable_label": "Запрос из интранета",
+      "pending_intranet_enable_cb": "Разрешить указанным CIDR вызывать /api/route/pending_count без входа",
+      "pending_intranet_security_note": "По умолчанию отключено. Проверяется только реальный TCP IP (X-Forwarded-For никогда не используется), а email скрывается.",
+      "pending_intranet_cidrs_label": "Разрешённые CIDR источников",
+      "pending_intranet_cidrs_help": "IPv4/IPv6 IP или CIDR через запятую или с новой строки. 0.0.0.0/0 и ::/0 запрещены.",
+      "pending_intranet_fill_suggested": "Заполнить частные CIDR сети"
     },
     "menu_personal_settings": "Персональные настройки",
     "menu_user_account": "Учетная запись пользователя",

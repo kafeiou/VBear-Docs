@@ -996,4 +996,47 @@ public class ConfigUtil {
         }
         return new FileDiffConfig(false, new java.util.LinkedHashSet<>(ALL_FILE_DIFF_TYPES));
     }
+
+    /**
+     * Returns true if unauthenticated intranet queries to GET /api/route/pending_count are enabled (default false).
+     */
+    public static boolean isPendingCountIntranetEnabled() {
+        if (hasActiveEntityManager()) {
+            try {
+                ConfigDao dao = new ConfigDao();
+                return readOptionalBoolConfig(dao, ConfigType.PENDING_COUNT_INTRANET_ENABLED, false);
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the configured CIDR allowlist for unauthenticated intranet pending_count queries (default empty).
+     */
+    public static String getPendingCountIntranetCidrs() {
+        if (hasActiveEntityManager()) {
+            try {
+                ConfigDao dao = new ConfigDao();
+                Config cfg = dao.getById(ConfigType.PENDING_COUNT_INTRANET_CIDRS);
+                if (cfg != null && cfg.getValue() != null) {
+                    return cfg.getValue().trim();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Returns true if intranet pending_count access is enabled and the given TCP remote address matches the CIDR allowlist.
+     * Callers MUST pass {@code HttpServletRequest#getRemoteAddr()} and NEVER trust {@code X-Forwarded-For}.
+     */
+    public static boolean isPendingCountIntranetAllowed(String remoteAddr) {
+        if (!isPendingCountIntranetEnabled()) {
+            return false;
+        }
+        String cidrs = getPendingCountIntranetCidrs();
+        return !cidrs.isEmpty() && IntranetCidrUtil.matches(remoteAddr, cidrs);
+    }
 }

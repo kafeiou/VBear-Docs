@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Không gian thẻ cá nhân",
       "message_personal_tag_space": "Khi bật, mọi tài khoản không phải khách sẽ tự động có thẻ gốc Không gian cá nhân riêng tư và được tạo thẻ con bên dưới. Khi tắt, thẻ và tài liệu cá nhân hiện có vẫn hiển thị nhưng không thể tạo mới.",
       "enable_personal_tag_space": "Bật Không gian thẻ cá nhân",
-      "disable_personal_tag_space": "Tắt Không gian thẻ cá nhân"
+      "disable_personal_tag_space": "Tắt Không gian thẻ cá nhân",
+      "pending_intranet_title": "Công cụ khay hệ thống (Tra cứu nội bộ không cần đăng nhập)",
+      "pending_intranet_desc": "Cho phép công cụ khay hệ thống VBear (vbear-tray.jar) trên máy nội bộ tin cậy tra cứu số quy trình chờ duyệt (cá nhân và ủy quyền hiệu lực) chỉ bằng mã nhân viên mà không cần mật khẩu hay API Key.",
+      "pending_intranet_enable_label": "Tra cứu nội bộ",
+      "pending_intranet_enable_cb": "Cho phép CIDR nội bộ trong danh sách gọi /api/route/pending_count không cần đăng nhập",
+      "pending_intranet_security_note": "Mặc định tắt. Chỉ kiểm tra IP nguồn TCP thật (không bao giờ tin X-Forwarded-For); phản hồi ẩn email và chỉ trả về số lượng chờ duyệt.",
+      "pending_intranet_cidrs_label": "Danh sách CIDR nguồn được phép",
+      "pending_intranet_cidrs_help": "Phân tách IP/CIDR IPv4/IPv6 bằng dấu phẩy hoặc xuống dòng. Cấm 0.0.0.0/0 và ::/0.",
+      "pending_intranet_fill_suggested": "Điền CIDR mạng nội bộ phổ biến"
     },
     "menu_personal_settings": "Cài đặt cá nhân",
     "menu_user_account": "Tài khoản người dùng",

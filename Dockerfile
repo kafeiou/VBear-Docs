@@ -85,6 +85,12 @@ ADD docs-web/target/docs-web-*-file-importer.jar /app/tools/file-importer/file-i
 ADD tools/file-importer/README.md /app/tools/file-importer/README.md
 ADD docs-web/target/docs-web-*-moodle-exporter.jar /app/tools/moodle-exporter/moodle-exporter.jar
 ADD tools/moodle-exporter/README.md /app/tools/moodle-exporter/README.md
+ADD docs-web/target/docs-web-*-vbear-tray.jar /app/tools/workflow-tray-client/vbear-tray.jar
+ADD tools/workflow-tray-client/config.properties /app/tools/workflow-tray-client/config.properties
+ADD tools/workflow-tray-client/menu.txt /app/tools/workflow-tray-client/menu.txt
+ADD tools/workflow-tray-client/start.bat /app/tools/workflow-tray-client/start.bat
+ADD tools/workflow-tray-client/README.md /app/tools/workflow-tray-client/README.md
+ADD tools/workflow-tray-client/README.zh-TW.md /app/tools/workflow-tray-client/README.zh-TW.md
 
 WORKDIR /app
 

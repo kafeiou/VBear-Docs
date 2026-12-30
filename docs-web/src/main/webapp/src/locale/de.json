@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Persönlicher Tag-Bereich",
       "message_personal_tag_space": "Wenn aktiviert, erhält jeder Nicht-Gast-Benutzer automatisch einen privaten Stamm-Tag und kann persönliche Unter-Tags erstellen. Beim Deaktivieren bleiben bestehende Tags und Dokumente sichtbar, neue können jedoch nicht erstellt werden.",
       "enable_personal_tag_space": "Persönlichen Tag-Bereich aktivieren",
-      "disable_personal_tag_space": "Persönlichen Tag-Bereich deaktivieren"
+      "disable_personal_tag_space": "Persönlichen Tag-Bereich deaktivieren",
+      "pending_intranet_title": "Desktop-Tray-Client (Intranet-Abfrage offener Genehmigungen)",
+      "pending_intranet_desc": "Ermöglicht dem VBear-Desktop-Tray-Client (vbear-tray.jar) im vertrauenswürdigen Intranet die Abfrage offener Genehmigungszahlen (eigene und aktive Vertretungen) per Mitarbeiter-ID ohne Passwort oder API-Schlüssel.",
+      "pending_intranet_enable_label": "Intranet-Abfrage",
+      "pending_intranet_enable_cb": "Freigegebenen CIDR-Bereichen den Abruf von /api/route/pending_count ohne Anmeldung erlauben",
+      "pending_intranet_security_note": "Standardmäßig deaktiviert. Es wird nur die echte TCP-Quell-IP geprüft (X-Forwarded-For wird nie vertraut); E-Mail-Adressen werden ausgelassen.",
+      "pending_intranet_cidrs_label": "Erlaubte Quell-CIDRs",
+      "pending_intranet_cidrs_help": "IPv4/IPv6-IPs oder CIDRs durch Komma oder Zeilenumbruch trennen. 0.0.0.0/0 und ::/0 sind verboten.",
+      "pending_intranet_fill_suggested": "Private LAN-CIDRs ausfüllen"
     },
     "menu_personal_settings": "Persönliche Einstellungen",
     "menu_user_account": "Benutzerkonto",

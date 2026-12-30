@@ -279,6 +279,20 @@ if (Test-Path $MoodleExporterJar) {
     }
 }
 
+# Copy VBear Desktop System-Tray Client (JDK 21+, tools/workflow-tray-client/)
+$TrayClientJar = "$ProjectRoot\docs-web\target\docs-web-$AppVersion-vbear-tray.jar"
+if (Test-Path $TrayClientJar) {
+    $TrayDst = "$BundleDir\tools\workflow-tray-client"
+    New-Item -ItemType Directory -Path $TrayDst -Force | Out-Null
+    Copy-Item -Path $TrayClientJar -Destination "$TrayDst\vbear-tray.jar" -Force
+    foreach ($TrayAsset in @("config.properties", "menu.txt", "start.bat", "README.md", "README.zh-TW.md")) {
+        $AssetSrc = "$ProjectRoot\tools\workflow-tray-client\$TrayAsset"
+        if (Test-Path $AssetSrc) {
+            Copy-Item -Path $AssetSrc -Destination "$TrayDst\$TrayAsset" -Force
+        }
+    }
+}
+
 # Copy runtime scripts and README from templates
 $TemplatesDir = "$ProjectRoot\scripts\templates"
 if (Test-Path $TemplatesDir) {

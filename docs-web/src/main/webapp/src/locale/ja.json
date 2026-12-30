@@ -850,7 +850,15 @@
       "title_personal_tag_space": "個人タグスペース",
       "message_personal_tag_space": "有効にすると、ゲスト以外のすべてのユーザーに本人のみ閲覧可能な「個人スペース」ルートタグが自動作成され、配下に個人サブタグを作成できます。無効にすると既存の個人タグと文書は維持されますが、新規作成は禁止されます。",
       "enable_personal_tag_space": "個人タグスペースを有効にする",
-      "disable_personal_tag_space": "個人タグスペースを無効にする"
+      "disable_personal_tag_space": "個人タグスペースを無効にする",
+      "pending_intranet_title": "デスクトップ常駐ツール（社内網ログイン不要照会）",
+      "pending_intranet_desc": "信頼された社内PCのVBearタスクトレイツール（vbear-tray.jar）から社員番号のみで承認待ち件数（本人および有効な代理）を照会できるようにします。",
+      "pending_intranet_enable_label": "社内網ログイン不要照会",
+      "pending_intranet_enable_cb": "許可リスト内CIDRから /api/route/pending_count の未認証呼び出しを許可",
+      "pending_intranet_security_note": "既定は無効です。実TCP接続元IPのみを検証し（X-Forwarded-Forは信頼しません）、未認証応答ではメールを省略して件数のみ返します。",
+      "pending_intranet_cidrs_label": "許可送信元CIDR",
+      "pending_intranet_cidrs_help": "カンマまたは改行区切りでIPv4/IPv6のIPまたはCIDRを指定。0.0.0.0/0 と ::/0 は禁止されます。",
+      "pending_intranet_fill_suggested": "一般的なプライベートCIDRを入力"
     },
     "menu_personal_settings": "個人設定",
     "menu_user_account": "アカウント",

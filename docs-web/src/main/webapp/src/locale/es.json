@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Espacio personal de etiquetas",
       "message_personal_tag_space": "Cuando está activado, cada usuario (excepto invitados) obtiene una etiqueta raíz privada y puede crear subetiquetas personales. Al desactivarlo, las etiquetas y documentos existentes siguen visibles pero no se pueden crear nuevos.",
       "enable_personal_tag_space": "Activar espacio personal",
-      "disable_personal_tag_space": "Desactivar espacio personal"
+      "disable_personal_tag_space": "Desactivar espacio personal",
+      "pending_intranet_title": "Cliente de bandeja de escritorio (Consulta intranet de pendientes)",
+      "pending_intranet_desc": "Permite que el cliente de bandeja VBear (vbear-tray.jar) en equipos de intranet de confianza consulte los flujos pendientes (propios y delegaciones activas) por ID de empleado sin contraseña ni API Key.",
+      "pending_intranet_enable_label": "Consulta intranet",
+      "pending_intranet_enable_cb": "Permitir a los CIDR autorizados consultar /api/route/pending_count sin iniciar sesión",
+      "pending_intranet_security_note": "Desactivado por defecto. Solo se verifica la IP TCP real (nunca se confía en X-Forwarded-For) y se omite el correo electrónico.",
+      "pending_intranet_cidrs_label": "CIDR de origen permitidos",
+      "pending_intranet_cidrs_help": "IPs o CIDR IPv4/IPv6 separados por coma o salto de línea. Se rechazan 0.0.0.0/0 y ::/0.",
+      "pending_intranet_fill_suggested": "Rellenar CIDR LAN privados"
     },
     "menu_personal_settings": "Ajustes personales",
     "menu_user_account": "Cuenta de usuario",

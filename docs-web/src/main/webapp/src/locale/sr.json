@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Лични простор ознака",
       "message_personal_tag_space": "Када је омогућено, сваки корисник (осим госта) аутоматски добија приватну основну ознаку и може креирати личне подознаке. Када је онемогућено, постојеће ознаке и документи остају видљиви, али ново креирање није дозвољено.",
       "enable_personal_tag_space": "Омогући лични простор",
-      "disable_personal_tag_space": "Онемогући лични простор"
+      "disable_personal_tag_space": "Онемогући лични простор",
+      "pending_intranet_title": "Десктоп клијент у системској траци (Интранет упит)",
+      "pending_intranet_desc": "Омогућава VBear десктоп клијенту (vbear-tray.jar) у поузданој интерној мрежи да провери број чекајућих одобрења (личних и активних делегирања) по ID-у запосленог без лозинке или API кључа.",
+      "pending_intranet_enable_label": "Интранет упит",
+      "pending_intranet_enable_cb": "Дозволи наведеним CIDR опсезима позив /api/route/pending_count без пријаве",
+      "pending_intranet_security_note": "Подразумевано искључено. Проверава се само стварна TCP IP адреса (X-Forwarded-For се никада не користи), а имејл се изоставља.",
+      "pending_intranet_cidrs_label": "Дозвољени изворни CIDR опсези",
+      "pending_intranet_cidrs_help": "IPv4/IPv6 IP или CIDR одвојени зарезом или новим редом. 0.0.0.0/0 и ::/0 су забрањени.",
+      "pending_intranet_fill_suggested": "Попуни приватне LAN CIDR"
     },
     "menu_personal_settings": "Лична подешавања",
     "menu_user_account": "Кориснички налог",

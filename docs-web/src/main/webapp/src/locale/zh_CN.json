@@ -850,7 +850,15 @@
       "title_personal_tag_space": "个人标签空间",
       "message_personal_tag_space": "启用后，每位非访客账号都将自动拥有仅限本人可见的“个人空间”根标签并可在其下创建个人子标签。关闭后已有个人标签和文档仍保持可见，但不再为新账号自动创建，并禁止在个人空间下新建子标签。",
       "enable_personal_tag_space": "启用个人标签空间",
-      "disable_personal_tag_space": "停用个人标签空间"
+      "disable_personal_tag_space": "停用个人标签空间",
+      "pending_intranet_title": "桌面待签核小工具（内网免登录查询）",
+      "pending_intranet_desc": "允许受信任内网电脑上的 VBear 系统托盘小工具（vbear-tray.jar）仅凭工号查询待签核数量（含本人与有效代理），无需分发个人密码或 API Key。",
+      "pending_intranet_enable_label": "内网免认证查询",
+      "pending_intranet_enable_cb": "允许白名单网段免登录调用 /api/route/pending_count",
+      "pending_intranet_security_note": "默认关闭。系统仅校验真实 TCP 来源 IP（绝不信任 X-Forwarded-For），免登录响应自动隐藏 Email 并仅返回待签核统计数量。",
+      "pending_intranet_cidrs_label": "允许来源网段（CIDR 白名单）",
+      "pending_intranet_cidrs_help": "使用逗号或换行分隔 IPv4/IPv6 单 IP 或 CIDR；出于安全原因禁止 0.0.0.0/0 与 ::/0 全网开放。",
+      "pending_intranet_fill_suggested": "填入常见私有内网 CIDR"
     },
     "menu_personal_settings": "个人设置",
     "menu_user_account": "用户帐号",

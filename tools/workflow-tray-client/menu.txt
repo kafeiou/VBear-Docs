@@ -1,0 +1,7 @@
+# VBear-Docs 自訂右鍵選單連結設定檔（UTF-8，記事本編輯存檔後免重開程式自動熱重載）
+# 每行格式：顯示名稱=網址（只切第一個 =，支援網址內含參數與 {username} 工號代換）
+# 以 # 開頭為註解，空行自動略過；為資安考量僅允許 http:// 與 https:// 網址
+# 範例（取消前方 # 即可啟用）：
+# 公司入口網站=https://intranet.company.local
+# 請假系統=https://hr.company.local/?emp={username}
+# VBear 文件中心=http://localhost:8080/#/tagadmin

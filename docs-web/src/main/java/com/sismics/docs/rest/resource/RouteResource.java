@@ -2152,19 +2152,31 @@ public class RouteResource extends BaseResource {
 
     /**
      * Returns the number of pending workflows assigned to a user (directly or via groups),
+     * plus deduplicated pending workflows from currently active incoming delegations,
      * looked up by {@code username} or {@code email} (or the current authenticated user if omitted).
-     * Querying another user requires {@code ADMIN} base function.
+     * Querying another user requires {@code ADMIN} base function, unless unauthenticated intranet CIDR
+     * allowlist access is explicitly enabled and the real TCP {@code request.getRemoteAddr()} matches
+     * the allowlist (headers like {@code X-Forwarded-For} are never trusted).
      */
     @GET
     @Path("pending_count")
     public Response pendingCount(@QueryParam("username") String username,
                                  @QueryParam("email") String email) {
-        if (!authenticate() || principal.isGuest() || "guest".equalsIgnoreCase(principal.getName())) {
+        boolean authenticated = authenticate()
+                && !principal.isGuest()
+                && !"guest".equalsIgnoreCase(principal.getName());
+        String remoteAddr = request != null ? request.getRemoteAddr() : null;
+        boolean intranetAllowed = !authenticated && ConfigUtil.isPendingCountIntranetAllowed(remoteAddr);
+        if (!authenticated && !intranetAllowed) {
             throw new ForbiddenClientException();
         }
 
         String trimmedUsername = Strings.nullToEmpty(username).trim();
         String trimmedEmail = Strings.nullToEmpty(email).trim();
+        if (!authenticated && trimmedUsername.isEmpty() && trimmedEmail.isEmpty()) {
+            throw new ClientException("ValidationError", "username or email is required");
+        }
+
         UserDao userDao = new UserDao();
         User targetUser;
         if (!trimmedUsername.isEmpty()) {
@@ -2178,25 +2190,90 @@ public class RouteResource extends BaseResource {
         if (targetUser == null || targetUser.getDeleteDate() != null || targetUser.getDisableDate() != null) {
             throw new NotFoundException();
         }
-        if (!targetUser.getId().equals(principal.getId())) {
+        if (authenticated && !targetUser.getId().equals(principal.getId())) {
             checkBaseFunction(BaseFunction.ADMIN);
         }
 
+        RouteDao routeDao = new RouteDao();
+        GroupDao groupDao = new GroupDao();
+        List<String> targetIdList = buildUserTargetIds(targetUser.getId(), groupDao);
+        Set<String> selfRouteIds = routeDao.findPendingRouteIds(targetIdList);
+        long pendingCount = selfRouteIds.size();
+
+        Set<String> allDelegatedRouteIds = new java.util.LinkedHashSet<>();
+        JsonArrayBuilder delegationsArr = Json.createArrayBuilder();
+        if (!Constants.GUEST_USER_ID.equals(targetUser.getId()) && !isUserAdminWithGroups(targetUser, groupDao)) {
+            Date now = new Date();
+            List<com.sismics.docs.core.dao.dto.UserDelegationDto> incoming =
+                    new com.sismics.docs.core.dao.UserDelegationDao().findIncomingByDelegateId(targetUser.getId());
+            for (com.sismics.docs.core.dao.dto.UserDelegationDto dto : incoming) {
+                if (!dto.isActiveNow(now)) {
+                    continue;
+                }
+                User principalUser = userDao.getById(dto.getPrincipalUserId());
+                if (principalUser == null
+                        || principalUser.getDeleteDate() != null
+                        || principalUser.getDisableDate() != null
+                        || Constants.GUEST_USER_ID.equals(principalUser.getId())
+                        || isUserAdminWithGroups(principalUser, groupDao)) {
+                    continue;
+                }
+                List<String> principalTargetIds = buildUserTargetIds(principalUser.getId(), groupDao);
+                Set<String> principalRouteIds = new java.util.LinkedHashSet<>(routeDao.findPendingRouteIds(principalTargetIds));
+                principalRouteIds.removeAll(selfRouteIds);
+                allDelegatedRouteIds.addAll(principalRouteIds);
+                delegationsArr.add(Json.createObjectBuilder()
+                        .add("username", Strings.nullToEmpty(principalUser.getUsername()))
+                        .add("name", Strings.nullToEmpty(principalUser.getName()))
+                        .add("pending_count", principalRouteIds.size()));
+            }
+        }
+
+        long delegatedPendingCount = allDelegatedRouteIds.size();
+        JsonObjectBuilder response = Json.createObjectBuilder()
+                .add("username", Strings.nullToEmpty(targetUser.getUsername()))
+                .add("name", Strings.nullToEmpty(targetUser.getName()));
+        if (authenticated) {
+            response.add("email", Strings.nullToEmpty(targetUser.getEmail()));
+        }
+        response.add("pending_count", pendingCount)
+                .add("delegated_pending_count", delegatedPendingCount)
+                .add("total_pending_count", pendingCount + delegatedPendingCount)
+                .add("delegations", delegationsArr);
+        return Response.ok().entity(response.build()).build();
+    }
+
+    private static List<String> buildUserTargetIds(String userId, GroupDao groupDao) {
         List<String> targetIdList = new ArrayList<>();
-        targetIdList.add(targetUser.getId());
-        List<GroupDto> groups = new GroupDao().findByCriteria(
-                new GroupCriteria().setUserId(targetUser.getId()).setRecursive(true), null);
+        targetIdList.add(userId);
+        List<GroupDto> groups = groupDao.findByCriteria(
+                new GroupCriteria().setUserId(userId).setRecursive(true), null);
         for (GroupDto g : groups) {
             targetIdList.add(g.getId());
         }
+        return targetIdList;
+    }
 
-        long pendingCount = new RouteDao().countPendingRoutes(targetIdList);
-        return Response.ok().entity(Json.createObjectBuilder()
-                .add("username", Strings.nullToEmpty(targetUser.getUsername()))
-                .add("name", Strings.nullToEmpty(targetUser.getName()))
-                .add("email", Strings.nullToEmpty(targetUser.getEmail()))
-                .add("pending_count", pendingCount)
-                .build()).build();
+    private static boolean isUserAdminWithGroups(User user, GroupDao groupDao) {
+        if (user == null) {
+            return false;
+        }
+        Set<String> roleIds = new HashSet<>();
+        if (!Strings.isNullOrEmpty(user.getRoleId())) {
+            roleIds.add(user.getRoleId());
+        }
+        List<GroupDto> groups = groupDao.findByCriteria(
+                new GroupCriteria().setUserId(user.getId()).setRecursive(true), null);
+        for (GroupDto g : groups) {
+            if (!Strings.isNullOrEmpty(g.getRoleId())) {
+                roleIds.add(g.getRoleId());
+            }
+        }
+        if (roleIds.isEmpty()) {
+            return false;
+        }
+        Set<String> funcs = new RoleBaseFunctionDao().findByRoleId(roleIds);
+        return funcs != null && funcs.contains(BaseFunction.ADMIN.name());
     }
 
     /**

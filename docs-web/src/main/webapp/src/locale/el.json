@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Προσωπικός χώρος ετικετών",
       "message_personal_tag_space": "Όταν είναι ενεργός, κάθε μη επισκέπτης χρήστης αποκτά αυτόματα ιδιωτική ριζική ετικέτα και μπορεί να δημιουργεί προσωπικές υποετικέτες. Όταν απενεργοποιηθεί, οι υπάρχουσες ετικέτες και έγγραφα παραμένουν ορατά χωρίς δυνατότητα νέας δημιουργίας.",
       "enable_personal_tag_space": "Ενεργοποίηση προσωπικού χώρου",
-      "disable_personal_tag_space": "Απενεργοποίηση προσωπικού χώρου"
+      "disable_personal_tag_space": "Απενεργοποίηση προσωπικού χώρου",
+      "pending_intranet_title": "Εφαρμογή δίσκου συστήματος (Εσωτερική ερώτηση εκκρεμοτήτων)",
+      "pending_intranet_desc": "Επιτρέπει στο VBear tray client (vbear-tray.jar) σε έμπιστο εσωτερικό δίκτυο να ελέγχει εκκρεμείς εγκρίσεις (ίδιες και ενεργές εξουσιοδοτήσεις) με κωδικό υπαλλήλου χωρίς κωδικό ή API Key.",
+      "pending_intranet_enable_label": "Ερώτηση Intranet",
+      "pending_intranet_enable_cb": "Επιτρέπεται σε επιλεγμένα CIDR η κλήση /api/route/pending_count χωρίς σύνδεση",
+      "pending_intranet_security_note": "Απενεργοποιημένο από προεπιλογή. Ελέγχεται μόνο η πραγματική TCP IP (δεν εμπιστεύεται ποτέ το X-Forwarded-For) και παραλείπεται το email.",
+      "pending_intranet_cidrs_label": "Επιτρεπόμενα CIDR προέλευσης",
+      "pending_intranet_cidrs_help": "Διαχωρίστε IPv4/IPv6 IP ή CIDR με κόμμα ή νέα γραμμή. Απαγορεύονται τα 0.0.0.0/0 και ::/0.",
+      "pending_intranet_fill_suggested": "Συμπλήρωση ιδιωτικών LAN CIDR"
     },
     "menu_personal_settings": "Προσωπικές ρυθμίσεις",
     "menu_user_account": "Λογαριασμός χρήστη",

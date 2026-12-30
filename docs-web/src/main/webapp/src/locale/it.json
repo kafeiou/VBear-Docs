@@ -850,7 +850,15 @@
       "title_personal_tag_space": "Spazio tag personale",
       "message_personal_tag_space": "Se attivo, ogni utente non ospite riceve automaticamente un tag radice privato e può creare sottotag personali. Se disattivato, i tag e i documenti esistenti restano visibili ma non è possibile crearne di nuovi.",
       "enable_personal_tag_space": "Attiva spazio tag personale",
-      "disable_personal_tag_space": "Disattiva spazio tag personale"
+      "disable_personal_tag_space": "Disattiva spazio tag personale",
+      "pending_intranet_title": "Client desktop tray (Interrogazione intranet approvazioni)",
+      "pending_intranet_desc": "Consente al client tray VBear (vbear-tray.jar) sulla intranet aziendale di consultare i flussi in attesa (propri e deleghe attive) tramite matricola senza password o chiave API.",
+      "pending_intranet_enable_label": "Accesso intranet",
+      "pending_intranet_enable_cb": "Consenti ai CIDR autorizzati di chiamare /api/route/pending_count senza login",
+      "pending_intranet_security_note": "Disattivato per impostazione predefinita. Viene verificato solo l’IP TCP reale (X-Forwarded-For non è mai considerato attendibile) e l’email viene omessa.",
+      "pending_intranet_cidrs_label": "CIDR di origine consentiti",
+      "pending_intranet_cidrs_help": "IP o CIDR IPv4/IPv6 separati da virgola o nuova riga. 0.0.0.0/0 e ::/0 sono bloccati.",
+      "pending_intranet_fill_suggested": "Compila CIDR LAN privati"
     },
     "menu_personal_settings": "Impostazioni personali",
     "menu_user_account": "Profilo utente",

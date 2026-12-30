@@ -55,6 +55,7 @@ export interface AppInfo {
   smtp_hostname?: string
   workflow_email_enabled?: boolean
   webhook_allow_loopback?: boolean
+  pending_count_intranet_enabled?: boolean
   restoring?: boolean
   backing_up?: boolean
   reindexing?: ReindexingStatus

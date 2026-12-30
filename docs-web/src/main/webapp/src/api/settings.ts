@@ -153,6 +153,38 @@ export async function setWebhookAllowLoopback(allowLoopback: boolean): Promise<{
   return { webhook_allow_loopback: Boolean(data?.webhook_allow_loopback) }
 }
 
+export interface PendingCountIntranetConfigData {
+  enabled: boolean
+  cidrs: string
+  suggested_cidrs: string
+}
+
+export async function getPendingCountIntranetConfig(): Promise<PendingCountIntranetConfigData> {
+  const { data } = await api.get<Partial<PendingCountIntranetConfigData>>('/app/config_pending_count_intranet')
+  return {
+    enabled: Boolean(data?.enabled),
+    cidrs: data?.cidrs || '',
+    suggested_cidrs:
+      data?.suggested_cidrs || '127.0.0.1/32, ::1/128, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16',
+  }
+}
+
+export async function savePendingCountIntranetConfig(payload: {
+  enabled: boolean
+  cidrs: string
+}): Promise<PendingCountIntranetConfigData> {
+  const { data } = await api.post<Partial<PendingCountIntranetConfigData>>(
+    '/app/config_pending_count_intranet',
+    toFormBody({ enabled: payload.enabled, cidrs: payload.cidrs }),
+  )
+  return {
+    enabled: Boolean(data?.enabled),
+    cidrs: data?.cidrs || '',
+    suggested_cidrs:
+      data?.suggested_cidrs || '127.0.0.1/32, ::1/128, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16',
+  }
+}
+
 export async function setOcrEnabled(enabled: boolean): Promise<void> {
   await api.post('/app/ocr', toFormBody({ enabled }))
 }
