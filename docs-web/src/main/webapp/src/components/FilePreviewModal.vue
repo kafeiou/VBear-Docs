@@ -581,6 +581,19 @@ onUnmounted(() => {
         <Button label="A-" size="small" severity="secondary" outlined :disabled="textFontSize <= 12" @click="changeTextFontSize(-1)" />
         <span class="toolbar-label">{{ textFontSize }}px</span>
         <Button label="A+" size="small" severity="secondary" outlined :disabled="textFontSize >= 24" @click="changeTextFontSize(1)" />
+        <template v-if="showOcrText">
+          <span class="toolbar-sep" />
+          <Button
+            icon="pi pi-refresh"
+            size="small"
+            severity="secondary"
+            outlined
+            :label="t('file.view.refresh_ocr')"
+            :loading="loading"
+            data-testid="preview-refresh-ocr-btn"
+            @click="loadTextPage(textPageNum)"
+          />
+        </template>
       </div>
 
       <div v-if="loading" class="preview-loading">
@@ -613,10 +626,37 @@ onUnmounted(() => {
               class="html-sandbox-frame"
             />
             <div v-else-if="showOcrText && !textContent.trim()" class="ocr-empty-hint">
-              <i class="pi pi-info-circle" style="font-size: 1.5rem;" />
-              <div>{{ t('file.view.not_found') }}</div>
+              <template v-if="currentFile?.processing">
+                <i class="pi pi-spin pi-spinner" style="font-size: 1.6rem;" />
+                <div>{{ t('file.view.ocr_processing_hint') }}</div>
+                <Button
+                  type="button"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  icon="pi pi-refresh"
+                  :label="t('file.view.refresh_ocr')"
+                  style="margin-top: 8px;"
+                  @click="loadTextPage(1)"
+                />
+              </template>
+              <template v-else>
+                <i class="pi pi-info-circle" style="font-size: 1.5rem;" />
+                <div>{{ t('file.view.not_found') }}</div>
+              </template>
             </div>
-            <pre v-else class="text-preview-pre">{{ textContent }}</pre>
+            <template v-else>
+              <Message
+                v-if="showOcrText && currentFile?.processing"
+                severity="info"
+                :closable="false"
+                style="margin-bottom: 10px;"
+              >
+                <i class="pi pi-spin pi-spinner" style="margin-right: 6px;" />
+                {{ t('file.view.ocr_processing_hint') }}
+              </Message>
+              <pre class="text-preview-pre">{{ textContent }}</pre>
+            </template>
           </div>
           <div v-if="watermarkStyle" class="preview-watermark-overlay" :style="watermarkStyle" data-testid="preview-watermark" />
         </div>

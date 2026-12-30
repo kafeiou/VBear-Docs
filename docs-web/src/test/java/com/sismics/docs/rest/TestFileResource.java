@@ -1349,4 +1349,83 @@ public class TestFileResource extends BaseJerseyTest {
                     shareFiles.getJsonObject(i).containsKey("creator"));
         }
     }
+
+    @Test
+    public void testImpersonatedRegularUserPdfImmediateSearchAndTextPreview() throws Exception {
+        String adminToken = adminToken();
+        clientUtil.createUser("pdf_reg_user");
+
+        // Admin impersonates the regular user (exact reported workflow)
+        Response impRes = target().path("/user/pdf_reg_user/impersonate").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .post(Entity.form(new Form()));
+        Assert.assertEquals(Status.OK.getStatusCode(), impRes.getStatus());
+        String impersonatedToken = impRes.getCookies().get(TokenBasedSecurityFilter.COOKIE_NAME).getValue();
+        Assert.assertNotNull(impersonatedToken);
+
+        // Create a document as the impersonated regular user
+        String docId = target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, impersonatedToken)
+                .put(Entity.form(new Form()
+                        .param("title", "Impersonated Two Page PDF Doc")
+                        .param("language", "eng")), JsonObject.class)
+                .getString("id");
+
+        // Generate a real 2-page PDF in memory with distinct tokens on each page
+        byte[] pdfBytes;
+        try (org.apache.pdfbox.pdmodel.PDDocument pdDoc = new org.apache.pdfbox.pdmodel.PDDocument();
+             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream()) {
+            for (int p = 1; p <= 2; p++) {
+                org.apache.pdfbox.pdmodel.PDPage page = new org.apache.pdfbox.pdmodel.PDPage();
+                pdDoc.addPage(page);
+                try (org.apache.pdfbox.pdmodel.PDPageContentStream cs =
+                             new org.apache.pdfbox.pdmodel.PDPageContentStream(pdDoc, page)) {
+                    cs.beginText();
+                    cs.setFont(org.apache.pdfbox.pdmodel.font.PDType1Font.HELVETICA, 12);
+                    cs.newLineAtOffset(50, 700);
+                    cs.showText("Regular user upload content on page " + p + " token ZEBRA_PDF_TOKEN_" + p);
+                    cs.endText();
+                }
+            }
+            pdDoc.save(baos);
+            pdfBytes = baos.toByteArray();
+        }
+
+        // Upload the 2-page PDF attached to the document
+        String fileId;
+        try (FormDataMultiPart mp = new FormDataMultiPart()) {
+            mp.field("id", docId);
+            mp.bodyPart(new StreamDataBodyPart("file",
+                    new java.io.ByteArrayInputStream(pdfBytes),
+                    "two_page_impersonated_sample.pdf",
+                    MediaType.valueOf("application/pdf")));
+            fileId = target().register(MultiPartFeature.class).path("/file").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, impersonatedToken)
+                    .put(Entity.entity(mp, MediaType.MULTIPART_FORM_DATA_TYPE), JsonObject.class)
+                    .getString("id");
+        }
+        Assert.assertNotNull(fileId);
+
+        // Immediately verify full-text search finds both page tokens and filename
+        for (String query : new String[]{"ZEBRA_PDF_TOKEN_1", "ZEBRA_PDF_TOKEN_2", "two_page_impersonated_sample"}) {
+            JsonObject searchRes = target().path("/document/list")
+                    .queryParam("search", query)
+                    .request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, impersonatedToken)
+                    .get(JsonObject.class);
+            JsonArray docs = searchRes.getJsonArray("documents");
+            Assert.assertEquals("Immediate search should find uploaded PDF for query: " + query, 1, docs.size());
+            Assert.assertEquals(docId, docs.getJsonObject(0).getString("id"));
+        }
+
+        // Verify /file/:id/text?mode=ocr returns extracted content for both pages
+        JsonObject ocrTextRes = target().path("/file/" + fileId + "/text")
+                .queryParam("mode", "ocr")
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, impersonatedToken)
+                .get(JsonObject.class);
+        String extracted = ocrTextRes.getString("content", "");
+        Assert.assertTrue(extracted.contains("ZEBRA_PDF_TOKEN_1"));
+        Assert.assertTrue(extracted.contains("ZEBRA_PDF_TOKEN_2"));
+    }
 }

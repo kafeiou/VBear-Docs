@@ -34,7 +34,8 @@
     "filter_taken": "Absolviert",
     "sort_newest": "Neueste zuerst",
     "sort_title": "Titel A-Z",
-    "sort_code": "Prüfungscode A-Z"
+    "sort_code": "Prüfungscode A-Z",
+    "col_actions": "Aktionen"
   },
   "runner": {
     "back": "← Zurück zur Prüfungsliste",

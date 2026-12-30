@@ -331,7 +331,10 @@
       "show_image_preview": "Passa all'anteprima immagine",
       "show_pdf_viewer": "Passa al visualizzatore PDF integrato",
       "open_in_new_tab": "Apri PDF completo in una nuova scheda",
-      "pdf_not_embedded": "Il tuo browser non supporta la visualizzazione diretta dei PDF integrati."
+      "pdf_not_embedded": "Il tuo browser non supporta la visualizzazione diretta dei PDF integrati.",
+      "ocr_processing_badge": "Estrazione testo / OCR...",
+      "ocr_processing_hint": "L'estrazione del testo / OCR è in esecuzione in background. Il contenuto diventa ricercabile progressivamente; fai clic su Aggiorna per verificare.",
+      "refresh_ocr": "Aggiorna"
     },
     "edit": {
       "title": "Modifica file",

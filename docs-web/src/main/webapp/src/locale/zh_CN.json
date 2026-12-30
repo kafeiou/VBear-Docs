@@ -331,7 +331,10 @@
       "show_image_preview": "切换至图片预览",
       "show_pdf_viewer": "切换至完整 PDF 阅览器",
       "open_in_new_tab": "在新标签页打开完整 PDF",
-      "pdf_not_embedded": "您的浏览器不支持直接内嵌显示 PDF。"
+      "pdf_not_embedded": "您的浏览器不支持直接内嵌显示 PDF。",
+      "ocr_processing_badge": "文字提取 / OCR 处理中",
+      "ocr_processing_hint": "文件正在后台进行文字提取／OCR，完成后将逐步可搜索；您可以点击「刷新」查看最新进度。",
+      "refresh_ocr": "刷新"
     },
     "edit": {
       "title": "编辑档案",

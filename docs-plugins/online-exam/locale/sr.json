@@ -34,7 +34,8 @@
     "filter_taken": "Завршено",
     "sort_newest": "Најновије прво",
     "sort_title": "Назив А-Ш",
-    "sort_code": "Шифра А-Ш"
+    "sort_code": "Шифра А-Ш",
+    "col_actions": "Радње"
   },
   "runner": {
     "back": "← Назад на листу испита",

@@ -34,7 +34,8 @@
     "filter_taken": "Пройден",
     "sort_newest": "Сначала новые",
     "sort_title": "По названию А-Я",
-    "sort_code": "По коду А-Я"
+    "sort_code": "По коду А-Я",
+    "col_actions": "Действия"
   },
   "runner": {
     "back": "← Назад к списку экзаменов",

@@ -331,7 +331,10 @@
       "show_image_preview": "切換至圖片預覽",
       "show_pdf_viewer": "切換至完整 PDF 檢視器",
       "open_in_new_tab": "在新分頁開啟完整 PDF",
-      "pdf_not_embedded": "您的瀏覽器不支援直接內嵌顯示 PDF。"
+      "pdf_not_embedded": "您的瀏覽器不支援直接內嵌顯示 PDF。",
+      "ocr_processing_badge": "文字擷取 / OCR 處理中",
+      "ocr_processing_hint": "檔案正在背景進行文字擷取／OCR，完成後將逐步可搜尋；您可點擊「重新整理」查看最新進度。",
+      "refresh_ocr": "重新整理"
     },
     "edit": {
       "title": "編輯檔案",

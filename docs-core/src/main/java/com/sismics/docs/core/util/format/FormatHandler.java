@@ -6,6 +6,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 
 /**
  * A format handler.
@@ -39,6 +40,20 @@ public interface FormatHandler {
      * @throws Exception e
      */
     String extractContent(String language, Path file) throws Exception;
+
+    /**
+     * Extract text content with an optional progressive callback invoked periodically with
+     * accumulated text snapshots during long-running extraction (e.g., multi-page PDF OCR).
+     *
+     * @param language Language
+     * @param file File
+     * @param partialContentCallback Optional callback receiving accumulated text so far
+     * @return Final extracted text content
+     * @throws Exception e
+     */
+    default String extractContent(String language, Path file, Consumer<String> partialContentCallback) throws Exception {
+        return extractContent(language, file);
+    }
 
     /**
      * Append to a PDF.

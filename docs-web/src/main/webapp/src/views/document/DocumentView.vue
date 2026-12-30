@@ -872,9 +872,9 @@ function confirmDeleteComment(c: CommentItem) {
 
 .doc-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: flex-start;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 14px;
 }

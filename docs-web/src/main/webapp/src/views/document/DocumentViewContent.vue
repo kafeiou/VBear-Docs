@@ -667,6 +667,14 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
           <span>{{ formatFileSize(file.size) }}</span>
           <span>{{ file.version_label || `v${(file.version ?? 0) + 1}.0` }}</span>
         </div>
+        <div v-if="file.processing" class="file-editing-row">
+          <Tag
+            :value="t('file.view.ocr_processing_badge')"
+            icon="pi pi-spin pi-spinner"
+            severity="info"
+            data-testid="doc-file-processing-badge"
+          />
+        </div>
         <div v-if="(file.editing_users_count ?? 0) > 0" class="file-editing-row">
           <Tag
             :value="t('onlyoffice.editing_users_badge', { count: file.editing_users_count })"
@@ -815,6 +823,14 @@ function formatMetaValue(m: DocumentDetail['metadata'][number]): string {
                 :style="{ color: getFileIconColor(file.mimetype, file.name), marginRight: '6px' }"
               />
               <span>{{ file.name }}</span>
+              <Tag
+                v-if="file.processing"
+                :value="t('file.view.ocr_processing_badge')"
+                icon="pi pi-spin pi-spinner"
+                severity="info"
+                style="margin-left: 6px;"
+                data-testid="doc-file-processing-badge"
+              />
               <Tag
                 v-if="(file.editing_users_count ?? 0) > 0"
                 :value="t('onlyoffice.editing_users_badge', { count: file.editing_users_count })"

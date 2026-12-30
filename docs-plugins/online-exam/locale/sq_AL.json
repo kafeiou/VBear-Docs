@@ -34,7 +34,8 @@
     "filter_taken": "Përfunduar",
     "sort_newest": "Më të rejat së pari",
     "sort_title": "Titulli A-Z",
-    "sort_code": "Kodi A-Z"
+    "sort_code": "Kodi A-Z",
+    "col_actions": "Veprimet"
   },
   "runner": {
     "back": "← Kthehu te lista e provimeve",

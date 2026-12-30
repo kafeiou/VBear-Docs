@@ -34,7 +34,8 @@
     "filter_taken": "已作答",
     "sort_newest": "最新更新優先",
     "sort_title": "考卷名稱 A→Z",
-    "sort_code": "考卷代號 A→Z"
+    "sort_code": "考卷代號 A→Z",
+    "col_actions": "操作"
   },
   "runner": {
     "back": "← 返回考卷列表",

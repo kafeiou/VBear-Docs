@@ -331,7 +331,10 @@
       "show_image_preview": "Chuyển sang xem trước ảnh",
       "show_pdf_viewer": "Chuyển sang trình xem PDF",
       "open_in_new_tab": "Mở toàn bộ PDF trong tab mới",
-      "pdf_not_embedded": "Trình duyệt của bạn không hỗ trợ nhúng trực tiếp PDF."
+      "pdf_not_embedded": "Trình duyệt của bạn không hỗ trợ nhúng trực tiếp PDF.",
+      "ocr_processing_badge": "Đang trích xuất văn bản / OCR...",
+      "ocr_processing_hint": "Đang trích xuất văn bản / OCR trong nền. Nội dung sẽ dần có thể tìm kiếm khi hoàn tất từng trang; nhấn Làm mới để kiểm tra.",
+      "refresh_ocr": "Làm mới"
     },
     "edit": {
       "title": "Chỉnh sửa tập tin",

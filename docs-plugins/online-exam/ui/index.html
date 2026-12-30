@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Online Exam</title>
-  <link rel="stylesheet" href="style.css?v=1.3.3">
+  <link rel="stylesheet" href="style.css?v=1.3.9">
 </head>
 <body>
   <div class="exam-shell">
@@ -58,19 +58,19 @@
                 <th class="sortable-th col-code" data-table="myexams" data-sort="exam_code">
                   <span data-i18n="manage.col_code_ver">代號 / 版號</span><span class="sort-indicator" data-sort-ind="myexams:exam_code"></span>
                 </th>
-                <th class="sortable-th col-title" data-table="myexams" data-sort="title">
+                <th class="sortable-th col-title col-title-compact" data-table="myexams" data-sort="title">
                   <span data-i18n="manage.col_title">考卷名稱</span><span class="sort-indicator" data-sort-ind="myexams:title"></span>
                 </th>
+                <th class="col-compact" data-i18n="exams.col_actions">操作</th>
                 <th class="sortable-th col-compact" data-table="myexams" data-sort="owner_label">
                   <span data-i18n="manage.col_owner">出題來源</span><span class="sort-indicator" data-sort-ind="myexams:owner_label"></span>
                 </th>
                 <th class="sortable-th col-compact" data-table="myexams" data-sort="question_count">
                   <span data-i18n="manage.col_q_score">題數 / 總分</span><span class="sort-indicator" data-sort-ind="myexams:question_count"></span>
                 </th>
-                <th class="sortable-th col-compact" data-table="myexams" data-sort="score">
+                <th class="sortable-th col-trailing" data-table="myexams" data-sort="score">
                   <span data-i18n="scores.col_score">分數</span><span class="sort-indicator" data-sort-ind="myexams:score"></span>
                 </th>
-                <th class="col-compact" data-i18n="manage.col_actions">操作</th>
               </tr>
             </thead>
             <tbody id="examListTableBody"></tbody>
@@ -211,9 +211,10 @@
                 <th class="sortable-th col-code" data-table="manage" data-sort="exam_code">
                   <span data-i18n="manage.col_code_ver">代號 / 版號</span><span class="sort-indicator" data-sort-ind="manage:exam_code"></span>
                 </th>
-                <th class="sortable-th col-title" data-table="manage" data-sort="title">
+                <th class="sortable-th col-title col-title-compact" data-table="manage" data-sort="title">
                   <span data-i18n="manage.col_title">考卷名稱</span><span class="sort-indicator" data-sort-ind="manage:title"></span>
                 </th>
+                <th class="col-compact" data-i18n="manage.col_actions">管理操作</th>
                 <th class="sortable-th col-compact" data-table="manage" data-sort="owner_label">
                   <span data-i18n="manage.col_owner">出題來源</span><span class="sort-indicator" data-sort-ind="manage:owner_label"></span>
                 </th>
@@ -223,10 +224,9 @@
                 <th class="sortable-th col-compact" data-table="manage" data-sort="attempt_count">
                   <span data-i18n="manage.col_attempts">已應試人數</span><span class="sort-indicator" data-sort-ind="manage:attempt_count"></span>
                 </th>
-                <th class="sortable-th col-compact" data-table="manage" data-sort="updated_at">
+                <th class="sortable-th col-trailing" data-table="manage" data-sort="updated_at">
                   <span data-i18n="manage.col_updated">更新時間</span><span class="sort-indicator" data-sort-ind="manage:updated_at">▼</span>
                 </th>
-                <th class="col-compact" data-i18n="manage.col_actions">管理操作</th>
               </tr>
             </thead>
             <tbody id="manageExamsTableBody"></tbody>
@@ -387,6 +387,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=1.3.3"></script>
+  <script src="app.js?v=1.3.9"></script>
 </body>
 </html>

@@ -515,8 +515,9 @@ onMounted(async () => {
 .header-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .page-title {
@@ -540,8 +541,8 @@ onMounted(async () => {
 .card-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 16px;
   padding: 10px 16px;
   background: var(--fbv-surface-subtle);
   border-bottom: 1px solid var(--fbv-border-color);

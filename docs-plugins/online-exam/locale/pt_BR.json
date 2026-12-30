@@ -34,7 +34,8 @@
     "filter_taken": "Concluído",
     "sort_newest": "Mais recentes primeiro",
     "sort_title": "Título A-Z",
-    "sort_code": "Código A-Z"
+    "sort_code": "Código A-Z",
+    "col_actions": "Ações"
   },
   "runner": {
     "back": "← Voltar para a lista de provas",
