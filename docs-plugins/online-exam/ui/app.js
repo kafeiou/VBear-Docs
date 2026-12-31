@@ -68,8 +68,19 @@
     try { return localStorage.getItem('onlineExamMyExamsView') === 'card' ? 'card' : 'list'; } catch (e) { return 'list'; }
   })();
   const myExamsState = { q: '', examStatus: 'enabled', status: 'not_taken', sort: 'updated_desc', colSort: '', colAsc: true, view: savedMyExamsView, page: 1, limit: 10 };
-  const scoresState = { q: '', sort: 'submitted_at', asc: false, page: 1, limit: 10 };
+  const scoresState = {
+    q: '',
+    completion: 'completed',
+    examStatus: 'all',
+    owner: '',
+    preset: 'all',
+    sort: 'submitted_at',
+    asc: false,
+    page: 1,
+    limit: 10
+  };
   const manageExamsState = { q: '', status: 'enabled', sort: 'updated_at', asc: false, page: 1, limit: 10 };
+  let runnerReturnTab = 'exams';
 
   function getExamStatus(exam) {
     if (exam && (exam.status === 'enabled' || exam.status === 'disabled' || exam.status === 'voided')) {
@@ -226,11 +237,10 @@
   }
 
   function initDefaultDateRange() {
-    const toDate = new Date();
-    const fromDate = new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const fmt = d => d.toISOString().slice(0, 10);
-    document.getElementById('summaryFromDate').value = fmt(fromDate);
-    document.getElementById('summaryToDate').value = fmt(toDate);
+    const fromEl = document.getElementById('summaryFromDate');
+    const toEl = document.getElementById('summaryToDate');
+    if (fromEl) fromEl.value = '';
+    if (toEl) toEl.value = '';
   }
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -248,8 +258,13 @@
   });
 
   document.getElementById('backToListBtn').addEventListener('click', () => {
-    switchTab('exams');
-    loadExams();
+    const targetTab = runnerReturnTab === 'scores' ? 'scores' : 'exams';
+    switchTab(targetTab);
+    if (targetTab === 'scores') {
+      loadScores();
+    } else {
+      loadExams();
+    }
   });
 
   async function init() {
@@ -298,6 +313,7 @@
     const data = await api(`exams?lang=${encodeURIComponent(currentLang)}`);
     state.exams = data.exams || [];
     renderMyExams();
+    renderScoresOwnerFilter();
     renderSummaryExamFilter();
     if (state.isTeacher || state.isTopAdmin) {
       renderManageExams();
@@ -316,18 +332,96 @@
     return v ? `${c} ${v}`.trim() : c;
   }
 
+  function resolveOwnerLabel(item, linkedExam) {
+    const direct = String((item && (item.owner_label || item.owner_username)) || '').trim();
+    if (direct) return direct;
+    if (linkedExam) {
+      return String(linkedExam.owner_label || linkedExam.owner_username || '').trim();
+    }
+    return '';
+  }
+
+  function renderScoresOwnerFilter() {
+    const select = document.getElementById('scoresOwnerFilter');
+    if (!select) return;
+    const prev = scoresState.owner || select.value || '';
+    const owners = new Set();
+    const examById = new Map(state.exams.map(e => [e.id, e]));
+    state.exams.forEach(exam => {
+      const lbl = resolveOwnerLabel(exam, null);
+      if (lbl) owners.add(lbl);
+    });
+    state.attempts.forEach(att => {
+      const lbl = resolveOwnerLabel(att, examById.get(att.exam_id));
+      if (lbl) owners.add(lbl);
+    });
+    const sorted = Array.from(owners).sort(compareStr);
+    select.innerHTML = `<option value="">${escapeHtml(t('scores.all_owners'))}</option>`;
+    sorted.forEach(lbl => {
+      const opt = document.createElement('option');
+      opt.value = lbl;
+      opt.textContent = lbl;
+      select.appendChild(opt);
+    });
+    if (prev && owners.has(prev)) {
+      select.value = prev;
+      scoresState.owner = prev;
+    } else {
+      select.value = '';
+      scoresState.owner = '';
+    }
+  }
+
   function renderSummaryExamFilter() {
     const select = document.getElementById('summaryExamId');
     if (!select) return;
     const prev = select.value;
-    select.innerHTML = `<option value="">${escapeHtml(t('scores.all_exams'))}</option>`;
+    const examMap = new Map();
     state.exams.forEach(exam => {
+      examMap.set(exam.id, {
+        id: exam.id,
+        exam_code: exam.exam_code || '',
+        exam_version: exam.exam_version || '',
+        title: exam.title || '',
+        status: getExamStatus(exam),
+        owner_label: resolveOwnerLabel(exam, null)
+      });
+    });
+    state.attempts.forEach(att => {
+      if (!examMap.has(att.exam_id)) {
+        examMap.set(att.exam_id, {
+          id: att.exam_id,
+          exam_code: att.exam_code || '',
+          exam_version: att.exam_version || '',
+          title: att.exam_title || '',
+          status: att.exam_status || 'deleted',
+          owner_label: resolveOwnerLabel(att, null)
+        });
+      }
+    });
+
+    const filteredExams = Array.from(examMap.values())
+      .filter(exam => {
+        if (scoresState.examStatus !== 'all' && exam.status !== scoresState.examStatus) {
+          return false;
+        }
+        if (scoresState.owner && exam.owner_label !== scoresState.owner) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => compareStr(`${a.exam_code} ${a.exam_version} ${a.title}`, `${b.exam_code} ${b.exam_version} ${b.title}`));
+
+    select.innerHTML = `<option value="">${escapeHtml(t('scores.all_exams'))}</option>`;
+    const validIds = new Set();
+    filteredExams.forEach(exam => {
+      validIds.add(exam.id);
       const opt = document.createElement('option');
       opt.value = exam.id;
       opt.textContent = `${formatCodeVersion(exam.exam_code, exam.exam_version)} - ${exam.title}`;
       select.appendChild(opt);
     });
-    if (prev) select.value = prev;
+    select.value = (prev && validIds.has(prev)) ? prev : '';
   }
 
   function syncMyExamsViewButtons() {
@@ -617,7 +711,8 @@
 
   document.getElementById('refreshManageExamsBtn').addEventListener('click', loadExams);
 
-  async function openExam(examId) {
+  async function openExam(examId, returnTab = 'exams') {
+    runnerReturnTab = returnTab;
     const data = await api(`take_exam?examId=${encodeURIComponent(examId)}&lang=${encodeURIComponent(currentLang)}`);
     state.currentExam = data.exam;
     state.currentAttempt = data.my_attempt || null;
@@ -764,10 +859,94 @@
     }
   });
 
+  function isOwnAttempt(att) {
+    if (!state.user || !att) return false;
+    if (state.user.user_id && att.user_id === state.user.user_id) return true;
+    if (state.user.username && att.username && att.username.toLowerCase() === state.user.username.toLowerCase()) return true;
+    return false;
+  }
+
+  function isFullScore(score, maxScore) {
+    const s = Number(score);
+    const m = Number(maxScore);
+    return Number.isFinite(s) && Number.isFinite(m) && m > 0 && s >= m - 1e-6;
+  }
+
+  function formatScoreNumber(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return '-';
+    return Math.abs(num - Math.round(num)) < 1e-9 ? String(Math.round(num)) : num.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  }
+
+  function syncScoresFilterControlStates() {
+    const isNotTakenOnly = scoresState.completion === 'not_taken';
+    ['scoresPresetFilter', 'summaryFromDate', 'summaryToDate'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = isNotTakenOnly;
+    });
+    const exportBtn = document.getElementById('exportSummaryPdfBtn');
+    if (exportBtn) {
+      exportBtn.disabled = isNotTakenOnly;
+      exportBtn.title = isNotTakenOnly ? t('scores.export_pdf_completed_only') : '';
+    }
+  }
+
+  function validateScoresFilters() {
+    const fromStr = document.getElementById('summaryFromDate') ? document.getElementById('summaryFromDate').value : '';
+    const toStr = document.getElementById('summaryToDate') ? document.getElementById('summaryToDate').value : '';
+
+    if (scoresState.completion !== 'not_taken') {
+      if (fromStr && toStr && fromStr > toStr) {
+        return t('scores.invalid_date_range');
+      }
+    }
+    return '';
+  }
+
+  function renderScoresKpiBar(completedRows, untakenCount) {
+    const bar = document.getElementById('scoresKpiBar');
+    if (!bar) return;
+    const completedCount = completedRows.length;
+    const totalCount = completedCount + untakenCount;
+    let avgStr = '-';
+    let fullCount = 0;
+    if (completedCount > 0) {
+      let sum = 0;
+      completedRows.forEach(row => {
+        const s = Number(row.score) || 0;
+        sum += s;
+        if (isFullScore(row.score, row.max_score)) fullCount++;
+      });
+      avgStr = formatScoreNumber(sum / completedCount);
+    }
+
+    const pills = [
+      `<span class="kpi-pill kpi-accent"><span>${escapeHtml(t('scores.kpi_total'))}</span><strong>${totalCount}</strong></span>`
+    ];
+    if (scoresState.completion === 'all') {
+      pills.push(`<span class="kpi-pill"><span>${escapeHtml(t('scores.kpi_completed'))}</span><strong>${completedCount}</strong></span>`);
+      pills.push(`<span class="kpi-pill kpi-warning"><span>${escapeHtml(t('scores.kpi_not_taken'))}</span><strong>${untakenCount}</strong></span>`);
+    } else if (scoresState.completion === 'not_taken') {
+      pills.push(`<span class="kpi-pill kpi-warning"><span>${escapeHtml(t('scores.kpi_not_taken'))}</span><strong>${untakenCount}</strong></span>`);
+    }
+    if (scoresState.completion !== 'not_taken') {
+      pills.push(`<span class="kpi-pill"><span>${escapeHtml(t('scores.kpi_avg'))}</span><strong>${escapeHtml(avgStr)}</strong></span>`);
+      pills.push(`<span class="kpi-pill kpi-success"><span>${escapeHtml(t('scores.kpi_full'))}</span><strong>${fullCount}</strong></span>`);
+    }
+    bar.innerHTML = pills.join('');
+  }
+
   async function loadScores() {
     try {
-      const data = await api(`attempts?lang=${encodeURIComponent(currentLang)}`);
-      state.attempts = data.attempts || [];
+      const [examsData, attemptsData] = await Promise.all([
+        api(`exams?lang=${encodeURIComponent(currentLang)}`),
+        api(`attempts?lang=${encodeURIComponent(currentLang)}`)
+      ]);
+      state.exams = examsData.exams || [];
+      state.attempts = attemptsData.attempts || [];
+      renderMyExams();
+      renderScoresOwnerFilter();
+      renderSummaryExamFilter();
       renderScores();
     } catch (e) {
       showAlert(e.message, 'error');
@@ -777,8 +956,27 @@
   function renderScores() {
     const tbody = document.getElementById('scoresTableBody');
     if (!tbody) return;
+    syncScoresFilterControlStates();
     updateTableSortIndicators('scores', scoresState);
     tbody.innerHTML = '';
+
+    const errBox = document.getElementById('scoresFilterError');
+    const validationErr = validateScoresFilters();
+    if (errBox) {
+      if (validationErr) {
+        errBox.textContent = validationErr;
+        errBox.classList.remove('hidden');
+      } else {
+        errBox.textContent = '';
+        errBox.classList.add('hidden');
+      }
+    }
+    if (validationErr) {
+      renderScoresKpiBar([], 0);
+      updateListPagination('scores', scoresState, 0);
+      tbody.innerHTML = `<tr><td colspan="7" class="subtitle">${escapeHtml(validationErr)}</td></tr>`;
+      return;
+    }
 
     const examFilter = document.getElementById('summaryExamId') ? document.getElementById('summaryExamId').value : '';
     const fromStr = document.getElementById('summaryFromDate') ? document.getElementById('summaryFromDate').value : '';
@@ -786,28 +984,112 @@
     const fromMs = fromStr ? new Date(`${fromStr}T00:00:00`).getTime() : null;
     const toMs = toStr ? new Date(`${toStr}T23:59:59.999`).getTime() : null;
     const q = scoresState.q.trim().toLowerCase();
+    const hasScoreFilter = Boolean(scoresState.preset && scoresState.preset !== 'all');
+    const hasDateFilter = Boolean(fromStr || toStr);
 
-    let list = state.attempts.slice();
-    if (examFilter) {
-      list = list.filter(att => att.exam_id === examFilter);
-    }
-    if (fromMs && !Number.isNaN(fromMs)) {
-      list = list.filter(att => (att.submitted_at || 0) >= fromMs);
-    }
-    if (toMs && !Number.isNaN(toMs)) {
-      list = list.filter(att => (att.submitted_at || 0) <= toMs);
-    }
-    if (q) {
-      list = list.filter(att =>
-        `${att.exam_code || ''} ${att.exam_version || ''} ${att.exam_title || ''} ${att.owner_label || ''} ${att.display_name || ''} ${att.username || ''} ${att.email || ''}`.toLowerCase().includes(q)
-      );
+    const examById = new Map(state.exams.map(e => [e.id, e]));
+    const ownAttemptExamIds = new Set();
+    state.exams.forEach(e => {
+      if (e.my_attempt) ownAttemptExamIds.add(e.id);
+    });
+    state.attempts.forEach(att => {
+      if (isOwnAttempt(att)) ownAttemptExamIds.add(att.exam_id);
+    });
+
+    const completedRows = [];
+    if (scoresState.completion === 'completed' || scoresState.completion === 'all') {
+      state.attempts.forEach(att => {
+        const linkedExam = examById.get(att.exam_id) || null;
+        const examStatus = linkedExam ? getExamStatus(linkedExam) : (att.exam_status || 'deleted');
+        const ownerLabel = resolveOwnerLabel(att, linkedExam);
+
+        if (examFilter && att.exam_id !== examFilter) return;
+        if (scoresState.examStatus !== 'all' && examStatus !== scoresState.examStatus) return;
+        if (scoresState.owner && ownerLabel !== scoresState.owner) return;
+        if (fromMs && !Number.isNaN(fromMs) && (att.submitted_at || 0) < fromMs) return;
+        if (toMs && !Number.isNaN(toMs) && (att.submitted_at || 0) > toMs) return;
+
+        const scoreNum = Number(att.score) || 0;
+        const maxScoreNum = Number(att.max_score) || 0;
+        if (scoresState.preset === 'full' && !isFullScore(scoreNum, maxScoreNum)) return;
+        if (scoresState.preset === 'lt_60' && !(scoreNum < 60 - 1e-9)) return;
+        if (scoresState.preset === 'gte_60' && scoreNum < 60 - 1e-6) return;
+        if (scoresState.preset === 'gte_80' && scoreNum < 80 - 1e-6) return;
+
+        if (q) {
+          const hay = `${att.exam_code || ''} ${att.exam_version || ''} ${att.exam_title || ''} ${ownerLabel} ${att.display_name || ''} ${att.username || ''} ${att.email || ''}`.toLowerCase();
+          if (!hay.includes(q)) return;
+        }
+
+        completedRows.push({
+          kind: 'attempt',
+          exam_id: att.exam_id,
+          exam_code: att.exam_code || '',
+          exam_version: att.exam_version || '',
+          exam_title: att.exam_title || '',
+          exam_status: examStatus,
+          owner_label: ownerLabel,
+          user_id: att.user_id,
+          username: att.username || '',
+          display_name: att.display_name || att.username || '',
+          score: scoreNum,
+          max_score: maxScoreNum,
+          submitted_at: att.submitted_at || 0,
+          linkedExam,
+          attempt: att
+        });
+      });
     }
 
+    const untakenRows = [];
+    const includeUntaken = scoresState.completion === 'not_taken'
+      || (scoresState.completion === 'all' && !hasScoreFilter && !hasDateFilter);
+    if (includeUntaken) {
+      const meName = state.user ? (state.user.display_name || state.user.username || '') : '';
+      const meUsername = state.user ? (state.user.username || '') : '';
+      state.exams.forEach(exam => {
+        if (!(exam.has_take_access || exam.can_take)) return;
+        if (ownAttemptExamIds.has(exam.id)) return;
+        const examStatus = getExamStatus(exam);
+        const ownerLabel = resolveOwnerLabel(exam, null);
+
+        if (examFilter && exam.id !== examFilter) return;
+        if (scoresState.examStatus !== 'all' && examStatus !== scoresState.examStatus) return;
+        if (scoresState.owner && ownerLabel !== scoresState.owner) return;
+
+        if (q) {
+          const hay = `${exam.exam_code || ''} ${exam.exam_version || ''} ${exam.title || ''} ${ownerLabel} ${meName} ${meUsername}`.toLowerCase();
+          if (!hay.includes(q)) return;
+        }
+
+        untakenRows.push({
+          kind: 'not_taken',
+          exam_id: exam.id,
+          exam_code: exam.exam_code || '',
+          exam_version: exam.exam_version || '',
+          exam_title: exam.title || '',
+          exam_status: examStatus,
+          owner_label: ownerLabel,
+          user_id: state.user ? state.user.user_id : '',
+          username: meUsername,
+          display_name: meName,
+          score: -1,
+          max_score: Number(exam.total_score) || 100,
+          submitted_at: 0,
+          linkedExam: exam,
+          attempt: null
+        });
+      });
+    }
+
+    renderScoresKpiBar(completedRows, untakenRows.length);
+
+    const list = completedRows.concat(untakenRows);
     const dir = scoresState.asc ? 1 : -1;
     list.sort((a, b) => {
       switch (scoresState.sort) {
         case 'exam_code':
-          return dir * compareStr(`${a.exam_code || ''} ${a.exam_version || ''}`, `${b.exam_code || ''} ${b.exam_version || ''}`);
+          return dir * compareStr(`${a.exam_code} ${a.exam_version}`, `${b.exam_code} ${b.exam_version}`);
         case 'exam_title':
           return dir * compareStr(a.exam_title, b.exam_title);
         case 'owner_label':
@@ -818,6 +1100,12 @@
           return dir * ((Number(a.score) || 0) - (Number(b.score) || 0));
         case 'submitted_at':
         default:
+          if (a.kind !== b.kind) {
+            return a.kind === 'attempt' ? -1 : 1;
+          }
+          if (a.kind === 'not_taken') {
+            return compareStr(`${a.exam_code} ${a.exam_version}`, `${b.exam_code} ${b.exam_version}`);
+          }
           return dir * ((a.submitted_at || 0) - (b.submitted_at || 0));
       }
     });
@@ -829,40 +1117,125 @@
       return;
     }
 
-    const examById = new Map(state.exams.map(e => [e.id, e]));
     const start = (scoresState.page - 1) * scoresState.limit;
     const pageItems = list.slice(start, start + scoresState.limit);
-    pageItems.forEach(att => {
+    pageItems.forEach(row => {
       const tr = document.createElement('tr');
-      const dateStr = att.submitted_at ? formatDocDate(att.submitted_at) : '-';
-      const linkedExam = examById.get(att.exam_id);
-      const badgeCls = linkedExam ? getExamStatusBadgeClass(getExamStatus(linkedExam)) : '';
-      const badgeTitle = linkedExam ? getExamStatusLabel(getExamStatus(linkedExam)) : '';
-      tr.innerHTML = `
-        <td class="col-code"><span class="badge ${badgeCls}"${badgeTitle ? ` title="${escapeHtml(badgeTitle)}"` : ''}>${escapeHtml(formatCodeVersion(att.exam_code, att.exam_version))}</span></td>
-        <td class="col-title">${escapeHtml(att.exam_title)}</td>
-        <td class="col-compact">${escapeHtml(att.owner_label || '')}</td>
-        <td class="col-compact">${escapeHtml(att.display_name || att.username)} (${escapeHtml(att.username)})</td>
-        <td class="col-compact"><strong>${att.score} / ${att.max_score}</strong></td>
-        <td class="col-compact">${escapeHtml(dateStr)}</td>
-        <td class="col-compact"><a class="btn btn-secondary btn-sm" href="${ACTION_BASE}/export_attempt_pdf?examId=${encodeURIComponent(att.exam_id)}&userId=${encodeURIComponent(att.user_id)}&lang=${encodeURIComponent(currentLang)}" target="_blank">${escapeHtml(t('scores.download_pdf'))}</a></td>
-      `;
+      const hasValidStatus = row.exam_status === 'enabled' || row.exam_status === 'disabled' || row.exam_status === 'voided';
+      const badgeCls = hasValidStatus ? getExamStatusBadgeClass(row.exam_status) : '';
+      const badgeTitle = hasValidStatus ? getExamStatusLabel(row.exam_status) : '';
+      const examineeText = row.username ? `${row.display_name || row.username} (${row.username})` : (row.display_name || '-');
+
+      if (row.kind === 'attempt') {
+        const att = row.attempt;
+        const linkedExam = row.linkedExam;
+        const own = isOwnAttempt(att);
+        const canOpenResult = own && Boolean(linkedExam);
+        const canRetake = canOpenResult && row.exam_status === 'enabled' && linkedExam.can_take && linkedExam.retake_allowed;
+        const full = isFullScore(row.score, row.max_score);
+        const dateStr = row.submitted_at ? formatDocDate(row.submitted_at) : '-';
+        const titleHtml = canOpenResult
+          ? `<button type="button" class="exam-title-link btn-score-open">${escapeHtml(row.exam_title)}</button>`
+          : escapeHtml(row.exam_title);
+        const scoreHtml = `<span class="score-cell-wrap"><strong>${escapeHtml(formatScoreNumber(row.score))} / ${escapeHtml(formatScoreNumber(row.max_score))}</strong>${full ? `<span class="badge success">${escapeHtml(t('scores.full_score_badge'))}</span>` : ''}</span>`;
+        const openBtnLabel = canRetake ? t('exams.retake_exam') : t('exams.view_result');
+        const openBtnHtml = canOpenResult
+          ? `<button type="button" class="btn ${canRetake ? 'btn-primary' : 'btn-secondary'} btn-sm btn-score-open">${escapeHtml(openBtnLabel)}</button>`
+          : '';
+        const pdfUrl = `${ACTION_BASE}/export_attempt_pdf?examId=${encodeURIComponent(att.exam_id)}&userId=${encodeURIComponent(att.user_id)}&lang=${encodeURIComponent(currentLang)}`;
+
+        tr.innerHTML = `
+          <td class="col-code"><span class="badge ${badgeCls}"${badgeTitle ? ` title="${escapeHtml(badgeTitle)}"` : ''}>${escapeHtml(formatCodeVersion(row.exam_code, row.exam_version))}</span></td>
+          <td class="col-title col-title-compact">${titleHtml}</td>
+          <td class="col-compact">${scoreHtml}</td>
+          <td class="col-compact"><div class="row-actions">${openBtnHtml}<a class="btn btn-secondary btn-sm" href="${pdfUrl}" target="_blank">${escapeHtml(t('scores.download_pdf'))}</a></div></td>
+          <td class="col-compact">${escapeHtml(examineeText)}</td>
+          <td class="col-compact">${escapeHtml(row.owner_label || '')}</td>
+          <td class="col-trailing">${escapeHtml(dateStr)}</td>
+        `;
+        tr.querySelectorAll('.btn-score-open').forEach(btn => {
+          btn.addEventListener('click', () => openExam(row.exam_id, 'scores'));
+        });
+      } else {
+        const exam = row.linkedExam;
+        const canStart = row.exam_status === 'enabled' && exam && exam.can_take;
+        const titleHtml = canStart
+          ? `<button type="button" class="exam-title-link btn-score-start">${escapeHtml(row.exam_title)}</button>`
+          : escapeHtml(row.exam_title);
+        const actionHtml = canStart
+          ? `<button type="button" class="btn btn-primary btn-sm btn-score-start">${escapeHtml(t('exams.start_exam'))}</button>`
+          : `<span class="badge ${badgeCls}">${escapeHtml(badgeTitle || '-')}</span>`;
+
+        tr.innerHTML = `
+          <td class="col-code"><span class="badge ${badgeCls}"${badgeTitle ? ` title="${escapeHtml(badgeTitle)}"` : ''}>${escapeHtml(formatCodeVersion(row.exam_code, row.exam_version))}</span></td>
+          <td class="col-title col-title-compact">${titleHtml}</td>
+          <td class="col-compact"><span class="badge warning">${escapeHtml(t('scores.status_not_taken'))}</span></td>
+          <td class="col-compact"><div class="row-actions">${actionHtml}</div></td>
+          <td class="col-compact">${escapeHtml(examineeText)}</td>
+          <td class="col-compact">${escapeHtml(row.owner_label || '')}</td>
+          <td class="col-trailing">-</td>
+        `;
+        tr.querySelectorAll('.btn-score-start').forEach(btn => {
+          btn.addEventListener('click', () => openExam(row.exam_id, 'scores'));
+        });
+      }
       tbody.appendChild(tr);
     });
   }
 
   document.getElementById('refreshScoresBtn').addEventListener('click', loadScores);
 
+  document.getElementById('resetScoresFiltersBtn').addEventListener('click', () => {
+    scoresState.completion = 'completed';
+    scoresState.examStatus = 'all';
+    scoresState.owner = '';
+    scoresState.preset = 'all';
+    scoresState.q = '';
+    scoresState.sort = 'submitted_at';
+    scoresState.asc = false;
+    scoresState.page = 1;
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    };
+    setVal('scoresCompletionFilter', 'completed');
+    setVal('scoresExamStatusFilter', 'all');
+    setVal('scoresOwnerFilter', '');
+    setVal('summaryExamId', '');
+    setVal('scoresPresetFilter', 'all');
+    setVal('summaryFromDate', '');
+    setVal('summaryToDate', '');
+    setVal('scoresSearch', '');
+
+    renderScoresOwnerFilter();
+    renderSummaryExamFilter();
+    renderScores();
+  });
+
   document.getElementById('exportSummaryPdfBtn').addEventListener('click', () => {
-    const fromDate = document.getElementById('summaryFromDate').value;
-    const toDate = document.getElementById('summaryToDate').value;
-    const examId = document.getElementById('summaryExamId').value;
-    if (!fromDate || !toDate) {
-      showAlert(t('error.ValidationError'), 'error');
+    if (scoresState.completion === 'not_taken') {
+      showAlert(t('scores.export_pdf_completed_only'), 'info');
       return;
     }
-    const url = `${ACTION_BASE}/export_summary_pdf?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&examId=${encodeURIComponent(examId)}&lang=${encodeURIComponent(currentLang)}`;
-    window.open(url, '_blank');
+    const validationErr = validateScoresFilters();
+    if (validationErr) {
+      showAlert(validationErr, 'error');
+      return;
+    }
+    const params = new URLSearchParams();
+    const fromDate = document.getElementById('summaryFromDate') ? document.getElementById('summaryFromDate').value : '';
+    const toDate = document.getElementById('summaryToDate') ? document.getElementById('summaryToDate').value : '';
+    const examId = document.getElementById('summaryExamId') ? document.getElementById('summaryExamId').value : '';
+    if (fromDate) params.set('from', fromDate);
+    if (toDate) params.set('to', toDate);
+    if (examId) params.set('examId', examId);
+    if (scoresState.examStatus && scoresState.examStatus !== 'all') params.set('examStatus', scoresState.examStatus);
+    if (scoresState.owner) params.set('owner', scoresState.owner);
+    if (scoresState.preset && scoresState.preset !== 'all') params.set('scorePreset', scoresState.preset);
+    if (scoresState.q.trim()) params.set('q', scoresState.q.trim());
+    params.set('lang', currentLang);
+    window.open(`${ACTION_BASE}/export_summary_pdf?${params.toString()}`, '_blank');
   });
 
   document.getElementById('giftFileInput').addEventListener('change', (e) => {
@@ -1360,6 +1733,40 @@
   }
 
   // Tab 2: Scores toolbar & pagination listeners
+  const scoresCompletionEl = document.getElementById('scoresCompletionFilter');
+  if (scoresCompletionEl) {
+    scoresCompletionEl.addEventListener('change', () => {
+      scoresState.completion = scoresCompletionEl.value || 'completed';
+      scoresState.page = 1;
+      renderScores();
+    });
+  }
+  const scoresExamStatusEl = document.getElementById('scoresExamStatusFilter');
+  if (scoresExamStatusEl) {
+    scoresExamStatusEl.addEventListener('change', () => {
+      scoresState.examStatus = scoresExamStatusEl.value || 'all';
+      scoresState.page = 1;
+      renderSummaryExamFilter();
+      renderScores();
+    });
+  }
+  const scoresOwnerEl = document.getElementById('scoresOwnerFilter');
+  if (scoresOwnerEl) {
+    scoresOwnerEl.addEventListener('change', () => {
+      scoresState.owner = scoresOwnerEl.value || '';
+      scoresState.page = 1;
+      renderSummaryExamFilter();
+      renderScores();
+    });
+  }
+  const scoresPresetEl = document.getElementById('scoresPresetFilter');
+  if (scoresPresetEl) {
+    scoresPresetEl.addEventListener('change', () => {
+      scoresState.preset = scoresPresetEl.value || 'all';
+      scoresState.page = 1;
+      renderScores();
+    });
+  }
   const scoresSearchEl = document.getElementById('scoresSearch');
   if (scoresSearchEl) {
     scoresSearchEl.addEventListener('input', () => {

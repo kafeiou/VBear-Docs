@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Online Exam</title>
-  <link rel="stylesheet" href="style.css?v=1.3.9">
+  <link rel="stylesheet" href="style.css?v=1.3.10">
 </head>
 <body>
   <div class="exam-shell">
@@ -118,25 +118,57 @@
       <div class="panel-card">
         <div class="panel-head">
           <h2 data-i18n="scores.title">成績紀錄</h2>
-          <button class="btn btn-secondary btn-sm" id="refreshScoresBtn" data-i18n="scores.refresh">重新整理</button>
-        </div>
-        <div class="form-grid" style="margin-bottom: 14px; align-items: end;">
-          <label><span data-i18n="scores.filter_exam">篩選考卷</span>
-            <select id="summaryExamId"></select>
-          </label>
-          <label><span data-i18n="scores.date_from">起始日期</span>
-            <input type="date" id="summaryFromDate">
-          </label>
-          <label><span data-i18n="scores.date_to">結束日期</span>
-            <input type="date" id="summaryToDate">
-          </label>
-          <label><span data-i18n="scores.search_label">關鍵字搜尋</span>
-            <input type="text" id="scoresSearch" data-i18n-placeholder="scores.search_ph" placeholder="搜尋應試人員、考卷或代號...">
-          </label>
-          <div>
-            <button type="button" class="btn btn-primary" id="exportSummaryPdfBtn" data-i18n="scores.export_summary_pdf">下載成績彙總表 PDF</button>
+          <div class="scores-head-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshScoresBtn" data-i18n="scores.refresh">重新整理</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="resetScoresFiltersBtn" data-i18n="scores.reset_filters">重設篩選</button>
+            <button type="button" class="btn btn-primary btn-sm" id="exportSummaryPdfBtn" data-i18n="scores.export_summary_pdf">下載成績彙總表 PDF</button>
           </div>
         </div>
+        <div class="scores-filter-box">
+          <div class="scores-filter-grid">
+            <label><span data-i18n="scores.filter_completion">作答狀態</span>
+              <select id="scoresCompletionFilter">
+                <option value="completed" selected data-i18n="scores.completion_completed">作答完畢</option>
+                <option value="not_taken" data-i18n="scores.completion_not_taken">尚未作答</option>
+                <option value="all" data-i18n="scores.completion_all">全部（含尚未作答）</option>
+              </select>
+            </label>
+            <label><span data-i18n="scores.filter_exam_status">考卷狀態</span>
+              <select id="scoresExamStatusFilter">
+                <option value="all" selected data-i18n="exams.filter_exam_status_all">全部考卷狀態</option>
+                <option value="enabled" data-i18n="manage.status_enabled">啟用中</option>
+                <option value="disabled" data-i18n="manage.status_disabled">已停用</option>
+                <option value="voided" data-i18n="manage.status_voided">已作廢</option>
+              </select>
+            </label>
+            <label><span data-i18n="scores.filter_owner">出題來源</span>
+              <select id="scoresOwnerFilter"></select>
+            </label>
+            <label><span data-i18n="scores.filter_exam">篩選考卷</span>
+              <select id="summaryExamId"></select>
+            </label>
+            <label><span data-i18n="scores.filter_score_preset">分數門檻</span>
+              <select id="scoresPresetFilter">
+                <option value="all" selected data-i18n="scores.preset_all">不限分數</option>
+                <option value="gte_60" data-i18n="scores.preset_gte_60">及格 (≥ 60 分)</option>
+                <option value="gte_80" data-i18n="scores.preset_gte_80">優良 (≥ 80 分)</option>
+                <option value="full" data-i18n="scores.preset_full">滿分 (100%)</option>
+                <option value="lt_60" data-i18n="scores.preset_lt_60">未滿 60 分 (&lt; 60)</option>
+              </select>
+            </label>
+            <label><span data-i18n="scores.date_from">起始日期</span>
+              <input type="date" id="summaryFromDate">
+            </label>
+            <label><span data-i18n="scores.date_to">結束日期</span>
+              <input type="date" id="summaryToDate">
+            </label>
+            <label class="scores-search-field"><span data-i18n="scores.search_label">關鍵字搜尋</span>
+              <input type="text" id="scoresSearch" data-i18n-placeholder="scores.search_ph" placeholder="搜尋考卷、代號、帳號、姓名或 Email...">
+            </label>
+          </div>
+          <div id="scoresFilterError" class="scores-filter-error hidden"></div>
+        </div>
+        <div id="scoresKpiBar" class="scores-kpi-bar"></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -144,22 +176,22 @@
                 <th class="sortable-th col-code" data-table="scores" data-sort="exam_code">
                   <span data-i18n="manage.col_code_ver">代號 / 版號</span><span class="sort-indicator" data-sort-ind="scores:exam_code"></span>
                 </th>
-                <th class="sortable-th col-title" data-table="scores" data-sort="exam_title">
+                <th class="sortable-th col-title col-title-compact" data-table="scores" data-sort="exam_title">
                   <span data-i18n="scores.col_title">考卷名稱</span><span class="sort-indicator" data-sort-ind="scores:exam_title"></span>
-                </th>
-                <th class="sortable-th col-compact" data-table="scores" data-sort="owner_label">
-                  <span data-i18n="scores.col_owner">出題來源</span><span class="sort-indicator" data-sort-ind="scores:owner_label"></span>
-                </th>
-                <th class="sortable-th col-compact" data-table="scores" data-sort="examinee">
-                  <span data-i18n="scores.col_examinee">應試人員</span><span class="sort-indicator" data-sort-ind="scores:examinee"></span>
                 </th>
                 <th class="sortable-th col-compact" data-table="scores" data-sort="score">
                   <span data-i18n="scores.col_score">分數</span><span class="sort-indicator" data-sort-ind="scores:score"></span>
                 </th>
-                <th class="sortable-th col-compact" data-table="scores" data-sort="submitted_at">
+                <th class="col-compact" data-i18n="scores.col_actions">操作</th>
+                <th class="sortable-th col-compact" data-table="scores" data-sort="examinee">
+                  <span data-i18n="scores.col_examinee">應試人員</span><span class="sort-indicator" data-sort-ind="scores:examinee"></span>
+                </th>
+                <th class="sortable-th col-compact" data-table="scores" data-sort="owner_label">
+                  <span data-i18n="scores.col_owner">出題來源</span><span class="sort-indicator" data-sort-ind="scores:owner_label"></span>
+                </th>
+                <th class="sortable-th col-trailing" data-table="scores" data-sort="submitted_at">
                   <span data-i18n="scores.col_time">應試時間</span><span class="sort-indicator" data-sort-ind="scores:submitted_at">▼</span>
                 </th>
-                <th class="col-compact" data-i18n="scores.col_export">匯出</th>
               </tr>
             </thead>
             <tbody id="scoresTableBody"></tbody>
@@ -387,6 +419,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=1.3.9"></script>
+  <script src="app.js?v=1.3.10"></script>
 </body>
 </html>
