@@ -300,12 +300,12 @@
           <td class="col-name">System Configuration</td>
           <td>
             Centralized management of core site switches and parameters:<br/>
-            2. File storage encryption (one-time lock on first startup for encrypted or unencrypted mode; immutable once locked)<br/>
-            3. Duplicate filename upload (allow or disallow the same account to upload files with identical names)<br/>
-            4. Global file download switch (controls whether standard users can download files)<br/>
-            5. Silent file replacement toggle and permission to view members of non-affiliated groups<br/>
-            6. Search engine visibility (controls <code>/robots.txt</code> and <code>X-Robots-Tag</code>)<br/>
-            7. OCR and AI Vision text recognition settings, SMTP mail, and basic site settings
+            1. File storage encryption (one-time lock on first startup for encrypted or unencrypted mode; immutable once locked)<br/>
+            2. Duplicate filename upload (allow or disallow the same account to upload files with identical names)<br/>
+            3. Global file download switch (controls whether standard users can download files)<br/>
+            4. Silent file replacement toggle and permission to view members of non-affiliated groups<br/>
+            5. Search engine visibility (controls <code>/robots.txt</code> and <code>X-Robots-Tag</code>)<br/>
+            6. OCR and AI Vision text recognition settings, SMTP mail, and basic site settings
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Group Organization Levels (L0–L4) &amp; Multi-Language Names</strong>: Groups can be configured as <code>Functional / Role</code> (for permissions &amp; ACLs) or <code>L1 Section</code> &rarr; <code>L2 Department</code> &rarr; <code>L3 Division</code> &rarr; <code>L4 Company</code> (parent level must strictly exceed child level), with optional multi-language display names rendered across the UI, search, and exported PDFs.</li>
       <li><strong>User Job Title &amp; Ranks (1–10)</strong>: Administrators can assign an optional job title and 1–10 job rank per user, and customize L1–L4 and 1–10 labels per language in <em>Settings &rarr; System Configuration &rarr; Organization levels &amp; job ranks</em>.</li>
       <li><strong>Extended Dynamic Routing &amp; Smart Leaf Deduplication</strong>: Workflow steps support <strong>Org-Level Manager (L1–L4)</strong>, <strong>Rank Manager (&ge; Rank 1–10)</strong>, and <strong>Specific Group's Manager</strong>; if an employee belongs to both a child unit and its ancestor, the system automatically resolves from the leaf unit without redundant prompts.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Advanced Security Controls, User Delegation, Restic Backup &amp; Desktop Client</h2>
+
+    <h3>9.1 Personal Private Tag Space &amp; Tag-Level Download Hard-Lock</h3>
+    <ul>
+      <li><strong>Personal Tag Space</strong>: Every non-guest account automatically receives a pinned, owner-only private root tag supporting up to 5 levels of nested subtags without external ACL sharing. Filing a shared untagged document into your Personal Space never hides it from colleagues' <em>Untagged Documents</em> view. Administrators can toggle this feature in <em>Settings &gt; System Configuration</em>.</li>
+      <li><strong>Tag-Level Download Hard-Lock (<code>block_download</code>)</strong>: Administrators and <code>tag_editor</code> members can enable download blocking on public tags (inheriting downward until an <em>Inherit Parent Permissions = false</em> boundary). Whenever a document carries an effectively blocked tag, downloads, ZIP exports, and document PDF exports are blocked for non-exempt users even when global/document download is enabled (online preview and workflow approval PDF export remain available, and OnlyOffice locks to read-only). Creators, file uploaders, <code>ADMIN</code>, and <code>tag_editor</code> remain exempt.</li>
+    </ul>
+
+    <h3>9.2 Share Visitor Upload, OnlyOffice Co-Editing &amp; Online File Diff</h3>
+    <ul>
+      <li><strong>Visitor Upload &amp; Upload-Only File-Drop</strong>: Public share links support universal expiration dates, visitor uploads, dynamic file-count limits, and optional uploader names. Enabling <em>Upload-Only Mode</em> hides existing files and comments completely, auto-renames duplicate uploads cleanly, and notifies the owner and share creator.</li>
+      <li><strong>OnlyOffice Co-Editing &amp; Dual-Track Legacy Office Preview</strong>: Connect an OnlyOffice Document Server for browser-based editing and co-editing of Word, Excel, PowerPoint, and PDF files; pure-Java local handlers also support legacy <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> and modern Office previews alongside built-in online File Version Diff.</li>
+    </ul>
+
+    <h3>9.3 Restic Encrypted Full Backup, Migration Restore &amp; Binary Upgrades</h3>
+    <ul>
+      <li><strong>Restic Deduplicated Encrypted Snapshots</strong>: Under <em>Settings &gt; Backup &amp; Restore</em>, back up both database and physical <code>storage/</code> into encrypted Restic snapshots with custom notes, searchable pagination, and maintenance-mode (<code>maintenance.mode=true</code>) restore, snapshot deletion (<code>forget</code>), and space pruning (<code>prune</code>).</li>
+      <li><strong>Initial-Setup Migration Restore &amp; Verified Upgrade</strong>: On a fresh installation, the Initial Setup Wizard auto-detects an existing Restic repository and lets administrators restore a full snapshot with a single password entry without editing <code>server.properties</code>. Under maintenance mode, administrators can also upgrade the bundled Restic binary with strict <code>SHA256SUMS</code> verification.</li>
+    </ul>
+
+    <h3>9.4 Dual-Scope User Delegation (<code>ALL</code> &amp; <code>WORKFLOW</code>) &amp; Auto-Activation</h3>
+    <ul>
+      <li><strong>Full Delegation (<code>ALL</code>)</strong>: Administrators (or users when self-management is enabled) can assign up to 10 delegates per principal with optional start/end schedules. Active delegates can switch into the principal's account from the top navbar while sensitive security endpoints (password, 2FA, API keys, delegation settings) remain strictly blocked, with instant revocation on disable or expiry.</li>
+      <li><strong>Workflow-Scoped No-Switch Delegation (<code>WORKFLOW</code>)</strong>: Scoped to one or more selected workflow templates without allowing account switching. Authorized pending steps appear directly in the delegate's own <em>Workflow Center &gt; Pending</em> with a <code>[Delegate for X]</code> badge for direct approval, rejection, return, or reassignment. Zero <code>T_ACL</code> rows are written; only minimal review details and latest-version files are accessible, and access is revoked immediately upon completion.</li>
+      <li><strong>Automatic Delegation Step (<code>ACTIVATE_DELEGATION</code>)</strong>: Workflows such as leave requests can include a post-approval system step that automatically activates the initiator's pre-configured delegates for the approved date range with full audit logging.</li>
+    </ul>
+
+    <h3>9.5 Desktop System-Tray Pending Workflow Client (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Zero-Dependency JDK 21+ Tray Notifier</strong>: Bundled <code>vbear-tray.jar</code> sits in the Windows system tray (calm static VBear when idle, front-facing waving VBear when pending items exist), shows own and delegated counts on hover, pops non-spam alerts only on increases, supports hot-reloading custom links in <code>menu.txt</code>, and offers an admin-free Windows auto-start toggle.</li>
+      <li><strong>Intranet CIDR Allowlist</strong>: Administrators can optionally enable an intranet CIDR allowlist in <em>Settings &gt; System Configuration</em> for unauthenticated tray queries (validates real TCP source IP only, blocks wildcard CIDRs, and omits email fields).</li>
     </ul>
   </div>
 

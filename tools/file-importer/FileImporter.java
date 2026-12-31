@@ -1132,7 +1132,7 @@ public class FileImporter implements AutoCloseable {
     }
 
     private HttpResponse<String> uploadFileMultipart(Path file, String fileName) throws Exception {
-        String boundary = "----FormosaBearVImporter" + UUID.randomUUID().toString().replace("-", "");
+        String boundary = "----VBearImporter" + UUID.randomUUID().toString().replace("-", "");
         String encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
         String contentType = Files.probeContentType(file);
         if (contentType == null || contentType.isBlank()) {

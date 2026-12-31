@@ -6,7 +6,7 @@ This document details the notable changes, security enhancements, architecture i
 
 ---
 
-## [v4.0.0-SNAPSHOT]
+## [v4.0.0] - 2027-01-01
 
 ### Added & Improved
 - **Workflow-Scoped No-Switch Delegation (`ALL` vs `WORKFLOW`), Six-Layer Anti-Leak Security & Large-Catalog MultiSelect Optimization (`dbupdate-074-0.sql`, `UserDelegation*.java`, `WorkflowDelegationService.java`, `RouteDao.java`, `BackupService.java`, `TokenBasedSecurityFilter.java`, `DelegationResource.java`, `RouteModelResource.java`, `RouteResource.java`, `DocumentResource.java`, `FileResource.java`, `delegation.ts`, `workflow.ts`, `document.ts`, `SettingsDelegationView.vue`, `SettingsUserEditView.vue`, `WorkflowManageView.vue`, `WorkflowCenterView.vue`, `DocumentView.vue`, `DocumentViewContent.vue`, `DocumentViewWorkflow.vue`, `DocumentReviewerCard.vue`, `WorkflowDetailDialog.vue`, `App.vue`, `UserDelegationDaoTest.java`, `TestDelegationResource.java`, `TestWorkflowScopedDelegation.java`, 16 locales)**:

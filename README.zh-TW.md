@@ -4,7 +4,7 @@ Demo https://vbear.kafeiou.pw/
 account : admin    
 password : Demo@2026  
 
-# VBear-Docs (4.0.0-SNAPSHOT)
+# VBear-Docs (4.0.0)
 
 **VBear-Docs** *(a.k.a. **V熊文管系統**)* 是一款專為個人與企業打造的開源、輕量級現代化文件管理系統 (Document Management System, DMS)。
 
@@ -39,7 +39,7 @@ password : Demo@2026
 - **全文檢索與可擴充 AI 光學文字辨識 (OCR)**：內建 Apache Lucene 全文搜尋（支援即時建議與關鍵字醒目標示）與可擴充 OCR 架構，支援本機 Tesseract、Ollama 視覺模型與 OpenAI 相容 Vision API，並具備 PDF 逐頁文字品質偵測與自動降級保底機制。
 - **階層式標籤、個人私密空間與報表匯出**：支援多層次樹狀標籤導航、父子標籤權限自動繼承、獨立權限邊界控管、每位帳號專屬之個人私密標籤空間，以及階層式標籤報表與歸檔匯出（PDF、HTML、Excel 與 JSON ZIP）。
 - **細粒度文件、標籤與分享下載安全管控**：提供使用者與群組權限、全域／標籤層級硬鎖（含子標籤繼承）／單一文件三層下載管控、公開分享連結匯出限制與訪客補件／僅收件箱模式，以及 256-bit AES 儲存串流加密。
-- **企業級身分驗證與離職治理**：支援本地認證、多組 LDAP 企業目錄備援整合（含 LDAPS / STARTTLS 與連線測試）、雙因素驗證 (2FA / TOTP)、帳號停用即時連線撤銷，以及員工離職資產與權限一鍵交接。
+- **企業級身分驗證、職務代理與離職治理**：支援本地認證、多組 LDAP 企業目錄備援整合（含 LDAPS / STARTTLS 與連線測試）、雙因素驗證 (2FA / TOTP)、雙模式職務代理（全業務切換身分與指定工作流程免切換代簽）、帳號停用即時連線撤銷，以及員工離職資產與權限一鍵交接。
 - **完整系統備份、還原與跨機災難復原**：內建 Restic 加密去重完整備份（資料庫＋實體檔案）與網頁一鍵快照還原，支援全新伺服器初始化精靈自動偵測 `backup/` 一鍵移轉還原與維護模式 Restic 執行檔升級，並保留輕量 ZIP 串流備份及 H2 ↔ PostgreSQL 跨資料庫遷移。
 - **文件生命週期、垃圾桶與協作工作流**：支援檔案多版本控制與自訂版本標記、垃圾桶還原與永久清理、Dublin Core 與自訂中繼資料、審核簽核流程 (Review Workflow)、留言討論、操作稽核日誌、個人儲存配額管理（含無上限配額）與安全外部連結分享。
 - **自動化匯入、桌面待簽核小工具與系統整合**：支援 EML 郵件匯入、IMAP 收件匣自動掃描、SMTP 郵件通知、RESTful Web API、Webhooks 事件推播，並隨附零外部相依之 JDK 21+ 桌面系統匣待簽核提醒小工具（`tools/workflow-tray-client/`）。
@@ -73,10 +73,10 @@ mvn clean package -DskipTests
 ```
 *(或執行 `mvn clean install -DskipTests`)*
 
-本建置會利用 `frontend-maven-plugin` 自動下載輕量 Node.js 執行階段至 `target/`，打包並壓縮前端資源至 `dist/`，並封裝出乾淨、可直接部署的 WAR 檔（`docs-web-4.0.0-SNAPSHOT.war`，不含原始 `src/` 目錄）—— **主機上只需安裝 JDK 25 與 Maven 即可獨立完成**：
+本建置會利用 `frontend-maven-plugin` 自動下載輕量 Node.js 執行階段至 `target/`，打包並壓縮前端資源至 `dist/`，並封裝出乾淨、可直接部署的 WAR 檔（`docs-web-4.0.0.war`，不含原始 `src/` 目錄）—— **主機上只需安裝 JDK 25 與 Maven 即可獨立完成**：
 
 ```text
-docs-web/target/docs-web-4.0.0-SNAPSHOT.war
+docs-web/target/docs-web-4.0.0.war
 ```
 
 ### 打包免安裝可攜綠色版（無需 Docker）
@@ -94,7 +94,7 @@ chmod +x package-portable.sh && ./package-portable.sh
 此腳本會自動讀取 `tools/jetty/` 專案基底 Jetty 12 ZIP（缺少時自動從 Maven 中央倉庫下載），自動編譯 WAR 並組裝所有模組與腳本，最終產出：
 
 ```text
-target/VBear-Docs-4.0.0-SNAPSHOT-portable.zip
+target/VBear-Docs-4.0.0-portable.zip
 ```
 
 解壓後只要電腦有安裝 Java 25，雙擊 `start.bat`（或執行 `./start.sh`）即可直接秒速啟動！
@@ -118,7 +118,7 @@ mvn jetty:run
 mvn clean package -DskipTests
 
 # 第二步：建置 Docker 映像檔（或直接使用 docker compose）
-docker build -t vbear-docs:4.0.0-SNAPSHOT .
+docker build -t vbear-docs:4.0.0 .
 ```
 
 專案內建 `Dockerfile`，基於 Ubuntu 26.04 LTS，包含 OpenJDK 25、Jetty 12.1 (`ee10`)、Tesseract OCR、`ffmpeg` 與 `mediainfo`，預設接聽 `8080` 連接埠。

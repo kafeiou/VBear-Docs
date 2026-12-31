@@ -300,12 +300,12 @@
           <td class="col-name">Systemkonfiguration</td>
           <td>
             Zentrale Verwaltung systemweiter Kernschalter und Parameter:<br/>
-            2. Dateispeicherverschlüsselung (einmalige Festlegung beim Erststart mit oder ohne Verschlüsselung; nach Sperrung unveränderlich)<br/>
-            3. Hochladen doppelter Dateinamen (Erlauben/Verbieten namensgleicher Uploads durch dasselbe Konto)<br/>
-            4. Globaler Datei-Download-Schalter (steuert, ob reguläre Benutzer Dateien herunterladen dürfen)<br/>
-            5. Schalter für stillen Dateiaustausch, Berechtigung zum Einsehen von Mitgliedern fremder Gruppen<br/>
-            6. Suchmaschinen-Sichtbarkeit (steuert <code>/robots.txt</code> und <code>X-Robots-Tag</code>)<br/>
-            7. Einstellungen für OCR- und KI-Vision-Texterkennung, SMTP-E-Mail und grundlegende Website-Konfiguration
+            1. Dateispeicherverschlüsselung (einmalige Festlegung beim Erststart mit oder ohne Verschlüsselung; nach Sperrung unveränderlich)<br/>
+            2. Hochladen doppelter Dateinamen (Erlauben/Verbieten namensgleicher Uploads durch dasselbe Konto)<br/>
+            3. Globaler Datei-Download-Schalter (steuert, ob reguläre Benutzer Dateien herunterladen dürfen)<br/>
+            4. Schalter für stillen Dateiaustausch, Berechtigung zum Einsehen von Mitgliedern fremder Gruppen<br/>
+            5. Suchmaschinen-Sichtbarkeit (steuert <code>/robots.txt</code> und <code>X-Robots-Tag</code>)<br/>
+            6. Einstellungen für OCR- und KI-Vision-Texterkennung, SMTP-E-Mail und grundlegende Website-Konfiguration
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Organisationsebenen (L0–L4) &amp; mehrsprachige Namen</strong>: Gruppen können als <code>Funktionsgruppe</code> oder <code>L1 Team</code> &rarr; <code>L2 Abteilung</code> &rarr; <code>L3 Bereich</code> &rarr; <code>L4 Unternehmen</code> mit lokalisierten Anzeigenamen konfiguriert werden.</li>
       <li><strong>Jobtitel &amp; Ränge (1–10)</strong>: Optionale Jobtitel und Ränge (1–10) pro Benutzer sowie anpassbare Bezeichnungen pro Sprache in der Systemkonfiguration.</li>
       <li><strong>Erweitertes dynamisches Routing</strong>: Unterstützt <strong>Ebenen-Leiter (L1–L4)</strong>, <strong>Rang-Leiter (&ge; Rang)</strong> und <strong>Leiter einer bestimmten Gruppe</strong> mit automatischer Blatt-Einheiten-Auflösung.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Erweiterte Sicherheitskontrollen, Stellvertretung, Restic-Backup &amp; Desktop-Client</h2>
+
+    <h3>9.1 Persönlicher Tag-Bereich &amp; Tag-Download-Sperre</h3>
+    <ul>
+      <li><strong>Persönlicher Tag-Bereich</strong>: Jedes reguläre Konto erhält automatisch ein privates, angeheftetes Root-Tag (bis zu 5 Ebenen, keine externe ACL-Freigabe). Das Einordnen eines geteilten, nicht getaggten Dokuments im persönlichen Bereich verbirgt es nicht aus der Ansicht <em>Nicht getaggte Dokumente</em> berechtigter Kollegen.</li>
+      <li><strong>Tag-Download-Sperre (<code>block_download</code>)</strong>: Administratoren und <code>tag_editor</code> können öffentliche Tags verbindlich für Downloads sperren (Vererbung bis zur Vererbungsgrenze). Nicht ausgenommene Benutzer können solche Dokumente weder herunterladen noch als ZIP/Dokument-PDF exportieren (Online-Vorschau, Workflow-PDF und schreibgeschütztes OnlyOffice bleiben möglich).</li>
+    </ul>
+
+    <h3>9.2 Besucher-Upload über Freigabelinks, OnlyOffice &amp; Versionsvergleich</h3>
+    <ul>
+      <li><strong>Besucher-Upload &amp; Nur-Upload-Modus</strong>: Freigabelinks unterstützen Ablaufdaten, Besucher-Uploads, dynamische Dateilimits und Uploader-Namen. Im Modus <em>Nur Upload</em> bleiben vorhandene Dateien und Kommentare verborgen; doppelte Dateinamen werden automatisch nummeriert.</li>
+      <li><strong>OnlyOffice-Bearbeitung &amp; Legacy-Office-Vorschau</strong>: Mit OnlyOffice lassen sich Word, Excel, PowerPoint und PDF direkt im Browser gemeinsam bearbeiten; lokale Java-Konverter unterstützen zusätzlich <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> sowie den integrierten Online-Versionsvergleich (Diff).</li>
+    </ul>
+
+    <h3>9.3 Restic-Vollbackup, Migrations-Wiederherstellung &amp; Wartungs-Upgrade</h3>
+    <ul>
+      <li><strong>Verschlüsselte Restic-Snapshots</strong>: Unter <em>Einstellungen &gt; Backup &amp; Wiederherstellung</em> werden Datenbank und <code>storage/</code> dedupliziert und verschlüsselt gesichert, inkl. Wiederherstellung, Snapshot-Löschung und <code>prune</code> im Wartungsmodus (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Ersteinrichtungs-Migration &amp; Binär-Upgrade</strong>: Auf einem neuen Server erkennt der Einrichtungsassistent vorhandene Restic-Repositories automatisch zur Wiederherstellung mit einmaliger Passworteingabe; im Wartungsmodus ist auch ein <code>SHA256SUMS</code>-geprüftes Restic-Upgrade verfügbar.</li>
+    </ul>
+
+    <h3>9.4 Duale Stellvertretung (<code>ALL</code> &amp; <code>WORKFLOW</code>) &amp; Auto-Aktivierung</h3>
+    <ul>
+      <li><strong>Vollvertretung (<code>ALL</code>)</strong>: Bis zu 10 Vertreter pro Benutzer mit optionalem Zeitfenster; Kontowechsel über die obere Navigationsleiste bei strikter Sperrung sensibler Kontoeinstellungen (Passwort, 2FA, API-Keys) und sofortigem Widerruf bei Ablauf oder Deaktivierung.</li>
+      <li><strong>Workflow-gebundene Direktvertretung (<code>WORKFLOW</code>)</strong>: Begrenzt auf ausgewählte Workflow-Vorlagen ohne Kontowechsel. Offene Schritte erscheinen direkt im eigenen <em>Workflow-Center</em> mit <code>[Vertretung]</code>-Kennzeichnung ohne ACL-Änderung; Zugriff gilt nur für minimale Prüfansicht und neueste Dateien und endet sofort nach Abschluss.</li>
+      <li><strong>Automatische Aktivierung (<code>ACTIVATE_DELEGATION</code>)</strong>: Nach genehmigten Anträgen (z. B. Urlaub) aktiviert ein Systemschritt vorkonfigurierte Vertreter automatisch für den genehmigten Zeitraum.</li>
+    </ul>
+
+    <h3>9.5 Desktop-System-Tray-Client (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>JDK-21+-Tray-Helfer ohne Abhängigkeiten</strong>: Zeigt offene eigene und vertretene Workflows im Windows-Infobereich (ruhendes bzw. winkendes VBear-Symbol), lädt benutzerdefinierte Links aus <code>menu.txt</code> live nach und unterstützt Autostart ohne Adminrechte.</li>
+      <li><strong>Intranet-CIDR-Freigabeliste</strong>: Optional in <em>Einstellungen &gt; Systemkonfiguration</em> aktivierbar (prüft ausschließlich echte TCP-Quell-IPs, blockiert Wildcards und lässt E-Mail-Adressen weg).</li>
     </ul>
   </div>
 

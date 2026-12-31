@@ -300,12 +300,12 @@
           <td class="col-name">Konfigurimi i Sistemit</td>
           <td>
             Menaxhoni në mënyrë të centralizuar çelësat dhe parametrat kryesorë të të gjithë sajtit:<br/>
-            2. Kriptimi i ruajtjes së skedarëve (bllokim i njëhershëm në nisjen e parë si i kriptuar ose i pakriptuar; nuk mund të ndryshohet pas bllokimit)<br/>
-            3. Ngarkimi i emrave të dyfishtë të skedarëve (lejo/ndalo të njëjtën llogari të ngarkojë skedarë me të njëjtin emër)<br/>
-            4. Çelësi global i shkarkimit të skedarëve (kontrolloni nëse përdoruesit e zakonshëm mund të shkarkojnë skedarë)<br/>
-            5. Çelësi i zëvendësimit të heshtur të skedarëve, leja për të parë anëtarët e grupeve ku përdoruesi nuk bën pjesë<br/>
-            6. Dukshmëria në motorët e kërkimit (kontrolloni <code>/robots.txt</code> dhe <code>X-Robots-Tag</code>)<br/>
-            7. Cilësimet e njohjes së tekstit OCR dhe AI Vision, posta SMTP dhe cilësimet bazë të sajtit
+            1. Kriptimi i ruajtjes së skedarëve (bllokim i njëhershëm në nisjen e parë si i kriptuar ose i pakriptuar; nuk mund të ndryshohet pas bllokimit)<br/>
+            2. Ngarkimi i emrave të dyfishtë të skedarëve (lejo/ndalo të njëjtën llogari të ngarkojë skedarë me të njëjtin emër)<br/>
+            3. Çelësi global i shkarkimit të skedarëve (kontrolloni nëse përdoruesit e zakonshëm mund të shkarkojnë skedarë)<br/>
+            4. Çelësi i zëvendësimit të heshtur të skedarëve, leja për të parë anëtarët e grupeve ku përdoruesi nuk bën pjesë<br/>
+            5. Dukshmëria në motorët e kërkimit (kontrolloni <code>/robots.txt</code> dhe <code>X-Robots-Tag</code>)<br/>
+            6. Cilësimet e njohjes së tekstit OCR dhe AI Vision, posta SMTP dhe cilësimet bazë të sajtit
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Nivelet organizative (L0–L4) &amp; emrat shumëgjuhësh</strong>: Grupet mund të jenë <code>Funksionale</code> ose hierarkike (L1–L4) me emra të lokalizuar në UI dhe PDF.</li>
       <li><strong>Titulli &amp; Gradat (1–10)</strong>: Titull dhe gradë opsionale për përdorues, me etiketa të personalizueshme në Konfigurimin e sistemit.</li>
       <li><strong>Drejtimi dinamik i avancuar</strong>: Mbështet <strong>Menaxherin e nivelit</strong>, <strong>Menaxherin sipas gradës</strong> dhe <strong>Menaxherin e grupit specifik</strong>.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Siguria e avancuar, Delegimi, Kopjet Restic &amp; Klienti desktop</h2>
+
+    <h3>9.1 Hapësira personale e etiketave &amp; Bllokimi i shkarkimit sipas etiketës</h3>
+    <ul>
+      <li><strong>Hapësira personale</strong>: Çdo përdorues standard merr automatikisht një etiketë rrënjë private të fiksuar në krye (deri në 5 nivele, pa ndarje të jashtme ACL). Vendosja e një dokumenti të përbashkët pa etiketa në hapësirën personale nuk e fsheh atë nga <em>Dokumentet pa etiketa</em> për kolegët e autorizuar.</li>
+      <li><strong>Bllokimi i shkarkimit (<code>block_download</code>)</strong>: Administratorët dhe <code>tag_editor</code> mund të bllokojnë shkarkimet në etiketat publike (trashëgohet deri në ndërprerjen e trashëgimisë), duke ndaluar shkarkimet, ZIP dhe PDF të dokumentit për përdoruesit e papërjashtuar (parapamja, PDF e rrjedhës dhe OnlyOffice vetëm-lexim mbeten aktive).</li>
+    </ul>
+
+    <h3>9.2 Ngarkimi nga vizitorët, OnlyOffice &amp; Krahasimi i versioneve</h3>
+    <ul>
+      <li><strong>Ngarkimi me lidhje &amp; Modaliteti vetëm pranim</strong>: Lidhjet e ndarjes mbështesin datë skadence, ngarkim nga vizitorët, kufi dinamik skedarësh dhe emrin e dërguesit. Modaliteti <em>Vetëm ngarkim</em> fsheh skedarët ekzistues dhe komentet me riemërtim automatik pa përplasje.</li>
+      <li><strong>OnlyOffice &amp; Parapamja e Office të vjetër</strong>: Redaktim bashkëpunues në shfletues për Word, Excel, PowerPoint dhe PDF, plus mbështetje lokale Java për <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> dhe krahasim online të versioneve (Diff).</li>
+    </ul>
+
+    <h3>9.3 Kopjet e kriptuara Restic, Rivendosja e migrimit &amp; Përditësimi</h3>
+    <ul>
+      <li><strong>Kopjet e kriptuara Restic</strong>: Te <em>Cilësimet &gt; Kopje rezervë dhe rivendosje</em> ruan bazën e të dhënave dhe <code>storage/</code> me deduplifikim, shënime dhe rivendosje/fshirje/<code>prune</code> në modalitet mirëmbajtjeje (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Migrimi në konfigurimin fillestar</strong>: Në server të ri magjistari zbulon automatikisht depon Restic për rivendosje me një fjalëkalim; në mirëmbajtje mbështetet edhe përditësimi i verifikuar <code>SHA256SUMS</code> i Restic.</li>
+    </ul>
+
+    <h3>9.4 Delegimi me dy nivele (<code>ALL</code> &amp; <code>WORKFLOW</code>) &amp; Aktivizimi automatik</h3>
+    <ul>
+      <li><strong>Delegim i plotë (<code>ALL</code>)</strong>: Deri në 10 të deleguar për përdorues me orar opsional dhe kalim llogarie nga shiriti i sipërm, duke bllokuar cilësimet e ndjeshme (fjalëkalimi, 2FA, çelësat API) me revokim të menjëhershëm.</li>
+      <li><strong>Delegim për rrjedha specifike (<code>WORKFLOW</code>)</strong>: I kufizuar në modelet e zgjedhura pa kalim llogarie. Hapat në pritje shfaqen drejtpërdrejt në <em>Qendrën e rrjedhave</em> pa krijuar ACL, me pamje minimale, versionin e fundit të skedarëve dhe revokim të menjëhershëm pas miratimit.</li>
+      <li><strong>Hapi automatik (<code>ACTIVATE_DELEGATION</code>)</strong>: Aktivizon automatikisht të deleguarit e parakonfiguruar të iniciuesit pas miratimit për periudhën e miratuar.</li>
+    </ul>
+
+    <h3>9.5 Klienti i tabakasë së sistemit (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Mjet i pavarur JDK 21+</strong>: Shfaq në tabakanë e Windows detyrat në pritje (tuajat dhe të deleguara) me ikonë të animuar VBear, ringarkon menjëherë lidhjet në <code>menu.txt</code> dhe mbështet nisjen automatike pa të drejta administratori.</li>
+      <li><strong>Lista e lejuar CIDR e intranetit</strong>: Aktivizohet te <em>Cilësimet &gt; Konfigurimi i sistemit</em> (verifikon vetëm IP reale TCP, bllokon maskat globale dhe fsheh email-et).</li>
     </ul>
   </div>
 

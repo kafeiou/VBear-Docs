@@ -300,12 +300,12 @@
           <td class="col-name">Config. système</td>
           <td>
             Gestion centralisée des options et paramètres globaux du site :<br/>
-            2. Chiffrement du stockage de fichiers (verrouillage unique au premier démarrage avec ou sans chiffrement, non modifiable ensuite)<br/>
-            3. Téléversement de noms de fichiers en double (autoriser/interdire à un même compte de téléverser des fichiers homonymes)<br/>
-            4. Interrupteur global de téléchargement de fichiers (contrôle si les utilisateurs standard peuvent télécharger des fichiers)<br/>
-            5. Option de remplacement silencieux de fichier, droit de consulter les membres de groupes tiers<br/>
-            6. Visibilité pour les moteurs de recherche (contrôle <code>/robots.txt</code> et <code>X-Robots-Tag</code>)<br/>
-            7. Paramètres de reconnaissance de texte OCR et AI Vision, messagerie SMTP et paramètres généraux du site
+            1. Chiffrement du stockage de fichiers (verrouillage unique au premier démarrage avec ou sans chiffrement, non modifiable ensuite)<br/>
+            2. Téléversement de noms de fichiers en double (autoriser/interdire à un même compte de téléverser des fichiers homonymes)<br/>
+            3. Interrupteur global de téléchargement de fichiers (contrôle si les utilisateurs standard peuvent télécharger des fichiers)<br/>
+            4. Option de remplacement silencieux de fichier, droit de consulter les membres de groupes tiers<br/>
+            5. Visibilité pour les moteurs de recherche (contrôle <code>/robots.txt</code> et <code>X-Robots-Tag</code>)<br/>
+            6. Paramètres de reconnaissance de texte OCR et AI Vision, messagerie SMTP et paramètres généraux du site
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Niveaux d'organisation (L0–L4) &amp; noms multilingues</strong> : Les groupes peuvent être <code>Fonctionnels</code> ou hiérarchisés (<code>L1 Équipe</code> &rarr; <code>L2 Département</code> &rarr; <code>L3 Division</code> &rarr; <code>L4 Entreprise</code>) avec noms localisés dans l'UI et les PDF.</li>
       <li><strong>Poste &amp; rangs (1–10)</strong> : Intitulé de poste et rang (1–10) optionnels par utilisateur, avec libellés personnalisables par langue dans la configuration système.</li>
       <li><strong>Routage dynamique avancé</strong> : Prend en charge <strong>Responsable de niveau</strong>, <strong>Responsable par rang</strong> et <strong>Responsable d'un groupe</strong> avec déduplication automatique des unités parentes.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Sécurité avancée, Délégation, Sauvegarde Restic &amp; Client de bureau</h2>
+
+    <h3>9.1 Espace de tags personnel &amp; Verrouillage de téléchargement par tag</h3>
+    <ul>
+      <li><strong>Espace personnel</strong> : Chaque utilisateur standard dispose d'un tag racine privé épinglé (jusqu'à 5 niveaux, sans partage ACL externe). Classer un document partagé non tagué dans votre espace personnel ne le masque pas dans les <em>Documents non tagués</em> des collègues autorisés.</li>
+      <li><strong>Verrouillage de téléchargement (<code>block_download</code>)</strong> : Les administrateurs et <code>tag_editor</code> peuvent bloquer le téléchargement sur un tag public (hérité jusqu'à une rupture d'héritage). Les utilisateurs non exemptés ne peuvent ni télécharger ni exporter en ZIP/PDF document (l'aperçu en ligne, le PDF workflow et OnlyOffice en lecture seule restent accessibles).</li>
+    </ul>
+
+    <h3>9.2 Téléversement visiteur, Co-édition OnlyOffice &amp; Diff de versions</h3>
+    <ul>
+      <li><strong>Dépôt visiteur &amp; Mode dépôt seul</strong> : Les liens de partage prennent en charge une date d'expiration, le téléversement visiteur, une limite dynamique de fichiers et le nom du déposant. En mode <em>Dépôt uniquement</em>, les fichiers existants et commentaires restent masqués avec renommage anti-collision automatique.</li>
+      <li><strong>OnlyOffice &amp; Aperçu Office hérité</strong> : Connectez OnlyOffice pour éditer et co-éditer Word, Excel, PowerPoint et PDF dans le navigateur ; des convertisseurs Java locaux prennent également en charge <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> et la comparaison de versions en ligne (Diff).</li>
+    </ul>
+
+    <h3>9.3 Sauvegarde chiffrée Restic, Migration initiale &amp; Mise à niveau</h3>
+    <ul>
+      <li><strong>Instantanés Restic chiffrés</strong> : Dans <em>Paramètres &gt; Sauvegarde et restauration</em>, sauvegardez base de données et <code>storage/</code> avec déduplication, notes et restauration/suppression/<code>prune</code> en mode maintenance (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Restauration de migration dès l'installation</strong> : L'assistant initial détecte automatiquement un dépôt Restic existant pour restaurer le serveur en un clic ; le mode maintenance permet aussi la mise à jour vérifiée (<code>SHA256SUMS</code>) du binaire Restic.</li>
+    </ul>
+
+    <h3>9.4 Délégation double portée (<code>ALL</code> &amp; <code>WORKFLOW</code>) &amp; Activation automatique</h3>
+    <ul>
+      <li><strong>Délégation complète (<code>ALL</code>)</strong> : Jusqu'à 10 délégués par titulaire avec plage horaire optionnelle et bascule de compte depuis la barre supérieure, tout en bloquant les paramètres sensibles (mot de passe, 2FA, clés API) avec révocation immédiate.</li>
+      <li><strong>Délégation limitée aux workflows (<code>WORKFLOW</code>)</strong> : Restreinte aux modèles choisis sans changement de compte. Les étapes à valider apparaissent directement dans le <em>Centre de workflows</em> du délégué sans écrire d'ACL, avec vue minimale, dernière version des pièces jointes et révocation immédiate après signature.</li>
+      <li><strong>Étape automatique (<code>ACTIVATE_DELEGATION</code>)</strong> : Active automatiquement les délégués préconfigurés du demandeur après approbation (ex. demande de congé) sur la période validée.</li>
+    </ul>
+
+    <h3>9.5 Client de barre système (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Utilitaire JDK 21+ autonome</strong> : Affiche dans la zone de notification Windows les validations en attente (propres et déléguées) avec icône VBear animée, liens personnalisables rechargés à chaud via <code>menu.txt</code> et démarrage automatique sans droits administrateur.</li>
+      <li><strong>Liste blanche CIDR intranet</strong> : Configurable dans <em>Paramètres &gt; Configuration système</em> (vérifie uniquement l'IP TCP réelle, refuse les masques globaux et omet les adresses e-mail).</li>
     </ul>
   </div>
 

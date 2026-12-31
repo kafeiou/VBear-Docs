@@ -300,12 +300,12 @@
           <td class="col-name">Config. di sistema</td>
           <td>
             Gestione centralizzata delle opzioni e dei parametri principali del sito:<br/>
-            2. Crittografia archiviazione file (blocco univoco al primo avvio con o senza crittografia, non modificabile dopo il blocco)<br/>
-            3. Caricamento nomi file duplicati (consenti/vieta allo stesso account di caricare file con lo stesso nome)<br/>
-            4. Interruttore globale download file (controlla se gli utenti standard possono scaricare i file)<br/>
-            5. Opzione di sostituzione silenziosa file, permesso di visualizzare membri di gruppi esterni<br/>
-            6. Visibilità per i motori di ricerca (controlla <code>/robots.txt</code> e <code>X-Robots-Tag</code>)<br/>
-            7. Impostazioni riconoscimento testo OCR e AI Vision, posta SMTP e configurazione di base del sito
+            1. Crittografia archiviazione file (blocco univoco al primo avvio con o senza crittografia, non modificabile dopo il blocco)<br/>
+            2. Caricamento nomi file duplicati (consenti/vieta allo stesso account di caricare file con lo stesso nome)<br/>
+            3. Interruttore globale download file (controlla se gli utenti standard possono scaricare i file)<br/>
+            4. Opzione di sostituzione silenziosa file, permesso di visualizzare membri di gruppi esterni<br/>
+            5. Visibilità per i motori di ricerca (controlla <code>/robots.txt</code> e <code>X-Robots-Tag</code>)<br/>
+            6. Impostazioni riconoscimento testo OCR e AI Vision, posta SMTP e configurazione di base del sito
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Livelli organizzativi (L0–L4) e nomi multilingua</strong>: I gruppi possono essere <code>Funzionali</code> o gerarchici (<code>L1 Sezione</code> &rarr; <code>L2 Dipartimento</code> &rarr; <code>L3 Divisione</code> &rarr; <code>L4 Azienda</code>) con nomi localizzati in UI e PDF.</li>
       <li><strong>Qualifica e gradi (1–10)</strong>: Qualifica e grado (1–10) opzionali per utente ed etichette personalizzabili per lingua nella configurazione di sistema.</li>
       <li><strong>Routing dinamico avanzato</strong>: Supporta <strong>Responsabile di livello</strong>, <strong>Responsabile per grado</strong> e <strong>Responsabile di gruppo</strong> con deduplicazione automatica delle unità padre.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Controlli di sicurezza avanzati, Deleghe, Backup Restic e Client desktop</h2>
+
+    <h3>9.1 Spazio tag personale e blocco download a livello di tag</h3>
+    <ul>
+      <li><strong>Spazio personale</strong>: Ogni utente standard dispone di un tag radice privato fissato in alto (fino a 5 livelli, senza condivisione ACL). Inserire un documento condiviso senza tag nello spazio personale non lo nasconde dalla vista <em>Documenti senza tag</em> dei colleghi autorizzati.</li>
+      <li><strong>Blocco download per tag (<code>block_download</code>)</strong>: Amministratori e <code>tag_editor</code> possono bloccare i download sui tag pubblici (con ereditarietà fino a eventuale interruzione). Blocca download, ZIP ed esportazione PDF del documento per utenti non esenti, mantenendo anteprima, PDF del flusso e OnlyOffice in sola lettura.</li>
+    </ul>
+
+    <h3>9.2 Caricamento visitatori, OnlyOffice e confronto versioni</h3>
+    <ul>
+      <li><strong>Caricamento su link condivisi e modalità solo invio</strong>: I link di condivisione supportano scadenza, caricamento visitatori, limite dinamico di file e nome mittente. La modalità <em>Solo caricamento</em> nasconde file esistenti e commenti con rinomina automatica anti-conflitto.</li>
+      <li><strong>OnlyOffice e anteprima Office classico</strong>: Integra OnlyOffice per modifica collaborativa nel browser di Word, Excel, PowerPoint e PDF; gestori Java locali supportano anche <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> e il confronto versioni online (Diff).</li>
+    </ul>
+
+    <h3>9.3 Backup cifrato Restic, ripristino migrazione e aggiornamento</h3>
+    <ul>
+      <li><strong>Snapshot cifrati Restic</strong>: In <em>Impostazioni &gt; Backup e ripristino</em> esegue backup deduplicati di database e <code>storage/</code>, con ripristino, eliminazione snapshot e <code>prune</code> in modalità manutenzione (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Migrazione alla prima configurazione</strong>: La procedura guidata iniziale rileva automaticamente repository Restic esistenti per il ripristino completo con una sola password; in modalità manutenzione è disponibile l'aggiornamento binario Restic verificato con <code>SHA256SUMS</code>.</li>
+    </ul>
+
+    <h3>9.4 Delega doppia (<code>ALL</code> e <code>WORKFLOW</code>) e attivazione automatica</h3>
+    <ul>
+      <li><strong>Delega completa (<code>ALL</code>)</strong>: Fino a 10 delegati per utente con periodo opzionale e cambio account dalla barra superiore, bloccando impostazioni sensibili (password, 2FA, chiavi API) con revoca immediata.</li>
+      <li><strong>Delega per flussi specifici (<code>WORKFLOW</code>)</strong>: Limitata ai modelli selezionati senza cambio account. Le attività in sospeso compaiono direttamente nel <em>Centro flussi</em> del delegato senza creare ACL, con vista minima, ultima versione dei file e revoca istantanea dopo la firma.</li>
+      <li><strong>Passaggio automatico (<code>ACTIVATE_DELEGATION</code>)</strong>: Attiva automaticamente i delegati preconfigurati del richiedente dopo l'approvazione nell'intervallo di date approvato.</li>
+    </ul>
+
+    <h3>9.5 Client desktop nella barra di sistema (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Strumento JDK 21+ autonomo</strong>: Mostra nell'area di notifica Windows le approvazioni proprie e delegate (icona VBear animata), ricarica a caldo i collegamenti di <code>menu.txt</code> e supporta l'avvio automatico senza privilegi amministrativi.</li>
+      <li><strong>Allowlist CIDR intranet</strong>: Attivabile in <em>Impostazioni &gt; Configurazione di sistema</em> (verifica solo l'IP TCP reale, blocca reti globali e omette gli indirizzi email).</li>
     </ul>
   </div>
 

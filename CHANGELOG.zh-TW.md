@@ -6,7 +6,7 @@
 
 ---
 
-## [v4.0.0-SNAPSHOT]
+## [v4.0.0] - 2027-01-01
 
 ### 新增與優化 (Added & Improved)
 - **指定工作流程範圍之免切換職務代理（`ALL` vs `WORKFLOW`）、六道資安防外洩防線與大量流程多選優化（`dbupdate-074-0.sql`、`UserDelegation*.java`、`WorkflowDelegationService.java`、`RouteDao.java`、`BackupService.java`、`TokenBasedSecurityFilter.java`、`DelegationResource.java`、`RouteModelResource.java`、`RouteResource.java`、`DocumentResource.java`、`FileResource.java`、`delegation.ts`、`workflow.ts`、`document.ts`、`SettingsDelegationView.vue`、`SettingsUserEditView.vue`、`WorkflowManageView.vue`、`WorkflowCenterView.vue`、`DocumentView.vue`、`DocumentViewContent.vue`、`DocumentViewWorkflow.vue`、`DocumentReviewerCard.vue`、`WorkflowDetailDialog.vue`、`App.vue`、`UserDelegationDaoTest.java`、`TestDelegationResource.java`、`TestWorkflowScopedDelegation.java`、16 國語系）**：

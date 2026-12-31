@@ -300,12 +300,12 @@
           <td class="col-name">系统配置</td>
           <td>
             集中管理全站核心开关与参数：<br/>
-            2. 文件存储加密（首次启动一次性锁定加密或不加密，锁定后不可更改）<br/>
-            3. 重复文件名上传（允许／不允许同一账号上传同名文件）<br/>
-            4. 全局文件下载开关（控制普通用户是否可下载文件）<br/>
-            5. 静默替换文件开关、查看非所属组成员权限<br/>
-            6. 搜索引擎公开性（控制 <code>/robots.txt</code> 与 <code>X-Robots-Tag</code>）<br/>
-            7. OCR 与 AI Vision 文字识别设置、SMTP 邮件与网站基本设置
+            1. 文件存储加密（首次启动一次性锁定加密或不加密，锁定后不可更改）<br/>
+            2. 重复文件名上传（允许／不允许同一账号上传同名文件）<br/>
+            3. 全局文件下载开关（控制普通用户是否可下载文件）<br/>
+            4. 静默替换文件开关、查看非所属组成员权限<br/>
+            5. 搜索引擎公开性（控制 <code>/robots.txt</code> 与 <code>X-Robots-Tag</code>）<br/>
+            6. OCR 与 AI Vision 文字识别设置、SMTP 邮件与网站基本设置
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>群组组织层级（L0～L4）与多语言名称</strong>：群组可设为 <code>功能／角色群组</code>（权限／ACL 用）或 <code>L1 课／组</code> → <code>L2 部／部门</code> → <code>L3 处／事业部</code> → <code>L4 公司／总部</code>（父层级须严格高于子层级），并支持多语言显示名称（界面、搜索与导出 PDF 自动按语言显示）。</li>
       <li><strong>个人职称与 1～10 职等</strong>：管理员可在用户编辑页设置选填“职称”与“1～10 职等”，并可在“设置 → 系统配置 → 组织层级与职等名称”按语言自定义显示名称。</li>
       <li><strong>进阶动态审批与智能底层单位去重</strong>：流程设计器支持 <strong>组织层级主管（L1～L4）</strong>、<strong>达指定职等主管（1～10 职等）</strong> 与 <strong>指定群组之主管</strong>；若员工同时隶属子单位与上级单位，系统自动以最底层单位起算。</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. 高级安全管控、职务代理、Restic 备份与桌面工具</h2>
+
+    <h3>9.1 个人标签空间与标签级禁止下载硬锁</h3>
+    <ul>
+      <li><strong>个人标签空间</strong>：每位非访客账号自动拥有置顶且仅限本人访问的私人根标签，可向下创建多层子标签（总深 5 层），不开放共享给他人；将公司共享未贴标签文档收入个人空间时，不会影响其他有权限同事在“未贴标签的文档”中查看该文档。管理员可在“设置 &gt; 系统组态”开关此功能。</li>
+      <li><strong>标签级禁止下载（<code>block_download</code>）</strong>：管理员与 <code>tag_editor</code> 可在公共标签开启“禁止下载（含以下子标签）”硬锁（遇取消继承边界即止）。文档只要关联任一有效禁止下载标签，即使全局与单文档允许下载，非豁免角色仍无法下载、打包 ZIP 或导出文档 PDF（仍可在线预览与导出工作流审批单 PDF，且 OnlyOffice 锁定只读）；创建者、文件上传者、<code>ADMIN</code> 与 <code>tag_editor</code> 享有豁免权。</li>
+    </ul>
+
+    <h3>9.2 公开分享访客上传、OnlyOffice 在线共编与文件版本比对</h3>
+    <ul>
+      <li><strong>分享链接双向补件与仅收件箱模式</strong>：创建或编辑分享链接时可设置到期时间、允许访客上传补件、动态总文件数上限与要求填写上传者姓名；启用“仅收件模式”时访客仅见标题、说明与上传区，无法看到已有文件与评论，同名文件自动加序号防冲突并通知创建者。</li>
+      <li><strong>OnlyOffice 在线共编与旧版 Office 预览</strong>：接入 OnlyOffice Document Server 后可在浏览器在线编辑 Word、Excel、PowerPoint 与 PDF 并多人协作；离线时亦内置纯 Java 转换支持 <code>.doc</code>／<code>.xls</code>／<code>.ppt</code> 与新版 Office 预览及在线文件版本差异比对（Diff）。</li>
+    </ul>
+
+    <h3>9.3 Restic 加密完整备份、新机迁移还原与维护模式升级</h3>
+    <ul>
+      <li><strong>Restic 加密快照备份</strong>：在“设置 &gt; 备份与还原”一键对数据库与实体 <code>storage/</code> 执行加密去重快照备份，支持备注说明、检索分页与维护模式（<code>maintenance.mode=true</code>）下还原、删除快照与空间回收（<code>prune</code>）。</li>
+      <li><strong>新服务器初始化一键迁移还原</strong>：全新部署首次进入初始化向导时，如检测到已有 Restic 仓库，只需输入一次原密码选择快照即可整机还原，无需手动编辑配置文件；维护模式亦支持经 <code>SHA256SUMS</code> 校验的 Restic 可执行文件在线升级。</li>
+    </ul>
+
+    <h3>9.4 双模式职务代理（全业务／指定工作流）与自动启用节点</h3>
+    <ul>
+      <li><strong>全业务代理（<code>ALL</code>）</strong>：管理员（或开启自设权限后的本人）可为账号设置最多 10 位代理人及选填起止时间；代理人可从顶部导航栏一键切换代理身份处理业务，严格封锁密码／2FA／API Key 等高敏操作，停用或到期后立即撤销会话。</li>
+      <li><strong>指定工作流免切换代理（<code>WORKFLOW</code>）</strong>：仅授权 1 个以上指定流程模板，代理人无法切换账号，直接在自己的“工作流中心 &gt; 待我审批”看到标注 <code>[代理 被代理人]</code> 的待办并执行批准、退回、驳回或转派；全程不写入文档 ACL，仅开放最小审查信息与最新版附件，签完立即收回访问权限。</li>
+      <li><strong>流程自动启用代理（<code>ACTIVATE_DELEGATION</code>）</strong>：可在请假单等审批节点后配置系统自动节点，按表单日期区间自动启用发起人预设代理人并记录审计日志。</li>
+    </ul>
+
+    <h3>9.5 桌面系统托盘待审批小工具（<code>vbear-tray.jar</code>）</h3>
+    <ul>
+      <li><strong>免安装桌面实时提醒</strong>：随系统提供纯 JDK 21+ 零依赖工具 <code>vbear-tray.jar</code>，常驻 Windows 右下角托盘（无待办为静止 V 熊、有待办切换正面招手动画），悬停显示本人与代理待办件数，支持编辑同目录 <code>menu.txt</code> 热重载自定义右键快捷链接与开机自启。</li>
+      <li><strong>内网白名单安全管控</strong>：管理员可在“设置 &gt; 系统组态”选择性开启受信任内网 CIDR 白名单供托盘免登录查询待办件数（仅校验真实 TCP 来源 IP、禁止全网开放并自动省略邮箱）。</li>
     </ul>
   </div>
 
