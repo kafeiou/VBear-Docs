@@ -62,6 +62,18 @@ public class TestInitialSetupResource extends BaseJerseyTest {
             }
         }
 
+        // 1b. Validate localized default site names across all 16 locales
+        Assert.assertEquals("V熊厲害文管系統", BuiltInWorkflowTemplateLoader.toDefaultSiteName("zh_TW"));
+        Assert.assertEquals("V熊厉害文档系统", BuiltInWorkflowTemplateLoader.toDefaultSiteName("zh_CN"));
+        Assert.assertEquals("VBear 文書管理", BuiltInWorkflowTemplateLoader.toDefaultSiteName("ja"));
+        Assert.assertEquals("VBear Docs", BuiltInWorkflowTemplateLoader.toDefaultSiteName("en"));
+        Assert.assertEquals("VBear Docs", BuiltInWorkflowTemplateLoader.toDefaultSiteName("vi"));
+        for (String locale : BuiltInWorkflowTemplateLoader.LOCALE_TO_DOC_LANG.keySet()) {
+            String defName = BuiltInWorkflowTemplateLoader.toDefaultSiteName(locale);
+            Assert.assertNotNull(defName);
+            Assert.assertTrue("Default site name length out of bounds for " + locale, defName.length() >= 3 && defName.length() <= 30);
+        }
+
         String adminToken = adminToken();
         clientUtil.createUser("setup_user");
         String userToken = clientUtil.login("setup_user");
@@ -78,16 +90,26 @@ public class TestInitialSetupResource extends BaseJerseyTest {
                 .post(Entity.form(new Form().param("locale", "xx_INVALID").param("file_encrypt", "false")));
         Assert.assertEquals(400, badLocaleResp.getStatus());
 
-        // 4. Valid initial setup (zh_TW + unencrypted)
+        // 4. Valid initial setup (zh_TW + unencrypted -> auto-sets localized default site name)
         Response okResp = target().path("/app/initial_setup").request()
                 .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
                 .post(Entity.form(new Form().param("locale", "zh_TW").param("file_encrypt", "false")));
         Assert.assertEquals(200, okResp.getStatus());
         JsonObject okJson = okResp.readEntity(JsonObject.class);
         Assert.assertEquals("chi_tra", okJson.getString("default_language"));
+        Assert.assertEquals("V熊厲害文管系統", okJson.getString("site_name"));
         Assert.assertTrue(okJson.getBoolean("file_encrypt_locked"));
         Assert.assertFalse(okJson.getBoolean("initial_setup_required"));
         Assert.assertEquals(3, okJson.getInt("imported_workflows"));
+
+        // Verify /api/theme and SMTP_FROM_NAME reflect localized site_name
+        JsonObject themeJson = target().path("/theme").request()
+                .get(JsonObject.class);
+        Assert.assertEquals("V熊厲害文管系統", themeJson.getString("name"));
+        JsonObject smtpJson = target().path("/app/config_smtp").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .get(JsonObject.class);
+        Assert.assertEquals("V熊厲害文管系統", smtpJson.getString("from_name"));
 
         // Verify /api/app reflects locked state and default_language=chi_tra
         JsonObject appJson = target().path("/app").request()

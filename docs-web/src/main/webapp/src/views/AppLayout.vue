@@ -224,13 +224,16 @@ function goToNotificationsCenter() {
   void router.push('/notifications')
 }
 
-const isDefaultBrand = computed(
-  () =>
-    themeStore.appName === 'VBear'
-    || themeStore.appName === 'VBear-Docs'
-    || themeStore.appName === 'FormosaBearV'
-    || themeStore.appName === 'FormosaBear',
-)
+const brandBadgeDisplay = computed<{ suffix: string } | null>(() => {
+  const name = (themeStore.appName || '').trim()
+  if (name === 'VBear' || name === 'FormosaBearV' || name === 'FormosaBear') {
+    return { suffix: 'Bear' }
+  }
+  if (/^V(?:Bear(?:\s|-|$)|熊)/.test(name)) {
+    return { suffix: name.slice(1) }
+  }
+  return null
+})
 
 const impersonatorDisplay = computed(() => {
   const imp = authStore.user.impersonator
@@ -432,8 +435,8 @@ async function handleRevertImpersonation() {
       <div class="nav-left">
         <RouterLink to="/tagadmin" class="nav-brand" data-testid="nav-brand">
           <img :src="'api/theme/image/logo?v=4.0.0'" alt="Logo" class="nav-logo" />
-          <span v-if="isDefaultBrand" class="nav-brand-wordmark">
-            <span class="brand-v-badge">V</span><span class="brand-bear">Bear</span>
+          <span v-if="brandBadgeDisplay" class="nav-brand-wordmark">
+            <span class="brand-v-badge">V</span><span class="brand-bear">{{ brandBadgeDisplay.suffix }}</span>
           </span>
           <span v-else class="nav-brand-custom">{{ themeStore.appName }}</span>
         </RouterLink>
@@ -922,14 +925,18 @@ async function handleRevertImpersonation() {
 }
 
 .nav-brand-wordmark {
-  font-size: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.08rem;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .nav-brand-custom {
-  font-size: 1.05rem;
+  font-size: 1.04rem;
   font-weight: 700;
   color: var(--fbv-text-muted);
+  white-space: nowrap;
 }
 
 .nav-item {
@@ -1010,6 +1017,27 @@ async function handleRevertImpersonation() {
   width: 100%;
   max-width: none;
   margin: 0 auto;
+}
+
+@media (max-width: 1420px) {
+  .app-navbar {
+    padding: 0 12px;
+    gap: 6px;
+  }
+
+  .nav-brand {
+    margin-right: 6px;
+  }
+
+  .nav-brand-wordmark,
+  .nav-brand-custom {
+    font-size: 0.98rem;
+  }
+
+  .nav-item {
+    padding: 6px 8px;
+    font-size: 0.87rem;
+  }
 }
 
 @media (max-width: 1024px) {
