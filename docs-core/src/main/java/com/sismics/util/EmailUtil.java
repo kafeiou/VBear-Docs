@@ -132,7 +132,8 @@ public class EmailUtil {
         if (Strings.isNullOrEmpty(fromName)) {
             fromName = "VBear";
         }
-        email.setFrom(fromAddress, fromName);
+        email.setCharset(StandardCharsets.UTF_8.name());
+        email.setFrom(fromAddress, fromName, StandardCharsets.UTF_8.name());
     }
 
     /**

@@ -845,7 +845,7 @@ public class AppResource extends BaseResource {
         ValidationUtil.validateRequired(locale, "locale");
 
         if (!com.sismics.docs.core.util.BuiltInWorkflowTemplateLoader.isSupportedLocale(locale)) {
-            throw new ClientException("ValidationError", "Unsupported locale: " + locale);
+            throw new ClientException("ValidationError", "Unsupported locale");
         }
         if (ConfigUtil.isFileEncryptLocked()) {
             throw new ClientException("FileEncryptLocked", "Initial setup has already been completed and cannot be modified.");
@@ -853,9 +853,13 @@ public class AppResource extends BaseResource {
 
         String normLocale = com.sismics.docs.core.util.BuiltInWorkflowTemplateLoader.normalizeLocale(locale);
         String docLang = com.sismics.docs.core.util.BuiltInWorkflowTemplateLoader.toDocumentLanguage(normLocale);
+        String resolvedSiteName = com.sismics.docs.core.util.BuiltInWorkflowTemplateLoader.toDefaultSiteName(normLocale);
 
         ConfigUtil.lockFileEncrypt(fileEncrypt);
-        new ConfigDao().update(ConfigType.DEFAULT_LANGUAGE, docLang);
+        ConfigDao configDao = new ConfigDao();
+        configDao.update(ConfigType.DEFAULT_LANGUAGE, docLang);
+        updateThemeSiteName(configDao, resolvedSiteName);
+        updateDefaultSmtpFromName(configDao, resolvedSiteName);
 
         com.sismics.docs.core.util.plugin.PluginSeedService.seedBundledPlugins();
         com.sismics.docs.core.util.ManualSeedService.seedBundledManuals();
@@ -872,8 +876,42 @@ public class AppResource extends BaseResource {
                 .add("initial_setup_required", false)
                 .add("locale", normLocale)
                 .add("default_language", docLang)
+                .add("site_name", resolvedSiteName)
                 .add("imported_workflows", imported);
         return Response.ok().entity(response.build()).build();
+    }
+
+    private void updateThemeSiteName(ConfigDao configDao, String siteName) {
+        JsonObjectBuilder themeJson = Json.createObjectBuilder();
+        Config existingTheme = configDao.getById(ConfigType.THEME);
+        if (existingTheme != null && !Strings.isNullOrEmpty(existingTheme.getValue())) {
+            try (JsonReader reader = Json.createReader(new StringReader(existingTheme.getValue()))) {
+                JsonObject current = reader.readObject();
+                for (Map.Entry<String, JsonValue> entry : current.entrySet()) {
+                    if (!"name".equals(entry.getKey())) {
+                        themeJson.add(entry.getKey(), entry.getValue());
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Error reading existing theme config during initial setup, resetting JSON object", e);
+            }
+        }
+        themeJson.add("name", siteName);
+        configDao.update(ConfigType.THEME, themeJson.build().toString());
+    }
+
+    private void updateDefaultSmtpFromName(ConfigDao configDao, String siteName) {
+        Config existingFromName = configDao.getById(ConfigType.SMTP_FROM_NAME);
+        String current = existingFromName == null || existingFromName.getValue() == null
+                ? ""
+                : existingFromName.getValue().trim();
+        if (current.isEmpty()
+                || "VBear".equals(current)
+                || "Teedy".equals(current)
+                || "FormosaBear".equals(current)
+                || "FormosaBearV".equals(current)) {
+            configDao.update(ConfigType.SMTP_FROM_NAME, siteName);
+        }
     }
 
     /**

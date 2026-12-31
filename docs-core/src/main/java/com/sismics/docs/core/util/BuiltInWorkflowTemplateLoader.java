@@ -90,8 +90,30 @@ public final class BuiltInWorkflowTemplateLoader {
         return "en";
     }
 
+    public static final String DEFAULT_SITE_NAME_ZH_TW = "V熊厲害文管系統";
+    public static final String DEFAULT_SITE_NAME_ZH_CN = "V熊厉害文档系统";
+    public static final String DEFAULT_SITE_NAME_JA = "VBear 文書管理";
+    public static final String DEFAULT_SITE_NAME_OTHER = "VBear Docs";
+
     public static String toDocumentLanguage(String locale) {
         return LOCALE_TO_DOC_LANG.getOrDefault(normalizeLocale(locale), "eng");
+    }
+
+    /**
+     * Returns the default localized site name for the given UI locale.
+     */
+    public static String toDefaultSiteName(String locale) {
+        String norm = normalizeLocale(locale);
+        if ("zh_TW".equals(norm)) {
+            return DEFAULT_SITE_NAME_ZH_TW;
+        }
+        if ("zh_CN".equals(norm)) {
+            return DEFAULT_SITE_NAME_ZH_CN;
+        }
+        if ("ja".equals(norm)) {
+            return DEFAULT_SITE_NAME_JA;
+        }
+        return DEFAULT_SITE_NAME_OTHER;
     }
 
     private static String sanitizeLocaleForTemplatePath(String locale) {

@@ -29,6 +29,7 @@ import {
 import { extractApiError } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
 import { formatDateTime, formatFileSize } from '@/utils/format'
 
 const props = defineProps<{
@@ -43,6 +44,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 
 // Mode: fresh install vs Restic migration restore
 const setupMode = ref<'fresh' | 'migration'>('fresh')
@@ -213,7 +215,7 @@ async function onSubmitFresh() {
   try {
     await submitInitialSetup(selectedLocale.value, fileEncrypt.value)
     await setLocale(selectedLocale.value, true)
-    await appStore.refresh()
+    await Promise.all([appStore.refresh(), themeStore.loadBranding()])
     emit('completed')
   } catch (err) {
     errorMsg.value = extractApiError(err).message
