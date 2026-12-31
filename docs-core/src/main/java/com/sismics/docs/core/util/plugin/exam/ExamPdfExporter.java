@@ -49,7 +49,8 @@ public class ExamPdfExporter {
             "correct", "incorrect", "true_opt", "false_opt",
             "summary_title", "date_range", "exam_filter", "all_exams",
             "exported_by", "exported_at", "total_attempts", "avg_score", "max_score", "min_score",
-            "col_code_ver", "col_title", "col_owner", "col_examinee", "col_score", "col_time", "no_records"
+            "col_code_ver", "col_title", "col_owner", "col_examinee", "col_score", "col_time", "no_records",
+            "all_dates", "filter_criteria", "full_score", "status_enabled", "status_disabled", "status_voided"
     };
 
     private static Map<String, String> buildLabelMap(String... values) {
@@ -69,7 +70,8 @@ public class ExamPdfExporter {
                     "Online Exam Score Summary Report", "Date Range", "Exam Filter", "All Exams",
                     "Exported By", "Exported At", "Total Attempts", "Average Score", "Highest Score", "Lowest Score",
                     "Code / Version", "Exam Title", "Author / Group", "Examinee", "Score / Max", "Submitted Time",
-                    "No exam score records found in this date range.")),
+                    "No exam score records found in this date range.",
+                    "All Dates", "Filter Criteria", "Full Score (100%)", "Enabled", "Disabled", "Voided")),
             Map.entry("zh_TW", buildLabelMap(
                     "考卷代號", "版號", "空白考卷", "姓名：_______________________", "日期：_______________________",
                     "分數", "應試人員", "應試時間", "出題來源",
@@ -78,7 +80,8 @@ public class ExamPdfExporter {
                     "線上考試成績總覽彙總表", "統計區間", "考卷篩選", "全部考卷",
                     "匯出人員", "匯出時間", "總應試人次", "平均分數", "最高分數", "最低分數",
                     "代號 / 版號", "考卷名稱", "出題老師 / 科別", "應試人員", "分數 / 滿分", "交卷時間",
-                    "此時間區間內無符合條件之成績紀錄。")),
+                    "此時間區間內無符合條件之成績紀錄。",
+                    "全部日期", "篩選條件", "滿分 (100%)", "啟用中", "已停用", "已作廢")),
             Map.entry("zh_CN", buildLabelMap(
                     "考卷代号", "版号", "空白考卷", "姓名：_______________________", "日期：_______________________",
                     "分数", "应试人员", "应试时间", "出题来源",
@@ -87,7 +90,8 @@ public class ExamPdfExporter {
                     "在线考试成绩总览汇总表", "统计区间", "考卷筛选", "全部考卷",
                     "导出人员", "导出时间", "总应试人次", "平均分数", "最高分数", "最低分数",
                     "代号 / 版号", "考卷名称", "出题老师 / 科别", "应试人员", "分数 / 满分", "交卷时间",
-                    "此时间区间内无符合条件的成绩记录。")),
+                    "此时间区间内无符合条件的成绩记录。",
+                    "全部日期", "筛选条件", "满分 (100%)", "启用中", "已停用", "已作废")),
             Map.entry("ja", buildLabelMap(
                     "試験コード", "版番", "白紙試験問題", "氏名：_______________________", "日付：_______________________",
                     "得点", "受験者", "受験日時", "作成者",
@@ -96,7 +100,8 @@ public class ExamPdfExporter {
                     "オンライン試験 成績集計レポート", "集計期間", "試験フィルタ", "すべての試験",
                     "出力者", "出力日時", "総受験回数", "平均点", "最高点", "最低点",
                     "コード / 版", "試験名", "作成者 / グループ", "受験者", "得点 / 満点", "提出日時",
-                    "指定期間内に該当する成績記録はありません。")),
+                    "指定期間内に該当する成績記録はありません。",
+                    "全期間", "絞込条件", "満点 (100%)", "有効", "無効", "廃止")),
             Map.entry("vi", buildLabelMap(
                     "Mã đề thi", "Phiên bản", "Đề thi trống", "Họ tên: _____________________", "Ngày: _______________________",
                     "Điểm số", "Thí sinh", "Thời gian thi", "Nguồn đề",
@@ -105,7 +110,8 @@ public class ExamPdfExporter {
                     "Báo cáo Tổng hợp Điểm Thi Trực tuyến", "Khoảng thời gian", "Bộ lọc đề thi", "Tất cả đề thi",
                     "Người xuất", "Thời gian xuất", "Tổng lượt thi", "Điểm trung bình", "Điểm cao nhất", "Điểm thấp nhất",
                     "Mã / Phiên bản", "Tên đề thi", "Giáo viên / Nhóm", "Thí sinh", "Điểm / Tối đa", "Thời gian nộp",
-                    "Không có bản ghi điểm nào trong khoảng thời gian này.")),
+                    "Không có bản ghi điểm nào trong khoảng thời gian này.",
+                    "Tất cả ngày", "Điều kiện lọc", "Điểm tối đa (100%)", "Đang bật", "Đã tắt", "Đã hủy")),
             Map.entry("de", buildLabelMap(
                     "Prüfungscode", "Version", "Leerer Prüfungsbogen", "Name: _______________________", "Datum: ______________________",
                     "Punktzahl", "Prüfling", "Prüfungszeit", "Autor",
@@ -114,7 +120,8 @@ public class ExamPdfExporter {
                     "Online-Prüfung Ergebnisübersicht", "Zeitraum", "Prüfungsfilter", "Alle Prüfungen",
                     "Exportiert von", "Exportiert am", "Teilnahmen gesamt", "Durchschnitt", "Höchstpunktzahl", "Mindestpunktzahl",
                     "Code / Version", "Prüfungstitel", "Autor / Gruppe", "Prüfling", "Punkte / Max", "Abgabezeit",
-                    "Keine Prüfungsergebnisse in diesem Zeitraum gefunden.")),
+                    "Keine Prüfungsergebnisse in diesem Zeitraum gefunden.",
+                    "Alle Daten", "Filterkriterien", "Volle Punktzahl (100%)", "Aktiv", "Deaktiviert", "Ungültig")),
             Map.entry("fr", buildLabelMap(
                     "Code d'examen", "Version", "Sujet d'examen vierge", "Nom : _______________________", "Date : ______________________",
                     "Score", "Candidat", "Date de passage", "Auteur",
@@ -123,7 +130,8 @@ public class ExamPdfExporter {
                     "Rapport récapitulatif des notes d'examen", "Période", "Filtre d'examen", "Tous les examens",
                     "Exporté par", "Exporté le", "Total des passages", "Score moyen", "Score max", "Score min",
                     "Code / Version", "Titre de l'examen", "Auteur / Groupe", "Candidat", "Score / Max", "Heure d'envoi",
-                    "Aucun résultat d'examen trouvé pour cette période.")),
+                    "Aucun résultat d'examen trouvé pour cette période.",
+                    "Toutes les dates", "Critères de filtre", "Score parfait (100%)", "Activé", "Désactivé", "Annulé")),
             Map.entry("es", buildLabelMap(
                     "Código de examen", "Versión", "Examen en blanco", "Nombre: _____________________", "Fecha: ______________________",
                     "Puntuación", "Examinado", "Fecha de examen", "Autor",
@@ -132,7 +140,8 @@ public class ExamPdfExporter {
                     "Informe resumido de calificaciones de examen", "Rango de fechas", "Filtro de examen", "Todos los exámenes",
                     "Exportado por", "Exportado el", "Total de intentos", "Promedio", "Nota máxima", "Nota mínima",
                     "Código / Versión", "Título del examen", "Autor / Grupo", "Examinado", "Puntos / Máx", "Hora de entrega",
-                    "No se encontraron registros de calificaciones en este rango de fechas.")),
+                    "No se encontraron registros de calificaciones en este rango de fechas.",
+                    "Todas las fechas", "Criterios de filtro", "Puntuación máxima (100%)", "Habilitado", "Deshabilitado", "Anulado")),
             Map.entry("pt", buildLabelMap(
                     "Código do exame", "Versão", "Exame em branco", "Nome: _______________________", "Data: _______________________",
                     "Pontuação", "Examinando", "Data do exame", "Autor",
@@ -141,7 +150,8 @@ public class ExamPdfExporter {
                     "Relatório Resumo de Classificações de Exame", "Período", "Filtro de exame", "Todos os exames",
                     "Exportado por", "Exportado em", "Total de provas", "Média", "Nota máxima", "Nota mínima",
                     "Código / Versão", "Título do exame", "Autor / Grupo", "Examinando", "Pontos / Máx", "Hora de submissão",
-                    "Não foram encontrados registos de classificações neste período.")),
+                    "Não foram encontrados registos de classificações neste período.",
+                    "Todas as datas", "Critérios de filtro", "Pontuação máxima (100%)", "Ativo", "Desativado", "Anulado")),
             Map.entry("pt_BR", buildLabelMap(
                     "Código da prova", "Versão", "Prova em branco", "Nome: _______________________", "Data: _______________________",
                     "Pontuação", "Candidato", "Data da prova", "Autor",
@@ -150,7 +160,8 @@ public class ExamPdfExporter {
                     "Relatório Resumo de Notas da Prova Online", "Período", "Filtro de prova", "Todas as provas",
                     "Exportado por", "Exportado em", "Total de tentativas", "Média", "Nota máxima", "Nota mínima",
                     "Código / Versão", "Título da prova", "Autor / Grupo", "Candidato", "Nota / Máx", "Horário de envio",
-                    "Nenhum registro de nota encontrado neste período.")),
+                    "Nenhum registro de nota encontrado neste período.",
+                    "Todas as datas", "Critérios de filtro", "Nota máxima (100%)", "Ativada", "Desativada", "Anulada")),
             Map.entry("it", buildLabelMap(
                     "Codice esame", "Versione", "Prova d'esame in bianco", "Nome: _______________________", "Data: _______________________",
                     "Punteggio", "Esaminando", "Data esame", "Autore",
@@ -159,7 +170,8 @@ public class ExamPdfExporter {
                     "Riepilogo dei punteggi degli esami online", "Intervallo date", "Filtro esame", "Tutti gli esami",
                     "Esportato da", "Esportato il", "Totale prove", "Punteggio medio", "Punteggio max", "Punteggio min",
                     "Codice / Versione", "Titolo esame", "Autore / Gruppo", "Esaminando", "Punti / Max", "Data invio",
-                    "Nessun risultato trovato nell'intervallo di date selezionato.")),
+                    "Nessun risultato trovato nell'intervallo di date selezionato.",
+                    "Tutte le date", "Criteri di filtro", "Punteggio pieno (100%)", "Attivo", "Disattivato", "Annullato")),
             Map.entry("pl", buildLabelMap(
                     "Kod egzaminu", "Wersja", "Pusty arkusz egzaminacyjny", "Imię i nazwisko: ____________", "Data: _______________________",
                     "Wynik", "Zdający", "Czas egzaminu", "Autor",
@@ -168,7 +180,8 @@ public class ExamPdfExporter {
                     "Raport zbiorczy wyników egzaminów online", "Zakres dat", "Filtr egzaminu", "Wszystkie egzaminy",
                     "Wyeksportowano przez", "Data eksportu", "Liczba podejść", "Średni wynik", "Najwyższy wynik", "Najniższy wynik",
                     "Kod / Wersja", "Tytuł egzaminu", "Autor / Grupa", "Zdający", "Wynik / Maks.", "Czas przesłania",
-                    "Brak wyników egzaminów w wybranym zakresie dat.")),
+                    "Brak wyników egzaminów w wybranym zakresie dat.",
+                    "Wszystkie daty", "Kryteria filtrowania", "Maks. wynik (100%)", "Aktywny", "Wyłączony", "Unieważniony")),
             Map.entry("ru", buildLabelMap(
                     "Код экзамена", "Версия", "Чистый бланк экзамена", "ФИО: ________________________", "Дата: _______________________",
                     "Баллы", "Экзаменуемый", "Время экзамена", "Автор",
@@ -177,7 +190,8 @@ public class ExamPdfExporter {
                     "Сводный отчет по результатам онлайн-экзаменов", "Период", "Фильтр экзамена", "Все экзамены",
                     "Экспортировал", "Дата экспорта", "Всего попыток", "Средний балл", "Макс. балл", "Мин. балл",
                     "Код / Версия", "Название экзамена", "Автор / Группа", "Экзаменуемый", "Баллы / Макс.", "Время сдачи",
-                    "За выбранный период записей о результатах не найдено.")),
+                    "За выбранный период записей о результатах не найдено.",
+                    "Все даты", "Критерии фильтра", "Макс. балл (100%)", "Активен", "Отключён", "Аннулирован")),
             Map.entry("el", buildLabelMap(
                     "Κωδικός εξέτασης", "Έκδοση", "Κενό φύλλο εξέτασης", "Ονοματεπώνυμο: ______________", "Ημερομηνία: _________________",
                     "Βαθμολογία", "Εξεταζόμενος", "Ώρα εξέτασης", "Συντάκτης",
@@ -186,7 +200,8 @@ public class ExamPdfExporter {
                     "Συγκεντρωτική Αναφορά Βαθμολογιών Εξέτασης", "Περίοδος", "Φίλτρο εξέτασης", "Όλες οι εξετάσεις",
                     "Εξαγωγή από", "Ημερομηνία εξαγωγής", "Σύνολο προσπαθειών", "Μέσος όρος", "Μέγιστη βαθμολογία", "Ελάχιστη βαθμολογία",
                     "Κωδικός / Έκδοση", "Τίτλος εξέτασης", "Συντάκτης / Ομάδα", "Εξεταζόμενος", "Βαθμός / Μέγ.", "Ώρα υποβολής",
-                    "Δεν βρέθηκαν εγγραφές βαθμολογίας σε αυτό το διάστημα.")),
+                    "Δεν βρέθηκαν εγγραφές βαθμολογίας σε αυτό το διάστημα.",
+                    "Όλες οι ημερομηνίες", "Κριτήρια φίλτρου", "Άριστα (100%)", "Ενεργό", "Ανενεργό", "Ακυρωμένο")),
             Map.entry("sq_AL", buildLabelMap(
                     "Kodi i provimit", "Versioni", "Fletë provimi e zbrazët", "Emri: _______________________", "Data: _______________________",
                     "Pikët", "Kandidati", "Koha e provimit", "Autori",
@@ -195,7 +210,8 @@ public class ExamPdfExporter {
                     "Raporti Përmbledhës i Rezultateve të Provimit", "Periudha", "Filtri i provimit", "Të gjitha provimet",
                     "Eksportuar nga", "Eksportuar më", "Gjithsej tentativa", "Mesatarja", "Rezultati maksimal", "Rezultati minimal",
                     "Kodi / Versioni", "Titulli i provimit", "Autori / Grupi", "Kandidati", "Pikët / Maks", "Koha e dorëzimit",
-                    "Nuk u gjetën rezultate provimi në këtë periudhë.")),
+                    "Nuk u gjetën rezultate provimi në këtë periudhë.",
+                    "Të gjitha datat", "Kriteret e filtrit", "Pikë maksimale (100%)", "Aktiv", "Çaktivizuar", "I pavlefshëm")),
             Map.entry("sr", buildLabelMap(
                     "Шифра испита", "Верзија", "Празан испитни лист", "Име и презиме: ______________", "Датум: ______________________",
                     "Бодови", "Кандидат", "Време испита", "Аутор",
@@ -204,8 +220,13 @@ public class ExamPdfExporter {
                     "Збирни извештај о резултатима онлајн испита", "Период", "Филтер испита", "Сви испити",
                     "Извезао", "Време извоза", "Укупно покушаја", "Просечан број бодова", "Највише бодова", "Најмање бодова",
                     "Шифра / Верзија", "Назив испита", "Аутор / Група", "Кандидат", "Бодови / Макс.", "Време предаје",
-                    "Нема пронађених резултата испита у овом периоду."))
+                    "Нема пронађених резултата испита у овом периоду.",
+                    "Сви датуми", "Критеријуми филтера", "Максималан број бодова (100%)", "Активан", "Онемогућен", "Поништен"))
     );
+
+    public static String getLocalizedLabel(String lang, String key) {
+        return msg(lang, key);
+    }
 
     private static String msg(String lang, String key) {
         Map<String, String> enMap = PDF_LABELS_I18N.get("en");
@@ -472,6 +493,11 @@ public class ExamPdfExporter {
 
     public static byte[] exportSummaryPdf(List<JsonObject> attempts, String fromDate, String toDate,
                                           String exportedBy, String examFilterLabel, String lang) throws Exception {
+        return exportSummaryPdf(attempts, fromDate, toDate, exportedBy, examFilterLabel, null, lang);
+    }
+
+    public static byte[] exportSummaryPdf(List<JsonObject> attempts, String fromDate, String toDate,
+                                          String exportedBy, String examFilterLabel, String extraFilterLabel, String lang) throws Exception {
         IFontProvider fontProvider = PdfUtil.getFontProvider();
         Font titleFont = fontProvider.getFont(PdfUtil.BUNDLED_CJK_FONT_FAMILY, BaseFont.IDENTITY_H, 16f, Font.BOLD, new Color(25, 35, 55));
         Font metaFont = fontProvider.getFont(PdfUtil.BUNDLED_CJK_FONT_FAMILY, BaseFont.IDENTITY_H, 9.5f, Font.NORMAL, new Color(75, 85, 100));
@@ -489,13 +515,33 @@ public class ExamPdfExporter {
         title.setSpacingAfter(6f);
         doc.add(title);
 
+        String cleanFrom = Strings.nullToEmpty(fromDate).trim();
+        String cleanTo = Strings.nullToEmpty(toDate).trim();
+        String dateRangeDisplay;
+        if (cleanFrom.isEmpty() && cleanTo.isEmpty()) {
+            dateRangeDisplay = msg(lang, "all_dates");
+        } else if (cleanTo.isEmpty()) {
+            dateRangeDisplay = cleanFrom + " ~";
+        } else if (cleanFrom.isEmpty()) {
+            dateRangeDisplay = "~ " + cleanTo;
+        } else {
+            dateRangeDisplay = cleanFrom + " ~ " + cleanTo;
+        }
+
         PdfPTable metaTable = new PdfPTable(2);
         metaTable.setWidthPercentage(100);
         metaTable.setSpacingAfter(10f);
-        addMetaCell(metaTable, msg(lang, "date_range") + ": " + fromDate + " ~ " + toDate, metaFont);
+        addMetaCell(metaTable, msg(lang, "date_range") + ": " + dateRangeDisplay, metaFont);
         addMetaCell(metaTable, msg(lang, "exam_filter") + ": " + (Strings.isNullOrEmpty(examFilterLabel) ? msg(lang, "all_exams") : examFilterLabel), metaFont);
         addMetaCell(metaTable, msg(lang, "exported_by") + ": " + exportedBy, metaFont);
         addMetaCell(metaTable, msg(lang, "exported_at") + ": " + new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ENGLISH).format(new Date()), metaFont);
+        if (!Strings.isNullOrEmpty(extraFilterLabel)) {
+            PdfPCell filterCell = new PdfPCell(new Phrase(msg(lang, "filter_criteria") + ": " + extraFilterLabel, metaFont));
+            filterCell.setColspan(2);
+            filterCell.setBorder(Rectangle.NO_BORDER);
+            filterCell.setPaddingBottom(4f);
+            metaTable.addCell(filterCell);
+        }
         doc.add(metaTable);
 
         int count = attempts.size();

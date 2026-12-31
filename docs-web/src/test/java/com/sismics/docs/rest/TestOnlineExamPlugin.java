@@ -508,6 +508,80 @@ public class TestOnlineExamPlugin extends BaseJerseyTest {
             Assert.assertFalse(text.contains("exam_bob"));
         }
 
+        // 5b. Blank date range & score/status/owner/keyword filters on export_summary_pdf + guardrails
+        byte[] mgrSummaryAllDatesZh = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("lang", "zh_TW")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get(byte[].class);
+        try (PDDocument doc = PDDocument.load(mgrSummaryAllDatesZh)) {
+            String text = new PDFTextStripper().getText(doc);
+            Assert.assertTrue(text.contains("全部日期"));
+            Assert.assertTrue(text.contains("SEC-101"));
+            Assert.assertTrue(text.contains("LAW-201"));
+        }
+
+        // Min score >= 80 keeps Bob (100) and excludes Alice (66.67)
+        byte[] mgrSummaryMin80 = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("minScore", "80").queryParam("lang", "en")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get(byte[].class);
+        try (PDDocument doc = PDDocument.load(mgrSummaryMin80)) {
+            String text = new PDFTextStripper().getText(doc);
+            Assert.assertTrue(text.contains("All Dates"));
+            Assert.assertTrue(text.contains("exam_bob"));
+            Assert.assertFalse(text.contains("exam_alice"));
+        }
+
+        // Full score preset (100%) keeps Bob (100/100) and excludes Alice (66.67/100)
+        byte[] mgrSummaryFull = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("scorePreset", "full").queryParam("lang", "zh_TW")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get(byte[].class);
+        try (PDDocument doc = PDDocument.load(mgrSummaryFull)) {
+            String text = new PDFTextStripper().getText(doc);
+            Assert.assertTrue(text.contains("滿分 (100%)"));
+            Assert.assertTrue(text.contains("exam_bob"));
+            Assert.assertFalse(text.contains("exam_alice"));
+        }
+
+        // Max score <= 70 + keyword filter keeps Alice (66.67) and excludes Bob (100)
+        byte[] mgrSummaryMax70 = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("maxScore", "70").queryParam("q", "SEC-101").queryParam("examStatus", "enabled").queryParam("lang", "en")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get(byte[].class);
+        try (PDDocument doc = PDDocument.load(mgrSummaryMax70)) {
+            String text = new PDFTextStripper().getText(doc);
+            Assert.assertTrue(text.contains("exam_alice"));
+            Assert.assertFalse(text.contains("exam_bob"));
+        }
+
+        // Validation guardrails: from > to, minScore > maxScore, non-numeric score, invalid preset/status -> 400
+        Response badDateRange = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("from", today).queryParam("to", monthAgo)
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get();
+        Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badDateRange.getStatus());
+
+        Response badScoreRange = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("minScore", "90").queryParam("maxScore", "60")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get();
+        Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badScoreRange.getStatus());
+
+        Response badScoreNum = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("minScore", "notanumber")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get();
+        Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badScoreNum.getStatus());
+
+        Response badPreset = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("scorePreset", "invalid")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get();
+        Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badPreset.getStatus());
+
+        Response badExamStatus = target().path("/plugin/online-exam/action/export_summary_pdf")
+                .queryParam("examStatus", "invalid")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, mgrToken).get();
+        Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), badExamStatus.getStatus());
+
+        // Attempts list includes enriched exam_status field
+        JsonObject aliceAttemptsBeforeDel = target().path("/plugin/online-exam/action/attempts")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, aliceToken).get(JsonObject.class);
+        Assert.assertEquals("enabled", aliceAttemptsBeforeDel.getJsonArray("attempts").getJsonObject(0).getString("exam_status"));
+
         // Blank exam PDF should be an interactive AcroForm PDF without "空白考卷" header label
         byte[] blankExamZh = target().path("/plugin/online-exam/action/export_blank_pdf")
                 .queryParam("examId", exam1Id).queryParam("lang", "zh_TW")
