@@ -114,7 +114,17 @@ public class TestPluginResource extends BaseJerseyTest {
                 .delete();
         Assert.assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), delTagBlocked.getStatus());
 
-        // Normal user sees enabled plugin and secret fields in T_PLUGIN_DATA are masked
+        // Outsider user not in ExamStudents does not see group-gated online-exam plugin
+        JsonObject outsiderEnabledList = target().path("/plugin/enabled").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
+                .get(JsonObject.class);
+        Assert.assertEquals(0, outsiderEnabledList.getJsonArray("plugins").size());
+
+        // Add normal user to ExamStudents -> now sees enabled plugin and secret fields in T_PLUGIN_DATA are masked
+        target().path("/group/ExamStudents").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken)
+                .put(Entity.form(new Form().param("username", "plugin_user1")), JsonObject.class);
+
         JsonObject enabledList = target().path("/plugin/enabled").request()
                 .cookie(TokenBasedSecurityFilter.COOKIE_NAME, userToken)
                 .get(JsonObject.class);

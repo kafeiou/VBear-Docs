@@ -1125,6 +1125,12 @@ public class ExamPluginHandler implements PluginHandler {
     private PluginResult handleListAttempts(PluginContext ctx) {
         claimPendingMoodleAttempts(ctx);
         String filterExamId = ctx.getQueryParams().getOrDefault("examId", "").trim();
+        PluginDataDao dataDao = new PluginDataDao();
+        Map<String, JsonObject> examMap = new HashMap<>();
+        for (PluginData row : dataDao.findByCollection(PLUGIN_ID, COLLECTION_EXAMS)) {
+            JsonObject e = parseJson(row.getValue());
+            examMap.put(e.getString("id", ""), e);
+        }
         List<JsonObject> visible = collectVisibleAttempts(ctx, filterExamId, null, null);
         Map<String, String> emailByUserId = new HashMap<>();
         Map<String, String> emailByUsername = new HashMap<>();
@@ -1148,18 +1154,17 @@ public class ExamPluginHandler implements PluginHandler {
             if (resolvedEmail.isEmpty()) {
                 resolvedEmail = a.getString("email", "");
             }
-            if (!a.containsKey("email") || !resolvedEmail.equals(a.getString("email", ""))) {
-                JsonObjectBuilder enriched = Json.createObjectBuilder();
-                for (String k : a.keySet()) {
-                    if (!"email".equals(k)) {
-                        enriched.add(k, a.get(k));
-                    }
+            JsonObject linkedExam = examMap.get(a.getString("exam_id", ""));
+            String examStatus = linkedExam != null ? resolveExamStatus(linkedExam) : "deleted";
+            JsonObjectBuilder enriched = Json.createObjectBuilder();
+            for (String k : a.keySet()) {
+                if (!"email".equals(k) && !"exam_status".equals(k)) {
+                    enriched.add(k, a.get(k));
                 }
-                enriched.add("email", resolvedEmail);
-                arr.add(enriched.build());
-            } else {
-                arr.add(a);
             }
+            enriched.add("email", resolvedEmail);
+            enriched.add("exam_status", examStatus);
+            arr.add(enriched.build());
         }
         return PluginResult.ok(Json.createObjectBuilder()
                 .add("is_top_admin", isTopAdmin(ctx))
@@ -1505,23 +1510,66 @@ public class ExamPluginHandler implements PluginHandler {
         String fromStr = ctx.getQueryParams().getOrDefault("from", "").trim();
         String toStr = ctx.getQueryParams().getOrDefault("to", "").trim();
         String filterExamId = ctx.getQueryParams().getOrDefault("examId", "").trim();
+        String examStatus = ctx.getQueryParams().getOrDefault("examStatus", "").trim().toLowerCase(Locale.ROOT);
+        String ownerFilter = ctx.getQueryParams().getOrDefault("owner", "").trim();
+        String minScoreStr = ctx.getQueryParams().getOrDefault("minScore", "").trim();
+        String maxScoreStr = ctx.getQueryParams().getOrDefault("maxScore", "").trim();
+        String scorePreset = ctx.getQueryParams().getOrDefault("scorePreset", "").trim().toLowerCase(Locale.ROOT);
+        String queryFilter = ctx.getQueryParams().getOrDefault("q", "").trim();
         String lang = ctx.getQueryParams().getOrDefault("lang", "en").trim();
 
-        if (fromStr.isEmpty() || toStr.isEmpty()) {
-            return error(400, "ValidationError", "Date range (from, to) is required");
+        if (!examStatus.isEmpty() && !"all".equals(examStatus)
+                && !"enabled".equals(examStatus) && !"disabled".equals(examStatus) && !"voided".equals(examStatus)) {
+            return error(400, "ValidationError", "Invalid exam status filter");
+        }
+        if (!scorePreset.isEmpty() && !"all".equals(scorePreset)
+                && !"gte_60".equals(scorePreset) && !"gte_80".equals(scorePreset)
+                && !"full".equals(scorePreset) && !"lt_60".equals(scorePreset)) {
+            return error(400, "ValidationError", "Invalid score preset filter");
         }
 
-        Long fromMillis;
-        Long toMillis;
+        Long fromMillis = null;
+        Long toMillis = null;
         try {
             ZoneId zone = ZoneId.systemDefault();
-            fromMillis = LocalDate.parse(fromStr).atStartOfDay(zone).toInstant().toEpochMilli();
-            toMillis = LocalDate.parse(toStr).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+            if (!fromStr.isEmpty()) {
+                fromMillis = LocalDate.parse(fromStr).atStartOfDay(zone).toInstant().toEpochMilli();
+            }
+            if (!toStr.isEmpty()) {
+                toMillis = LocalDate.parse(toStr).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L;
+            }
         } catch (Exception e) {
             return error(400, "ValidationError", "Invalid date format (expected YYYY-MM-DD)");
         }
+        if (fromMillis != null && toMillis != null && fromMillis > toMillis) {
+            return error(400, "ValidationError", "Invalid date range");
+        }
 
-        List<JsonObject> filtered = collectVisibleAttempts(ctx, filterExamId, fromMillis, toMillis);
+        Double minScore = null;
+        Double maxScore = null;
+        try {
+            if (!minScoreStr.isEmpty()) {
+                minScore = Double.parseDouble(minScoreStr);
+                if (!Double.isFinite(minScore)) {
+                    return error(400, "ValidationError", "Invalid score filter value");
+                }
+            }
+            if (!maxScoreStr.isEmpty()) {
+                maxScore = Double.parseDouble(maxScoreStr);
+                if (!Double.isFinite(maxScore)) {
+                    return error(400, "ValidationError", "Invalid score filter value");
+                }
+            }
+        } catch (NumberFormatException e) {
+            return error(400, "ValidationError", "Invalid score filter value");
+        }
+        if (minScore != null && maxScore != null && minScore > maxScore) {
+            return error(400, "ValidationError", "Invalid score range");
+        }
+
+        List<JsonObject> filtered = collectVisibleAttempts(
+                ctx, filterExamId, fromMillis, toMillis,
+                examStatus, ownerFilter, minScore, maxScore, scorePreset, queryFilter);
         filtered.sort(Comparator
                 .comparing((JsonObject a) -> a.getString("exam_code", ""))
                 .thenComparing((JsonObject a) -> a.containsKey("submitted_at") ? a.getJsonNumber("submitted_at").longValue() : 0L, Comparator.reverseOrder()));
@@ -1533,12 +1581,58 @@ public class ExamPluginHandler implements PluginHandler {
                 examFilterLabel = exam.getString("exam_code", "") + " - " + exam.getString("title", "");
             }
         }
+
+        List<String> criteriaParts = new ArrayList<>();
+        if ("enabled".equals(examStatus) || "disabled".equals(examStatus) || "voided".equals(examStatus)) {
+            criteriaParts.add(ExamPdfExporter.getLocalizedLabel(lang, "status_" + examStatus));
+        }
+        if (!ownerFilter.isEmpty()) {
+            criteriaParts.add(ExamPdfExporter.getLocalizedLabel(lang, "author") + ": " + ownerFilter);
+        }
+        String scoreLabel = ExamPdfExporter.getLocalizedLabel(lang, "score");
+        if ("full".equals(scorePreset)) {
+            criteriaParts.add(ExamPdfExporter.getLocalizedLabel(lang, "full_score"));
+        } else if ("lt_60".equals(scorePreset)) {
+            criteriaParts.add(scoreLabel + " < 60");
+        } else if (minScore != null && maxScore != null) {
+            criteriaParts.add(scoreLabel + ": " + formatNumericFilter(minScore) + " ~ " + formatNumericFilter(maxScore));
+        } else if (minScore != null) {
+            criteriaParts.add(scoreLabel + " >= " + formatNumericFilter(minScore));
+        } else if (maxScore != null) {
+            criteriaParts.add(scoreLabel + " <= " + formatNumericFilter(maxScore));
+        } else if ("gte_60".equals(scorePreset)) {
+            criteriaParts.add(scoreLabel + " >= 60");
+        } else if ("gte_80".equals(scorePreset)) {
+            criteriaParts.add(scoreLabel + " >= 80");
+        }
+        if (!queryFilter.isEmpty()) {
+            criteriaParts.add("\"" + queryFilter + "\"");
+        }
+        String extraFilterLabel = String.join(" · ", criteriaParts);
+
         String displayName = Strings.isNullOrEmpty(ctx.getUserDisplayName()) ? ctx.getUsername() : ctx.getUserDisplayName();
         String exportedBy = displayName + " (" + ctx.getUsername() + ")";
 
-        byte[] pdfBytes = ExamPdfExporter.exportSummaryPdf(filtered, fromStr, toStr, exportedBy, examFilterLabel, lang);
-        String fileName = sanitizeFileName("exam_summary_" + fromStr + "_to_" + toStr) + ".pdf";
+        byte[] pdfBytes = ExamPdfExporter.exportSummaryPdf(filtered, fromStr, toStr, exportedBy, examFilterLabel, extraFilterLabel, lang);
+        String baseFileName;
+        if (fromStr.isEmpty() && toStr.isEmpty()) {
+            baseFileName = "exam_summary_all";
+        } else if (toStr.isEmpty()) {
+            baseFileName = "exam_summary_from_" + fromStr;
+        } else if (fromStr.isEmpty()) {
+            baseFileName = "exam_summary_to_" + toStr;
+        } else {
+            baseFileName = "exam_summary_" + fromStr + "_to_" + toStr;
+        }
+        String fileName = sanitizeFileName(baseFileName) + ".pdf";
         return PluginResult.binary(pdfBytes, "application/pdf", fileName);
+    }
+
+    private static String formatNumericFilter(double value) {
+        if (Math.abs(value - Math.rint(value)) < 1e-9) {
+            return String.valueOf((long) Math.rint(value));
+        }
+        return String.format(Locale.ENGLISH, "%.2f", value).replaceAll("0+$", "").replaceAll("\\.$", "");
     }
 
     /**
@@ -1616,11 +1710,32 @@ public class ExamPluginHandler implements PluginHandler {
     }
 
     private List<JsonObject> collectVisibleAttempts(PluginContext ctx, String filterExamId, Long fromMillis, Long toMillis) {
+        return collectVisibleAttempts(ctx, filterExamId, fromMillis, toMillis, "", "", null, null, "", "");
+    }
+
+    private List<JsonObject> collectVisibleAttempts(PluginContext ctx, String filterExamId, Long fromMillis, Long toMillis,
+                                                    String examStatusFilter, String ownerFilter,
+                                                    Double minScore, Double maxScore, String scorePreset, String queryFilter) {
         PluginDataDao dataDao = new PluginDataDao();
         Map<String, JsonObject> examMap = new HashMap<>();
         for (PluginData row : dataDao.findByCollection(PLUGIN_ID, COLLECTION_EXAMS)) {
             JsonObject e = parseJson(row.getValue());
             examMap.put(e.getString("id", ""), e);
+        }
+
+        String normalizedQuery = Strings.nullToEmpty(queryFilter).trim().toLowerCase(Locale.ROOT);
+        Map<String, String> emailByUserId = new HashMap<>();
+        Map<String, String> emailByUsername = new HashMap<>();
+        if (!normalizedQuery.isEmpty()) {
+            for (UserDto u : new UserDao().findByCriteria(new UserCriteria(), null)) {
+                String mail = Strings.nullToEmpty(u.getEmail()).trim();
+                if (!mail.isEmpty()) {
+                    emailByUserId.put(u.getId(), mail);
+                    if (!Strings.isNullOrEmpty(u.getUsername())) {
+                        emailByUsername.put(u.getUsername().toLowerCase(Locale.ROOT), mail);
+                    }
+                }
+            }
         }
 
         List<JsonObject> out = new ArrayList<>();
@@ -1630,14 +1745,78 @@ public class ExamPluginHandler implements PluginHandler {
             if (!filterExamId.isEmpty() && !filterExamId.equals(examId)) {
                 continue;
             }
-            if (fromMillis != null && toMillis != null) {
+            if (fromMillis != null || toMillis != null) {
                 long ts = attempt.containsKey("submitted_at") ? attempt.getJsonNumber("submitted_at").longValue() : 0L;
-                if (ts < fromMillis || ts > toMillis) {
+                if (fromMillis != null && ts < fromMillis) {
+                    continue;
+                }
+                if (toMillis != null && ts > toMillis) {
                     continue;
                 }
             }
-            if (!canViewAttempt(ctx, attempt, examMap.get(examId))) {
+            JsonObject linkedExam = examMap.get(examId);
+            if (!canViewAttempt(ctx, attempt, linkedExam)) {
                 continue;
+            }
+            if (!Strings.isNullOrEmpty(examStatusFilter) && !"all".equals(examStatusFilter)) {
+                String currentStatus = linkedExam != null ? resolveExamStatus(linkedExam) : "deleted";
+                if (!examStatusFilter.equals(currentStatus)) {
+                    continue;
+                }
+            }
+            String resolvedOwner = attempt.getString("owner_label", "");
+            if (resolvedOwner.isEmpty()) {
+                resolvedOwner = attempt.getString("owner_username",
+                        linkedExam != null ? linkedExam.getString("owner_label", linkedExam.getString("owner_username", "")) : "");
+            }
+            if (!Strings.isNullOrEmpty(ownerFilter) && !ownerFilter.equals(resolvedOwner)) {
+                continue;
+            }
+            double score = attempt.containsKey("score") ? attempt.getJsonNumber("score").doubleValue() : 0.0;
+            double maxSc = attempt.containsKey("max_score") ? attempt.getJsonNumber("max_score").doubleValue() : 0.0;
+            if ("full".equals(scorePreset)) {
+                if (!(maxSc > 0.0 && score >= maxSc - 1e-6)) {
+                    continue;
+                }
+            } else if ("lt_60".equals(scorePreset)) {
+                if (!(score < 60.0 - 1e-9)) {
+                    continue;
+                }
+            } else if ("gte_60".equals(scorePreset)) {
+                if (score < 60.0 - 1e-6) {
+                    continue;
+                }
+            } else if ("gte_80".equals(scorePreset)) {
+                if (score < 80.0 - 1e-6) {
+                    continue;
+                }
+            }
+            if (minScore != null && score < minScore - 1e-6) {
+                continue;
+            }
+            if (maxScore != null && score > maxScore + 1e-6) {
+                continue;
+            }
+            if (!normalizedQuery.isEmpty()) {
+                String uid = attempt.getString("user_id", "");
+                String uname = attempt.getString("username", "").toLowerCase(Locale.ROOT);
+                String email = emailByUserId.getOrDefault(uid, "");
+                if (email.isEmpty() && !uname.isEmpty()) {
+                    email = emailByUsername.getOrDefault(uname, "");
+                }
+                if (email.isEmpty()) {
+                    email = attempt.getString("email", "");
+                }
+                String haystack = (attempt.getString("exam_code", "") + " "
+                        + attempt.getString("exam_version", "") + " "
+                        + attempt.getString("exam_title", "") + " "
+                        + resolvedOwner + " "
+                        + attempt.getString("display_name", "") + " "
+                        + attempt.getString("username", "") + " "
+                        + email).toLowerCase(Locale.ROOT);
+                if (!haystack.contains(normalizedQuery)) {
+                    continue;
+                }
             }
             out.add(attempt);
         }
