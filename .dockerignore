@@ -1,0 +1,14 @@
+# Keep Docker build context minimal — only send files explicitly ADDed by Dockerfile
+*
+!docs.xml
+!docs-web/target/docs-web-*.war
+!docs-web/target/docs-web-*-file-importer.jar
+!docs-web/target/docs-web-*-moodle-exporter.jar
+!docs-web/target/docs-web-*-vbear-tray.jar
+!tools/file-importer/README.md
+!tools/moodle-exporter/README.md
+!tools/workflow-tray-client/config.properties
+!tools/workflow-tray-client/menu.txt
+!tools/workflow-tray-client/start.bat
+!tools/workflow-tray-client/README.md
+!tools/workflow-tray-client/README.zh-TW.md

@@ -1,0 +1,242 @@
+name: Build, Docker Publish & Release Assets
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      publish_release_tags:
+        description: 'Also publish Docker version & latest tags using pom.xml version (e.g. 4.0.0, 4.0, latest)'
+        required: false
+        type: boolean
+        default: false
+      upload_to_release:
+        description: 'Also attach WAR, CLI JARs & Portable ZIP to the GitHub Release matching pom.xml version'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-and-docker-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Cache Jetty 12 and Restic downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/jetty
+            tools/restic
+          key: portable-deps-${{ runner.os }}-v1
+          restore-keys: |
+            portable-deps-${{ runner.os }}-
+
+      - name: Configure Maven Central mirror (avoid HTTP 429)
+        run: |
+          mkdir -p "$HOME/.m2"
+          cat <<'EOF' > "$HOME/.m2/settings.xml"
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Google Maven Central Mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
+      - name: Build WAR and CLI JARs with Maven
+        run: |
+          for attempt in 1 2 3; do
+            if [ "$attempt" -eq 3 ]; then
+              echo "Attempt 3: falling back to default Maven Central..."
+              rm -f "$HOME/.m2/settings.xml"
+            fi
+            if mvn --batch-mode -Daether.connector.basic.threads=2 clean package -DskipTests; then
+              exit 0
+            fi
+            echo "Maven build failed on attempt $attempt; retrying in $((attempt * 15))s..."
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Resolve version and build Portable ZIP
+        id: version
+        run: |
+          APP_VERSION="$(python3 -c '
+          import xml.etree.ElementTree as ET
+          root = ET.parse("pom.xml").getroot()
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          print(root.find("m:version", ns).text.strip())
+          ')"
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Building Portable ZIP for VBear ${APP_VERSION}..."
+          bash scripts/package-portable.sh
+          ls -lh "target/VBear-Docs-${APP_VERSION}-portable.zip" \
+                 "docs-web/target/docs-web-${APP_VERSION}.war" \
+                 "docs-web/target/docs-web-${APP_VERSION}-vbear-tray.jar" \
+                 "docs-web/target/docs-web-${APP_VERSION}-file-importer.jar" \
+                 "docs-web/target/docs-web-${APP_VERSION}-moodle-exporter.jar"
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vbear-docs-${{ steps.version.outputs.app_version }}
+          retention-days: 14
+          path: |
+            target/VBear-Docs-*-portable.zip
+            docs-web/target/docs-web-*.war
+            docs-web/target/docs-web-*-file-importer.jar
+            docs-web/target/docs-web-*-moodle-exporter.jar
+            docs-web/target/docs-web-*-vbear-tray.jar
+
+      - name: Compute Docker tags and OCI metadata
+        id: docker_meta
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          GH_OWNER: ${{ github.repository_owner }}
+          DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PUBLISH_RELEASE_TAGS: ${{ inputs.publish_release_tags || false }}
+        run: |
+          OWNER_LOWER="$(echo "$GH_OWNER" | tr '[:upper:]' '[:lower:]')"
+          GHCR_REPO="ghcr.io/${OWNER_LOWER}/vbear-docs"
+          REPOS=("$GHCR_REPO")
+          if [ -n "$DH_USER" ] && [ -n "$DH_TOKEN" ]; then
+            DH_USER_LOWER="$(echo "$DH_USER" | tr '[:upper:]' '[:lower:]')"
+            REPOS+=("${DH_USER_LOWER}/vbear-docs")
+            echo "has_dockerhub=true" >> "$GITHUB_OUTPUT"
+            echo "Dual-registry push enabled: ${GHCR_REPO} + ${DH_USER_LOWER}/vbear-docs"
+          else
+            echo "has_dockerhub=false" >> "$GITHUB_OUTPUT"
+            echo "[NOTICE] DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets not set; pushing to GHCR (${GHCR_REPO}) only."
+          fi
+
+          TAG_NAMES=()
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAMES+=("$REF_NAME")
+            if echo "$REF_NAME" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              MAJOR_MINOR="$(echo "$REF_NAME" | sed -E 's/^([0-9]+\.[0-9]+)\.[0-9]+$/\1/')"
+              TAG_NAMES+=("$MAJOR_MINOR" "latest")
+            fi
+          else
+            TAG_NAMES+=("edge")
+            if [ "$PUBLISH_RELEASE_TAGS" = "true" ]; then
+              TAG_NAMES+=("$APP_VERSION")
+              if echo "$APP_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+                MAJOR_MINOR="$(echo "$APP_VERSION" | sed -E 's/^([0-9]+\.[0-9]+)\.[0-9]+$/\1/')"
+                TAG_NAMES+=("$MAJOR_MINOR" "latest")
+              fi
+            fi
+          fi
+
+          ALL_TAGS=()
+          for repo in "${REPOS[@]}"; do
+            for tag in "${TAG_NAMES[@]}"; do
+              ALL_TAGS+=("${repo}:${tag}")
+            done
+          done
+
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "${ALL_TAGS[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "Resolved Docker tags:"
+          printf '  - %s\n' "${ALL_TAGS[@]}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub (when secrets configured)
+        if: ${{ steps.docker_meta.outputs.has_dockerhub == 'true' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image (linux/amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.docker_meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=VBear-Docs
+            org.opencontainers.image.description=VBear Enterprise Document Management & Workflow System
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.app_version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Attach release assets to GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/') || inputs.upload_to_release == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            RELEASE_TAG="$REF_NAME"
+          else
+            RELEASE_TAG="$APP_VERSION"
+          fi
+
+          ASSETS=(
+            "target/VBear-Docs-${APP_VERSION}-portable.zip"
+            "docs-web/target/docs-web-${APP_VERSION}.war"
+            "docs-web/target/docs-web-${APP_VERSION}-vbear-tray.jar"
+            "docs-web/target/docs-web-${APP_VERSION}-file-importer.jar"
+            "docs-web/target/docs-web-${APP_VERSION}-moodle-exporter.jar"
+          )
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Updating assets on existing GitHub Release '${RELEASE_TAG}'..."
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          else
+            echo "Creating GitHub Release '${RELEASE_TAG}' with generated notes and assets..."
+            EXTRA_ARGS=(--latest)
+            if echo "$RELEASE_TAG" | grep -q '-'; then
+              EXTRA_ARGS=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" "${ASSETS[@]}" \
+              --title "VBear ${RELEASE_TAG}" \
+              --generate-notes \
+              "${EXTRA_ARGS[@]}"
+          fi
