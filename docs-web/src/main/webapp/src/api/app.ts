@@ -81,6 +81,7 @@ export interface InitialSetupResult {
   initial_setup_required: boolean
   locale: string
   default_language: string
+  site_name?: string
   imported_workflows: number
 }
 

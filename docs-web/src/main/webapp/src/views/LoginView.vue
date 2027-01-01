@@ -45,6 +45,10 @@ const showReindexBanner = computed(
 )
 const showRestoreBanner = computed(() => appStore.isRestoring)
 const showBackupBanner = computed(() => appStore.isBackingUp && !appStore.isRestoring)
+const showLoginSiteSubtitle = computed(() => {
+  const name = (themeStore.appName || '').trim()
+  return name.length > 0 && name !== 'VBear'
+})
 
 async function loadPublicAnnouncements() {
   if (appStore.isRestoring || appStore.isBackingUp) {
@@ -196,7 +200,10 @@ async function handlePasswordLost() {
           </div>
 
           <div class="login-brand-wrap">
-            <img :src="'img/title.png'" alt="VBear" class="login-title-img" :class="{ 'is-dark': themeStore.isDark }" />
+            <img :src="'img/title.png'" :alt="themeStore.appName || 'VBear'" class="login-title-img" :class="{ 'is-dark': themeStore.isDark }" />
+            <div v-if="showLoginSiteSubtitle" class="login-site-subtitle" data-testid="login-site-subtitle">
+              {{ themeStore.appName }}
+            </div>
           </div>
 
           <Message v-if="showRestoreBanner" severity="warn" :closable="false" style="margin-bottom: 14px;" data-testid="login-restore-maintenance-banner">
@@ -383,6 +390,16 @@ async function handlePasswordLost() {
 .login-title-img.is-dark {
   background: rgba(255, 255, 255, 0.93);
   padding: 8px 14px;
+}
+
+.login-site-subtitle {
+  margin-top: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--fbv-text-muted);
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 .login-right-hero {
