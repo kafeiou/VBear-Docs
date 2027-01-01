@@ -211,6 +211,11 @@ if [ -d "$PROJECT_ROOT/scripts/templates" ]; then
   chmod +x "$BUNDLE_DIR/"*.sh 2>/dev/null || true
 fi
 
+# Copy Windows Portable Auto-Updater script to bundle root
+if [ -f "$PROJECT_ROOT/scripts/update-portable.ps1" ]; then
+  cp -f "$PROJECT_ROOT/scripts/update-portable.ps1" "$BUNDLE_DIR/update-portable.ps1"
+fi
+
 # --- 4b. Resolve, Verify (SHA256SUMS), and Bundle Dual-Platform Restic Binaries ---
 get_latest_restic_online() {
   local loc=""
