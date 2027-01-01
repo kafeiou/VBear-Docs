@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Su navegador no puede mostrar PDF integrados directamente.",
       "ocr_processing_badge": "Extrayendo texto / OCR...",
       "ocr_processing_hint": "La extracción de texto / OCR se está ejecutando en segundo plano. El contenido podrá buscarse progresivamente; haga clic en Actualizar para comprobar.",
-      "refresh_ocr": "Actualizar"
+      "refresh_ocr": "Actualizar",
+      "switch_to_rendered": "Cambiar a vista renderizada",
+      "switch_to_source": "Cambiar a vista de código fuente",
+      "back_to_preview": "Volver a la vista previa",
+      "switch_to_extracted_text": "Ver texto plano extraído"
     },
     "edit": {
       "title": "Editar archivo",
@@ -477,7 +481,12 @@
       "block_download_help": "Bloquea descargas, exportaciones, descargas de enlaces compartidos y edición en OnlyOffice para documentos bajo esta etiqueta y subetiquetas heredadas (exentos: administradores, tag_editor, creador del documento, autor del archivo).",
       "block_download_inherited_from": "Restricción de descarga heredada de la etiqueta padre \"{tag}\".",
       "block_download_inherited_generic": "Restricción de descarga heredada de una etiqueta superior.",
-      "block_download_admin_only": "Solo los administradores o tag_editor pueden cambiar restricciones de descarga o mover/eliminar etiquetas restringidas."
+      "block_download_admin_only": "Solo los administradores o tag_editor pueden cambiar restricciones de descarga o mover/eliminar etiquetas restringidas.",
+      "plugin_protected_delete_tooltip": "Las etiquetas protegidas por complementos no se pueden eliminar",
+      "plugin_protected_banner": "Esta etiqueta es una etiqueta del sistema protegida por un complemento instalado. No se puede renombrar, cambiar su visibilidad ni eliminar (aún puede editar su descripción y color).",
+      "plugin_in_use_banner": "Esta etiqueta está siendo referenciada por datos de un complemento ({reason}) y no se puede eliminar temporalmente.",
+      "max_depth_limit": "La jerarquía de etiquetas admite un máximo de 5 niveles (L1–L5)",
+      "max_depth_reached": "Se alcanzó el límite máximo de 5 niveles"
     },
     "expand_files": "Expandir archivos",
     "collapse_files": "Contraer archivos",

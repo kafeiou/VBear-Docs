@@ -334,7 +334,11 @@
       "pdf_not_embedded": "O seu navegador não consegue apresentar PDFs integrados diretamente.",
       "ocr_processing_badge": "Extraindo texto / OCR...",
       "ocr_processing_hint": "A extração de texto / OCR está em andamento em segundo plano. O conteúdo fica pesquisável progressivamente; clique em Atualizar para verificar.",
-      "refresh_ocr": "Atualizar"
+      "refresh_ocr": "Atualizar",
+      "switch_to_rendered": "Alternar para visualização formatada",
+      "switch_to_source": "Alternar para visualização de código-fonte",
+      "back_to_preview": "Voltar à visualização",
+      "switch_to_extracted_text": "Ver texto simples extraído"
     },
     "edit": {
       "title": "Editar arquivo",
@@ -477,7 +481,12 @@
       "block_download_help": "Bloqueia downloads, exportações, downloads de compartilhamento e edição no OnlyOffice para documentos nesta tag e subtags herdadas (isentos: administradores, tag_editor, criador do documento, autor do arquivo).",
       "block_download_inherited_from": "Restrição de download herdada da tag pai \"{tag}\".",
       "block_download_inherited_generic": "Restrição de download herdada de uma tag superior.",
-      "block_download_admin_only": "Apenas administradores ou tag_editor podem alterar restrições de download ou mover/excluir tags restritas."
+      "block_download_admin_only": "Apenas administradores ou tag_editor podem alterar restrições de download ou mover/excluir tags restritas.",
+      "plugin_protected_delete_tooltip": "Tags protegidas por plugins não podem ser excluídas",
+      "plugin_protected_banner": "Esta tag é uma tag de sistema protegida gerenciada por um plugin instalado. Renomear, alterar o status de ocultação e excluir estão desativados (você ainda pode editar a descrição e a cor).",
+      "plugin_in_use_banner": "Esta tag está atualmente referenciada por dados de plugin ({reason}) e não pode ser excluída.",
+      "max_depth_limit": "A hierarquia de tags suporta no máximo 5 níveis (L1–L5)",
+      "max_depth_reached": "Limite máximo de 5 níveis atingido"
     },
     "expand_files": "Expandir arquivos",
     "collapse_files": "Recolher arquivos",

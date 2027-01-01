@@ -765,7 +765,7 @@ function onDepthLimitBlocked() {
   toast.add({
     severity: 'warn',
     summary: t('settings.monitoring.reindex_phase_ERROR'),
-    detail: '標籤階層最多僅支援 5 層（L1–L5）',
+    detail: t('tag.edit.max_depth_limit'),
     life: 4000,
   })
 }

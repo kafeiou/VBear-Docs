@@ -334,7 +334,11 @@
       "pdf_not_embedded": "O seu navegador não consegue apresentar PDFs integrados diretamente.",
       "ocr_processing_badge": "A extrair texto / OCR...",
       "ocr_processing_hint": "A extração de texto / OCR está em execução em segundo plano. O conteúdo fica pesquisável progressivamente; clique em Atualizar para verificar.",
-      "refresh_ocr": "Atualizar"
+      "refresh_ocr": "Atualizar",
+      "switch_to_rendered": "Mudar para visualização formatada",
+      "switch_to_source": "Mudar para visualização de código-fonte",
+      "back_to_preview": "Voltar à pré-visualização",
+      "switch_to_extracted_text": "Ver texto simples extraído"
     },
     "edit": {
       "title": "Editar ficheiro",
@@ -477,7 +481,12 @@
       "block_download_help": "Bloqueia transferências, exportações, transferências por partilha e edição OnlyOffice para documentos nesta etiqueta e subetiquetas herdadas (isentos: administradores, tag_editor, criador do documento, autor do ficheiro).",
       "block_download_inherited_from": "Restrição de transferência herdada da etiqueta pai \"{tag}\".",
       "block_download_inherited_generic": "Restrição de transferência herdada de uma etiqueta superior.",
-      "block_download_admin_only": "Apenas administradores ou tag_editor podem alterar restrições de transferência ou mover/eliminar etiquetas restritas."
+      "block_download_admin_only": "Apenas administradores ou tag_editor podem alterar restrições de transferência ou mover/eliminar etiquetas restritas.",
+      "plugin_protected_delete_tooltip": "As etiquetas protegidas por plugins não podem ser eliminadas",
+      "plugin_protected_banner": "Esta etiqueta é uma etiqueta de sistema protegida gerida por um plugin instalado. Renomear, alterar o estado oculto e eliminar estão desativados (ainda pode editar a descrição e a cor).",
+      "plugin_in_use_banner": "Esta etiqueta está atualmente referenciada por dados de plugin ({reason}) e não pode ser eliminada.",
+      "max_depth_limit": "A hierarquia de etiquetas suporta até 5 níveis (L1–L5)",
+      "max_depth_reached": "Limite máximo de 5 níveis atingido"
     },
     "expand_files": "Expandir ficheiros",
     "collapse_files": "Recolher ficheiros",

@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Twoja przeglądarka nie obsługuje bezpośredniego wyświetlania osadzonych plików PDF.",
       "ocr_processing_badge": "Wyodrębnianie tekstu / OCR...",
       "ocr_processing_hint": "Wyodrębnianie tekstu / OCR działa w tle. Treść staje się stopniowo dostępna do wyszukiwania; kliknij Odśwież, aby sprawdzić.",
-      "refresh_ocr": "Odśwież"
+      "refresh_ocr": "Odśwież",
+      "switch_to_rendered": "Przełącz na widok sformatowany",
+      "switch_to_source": "Przełącz na widok źródła",
+      "back_to_preview": "Powrót do podglądu",
+      "switch_to_extracted_text": "Wyświetl wyodrębniony tekst"
     },
     "edit": {
       "title": "Edytuj plik",
@@ -477,7 +481,12 @@
       "block_download_help": "Blokuje pobieranie plików, eksport, pobieranie z linków udostępniania i edycję OnlyOffice dla dokumentów pod tym tagiem i dziedziczącymi podtagami (wyjątki: administratorzy, tag_editor, twórca dokumentu, autor pliku).",
       "block_download_inherited_from": "Blokada pobierania odziedziczona po tagu nadrzędnym „{tag}”.",
       "block_download_inherited_generic": "Blokada pobierania odziedziczona po tagu nadrzędnym.",
-      "block_download_admin_only": "Tylko administratorzy lub tag_editor mogą zmieniać blokadę pobierania albo przenosić/usuwać zablokowane tagi."
+      "block_download_admin_only": "Tylko administratorzy lub tag_editor mogą zmieniać blokadę pobierania albo przenosić/usuwać zablokowane tagi.",
+      "plugin_protected_delete_tooltip": "Chronionych tagów wtyczek nie można usunąć",
+      "plugin_protected_banner": "Ten tag jest chronionym tagiem systemowym zarządzanym przez zainstalowaną wtyczkę. Zmiana nazwy, zmiana widoczności oraz usuwanie są zablokowane (nadal możesz edytować opis i kolor).",
+      "plugin_in_use_banner": "Ten tag jest obecnie używany przez dane wtyczki ({reason}) i nie można go usunąć.",
+      "max_depth_limit": "Hierarchia tagów obsługuje maksymalnie 5 poziomów (L1–L5)",
+      "max_depth_reached": "Osiągnięto maksymalną głębokość 5 poziomów"
     },
     "expand_files": "Rozwiń pliki",
     "collapse_files": "Zwiń pliki",

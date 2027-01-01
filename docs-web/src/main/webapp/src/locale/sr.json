@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Ваш прегледач не може директно да прикаже уграђени PDF.",
       "ocr_processing_badge": "Издвајање текста / OCR...",
       "ocr_processing_hint": "Издвајање текста / OCR се извршава у позадини. Садржај постаје постепено претражив; кликните на Освежи да проверите.",
-      "refresh_ocr": "Освежи"
+      "refresh_ocr": "Освежи",
+      "switch_to_rendered": "Пребаци на форматирани приказ",
+      "switch_to_source": "Пребаци на приказ изворног кода",
+      "back_to_preview": "Назад на преглед",
+      "switch_to_extracted_text": "Прикажи издвојени текст"
     },
     "edit": {
       "title": "Измени датотеку",
@@ -477,7 +481,12 @@
       "block_download_help": "Blokira preuzimanje fajlova, izvoz, preuzimanje putem deljenih linkova i OnlyOffice uređivanje za dokumente pod ovom oznakom i podoznakama koje nasleđuju (izuzeci: administratori, tag_editor, kreator dokumenta, autor fajla).",
       "block_download_inherited_from": "Zabrana preuzimanja nasleđena od nadređene oznake „{tag}“.",
       "block_download_inherited_generic": "Zabrana preuzimanja nasleđena od nadređene oznake.",
-      "block_download_admin_only": "Samo administratori ili članovi tag_editor mogu menjati zabranu preuzimanja ili premeštati/brisati ograničene oznake."
+      "block_download_admin_only": "Samo administratori ili članovi tag_editor mogu menjati zabranu preuzimanja ili premeštati/brisati ograničene oznake.",
+      "plugin_protected_delete_tooltip": "Заштићене ознаке додатака не могу бити обрисане",
+      "plugin_protected_banner": "Ова ознака је заштићена системска ознака којом управља инсталирани додатак. Преименовање, промена скривености и брисање су онемогућени (и даље можете уредити опис и боју).",
+      "plugin_in_use_banner": "Ову ознаку тренутно користе подаци додатка ({reason}) и привремено не може бити обрисана.",
+      "max_depth_limit": "Хијерархија ознака подржава највише 5 нивоа (L1–L5)",
+      "max_depth_reached": "Достигнут је максимум од 5 нивоа"
     },
     "expand_files": "Прошири датотеке",
     "collapse_files": "Скупи датотеке",

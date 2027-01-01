@@ -334,7 +334,11 @@
       "pdf_not_embedded": "您的浏览器不支持直接内嵌显示 PDF。",
       "ocr_processing_badge": "文字提取 / OCR 处理中",
       "ocr_processing_hint": "文件正在后台进行文字提取／OCR，完成后将逐步可搜索；您可以点击「刷新」查看最新进度。",
-      "refresh_ocr": "刷新"
+      "refresh_ocr": "刷新",
+      "switch_to_rendered": "切换为排版视图",
+      "switch_to_source": "切换为源码视图",
+      "back_to_preview": "返回预览视图",
+      "switch_to_extracted_text": "切换查看提取纯文本"
     },
     "edit": {
       "title": "编辑档案",
@@ -477,7 +481,12 @@
       "block_download_help": "开启后，此标签及未中断继承的子孙标签下的文档一律禁止下载、导出、外部分享下载与 OnlyOffice 在线编辑（豁免：管理员、tag_editor、文档创建者及文件上传者本人）。",
       "block_download_inherited_from": "已继承上级标签“{tag}”的禁止下载限制。",
       "block_download_inherited_generic": "已继承上级标签的禁止下载限制。",
-      "block_download_admin_only": "仅管理员或 tag_editor 群组可修改禁止下载设置，或对受限标签执行中断继承、移动和删除。"
+      "block_download_admin_only": "仅管理员或 tag_editor 群组可修改禁止下载设置，或对受限标签执行中断继承、移动和删除。",
+      "plugin_protected_delete_tooltip": "受插件保护的标签不可删除",
+      "plugin_protected_banner": "此标签为已安装插件的固定保护标签，禁止重命名、更改隐藏状态与删除（仍可编辑说明与颜色）。",
+      "plugin_in_use_banner": "此标签正被插件数据引用中（{reason}），暂时禁止删除。",
+      "max_depth_limit": "标签层级最多仅支持 5 层（L1–L5）",
+      "max_depth_reached": "已达 5 层上限"
     },
     "expand_files": "展开文件",
     "collapse_files": "收起文件",

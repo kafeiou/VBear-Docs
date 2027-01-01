@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Votre navigateur ne peut pas afficher directement le PDF intégré.",
       "ocr_processing_badge": "Extraction de texte / OCR...",
       "ocr_processing_hint": "L'extraction de texte / OCR s'exécute en arrière-plan. Le contenu devient progressivement recherchable ; cliquez sur Actualiser pour vérifier.",
-      "refresh_ocr": "Actualiser"
+      "refresh_ocr": "Actualiser",
+      "switch_to_rendered": "Basculer vers la vue mise en forme",
+      "switch_to_source": "Basculer vers la vue code source",
+      "back_to_preview": "Retour à l'aperçu",
+      "switch_to_extracted_text": "Afficher le texte brut extrait"
     },
     "edit": {
       "title": "Modifier le fichier",
@@ -477,7 +481,12 @@
       "block_download_help": "Bloque le téléchargement, l’export, le téléchargement par lien partagé et l’édition OnlyOffice pour cette étiquette et ses sous-étiquettes héritées (exceptions : administrateurs, tag_editor, créateur du document, auteur du fichier).",
       "block_download_inherited_from": "Interdiction de téléchargement héritée de l’étiquette parente « {tag} ».",
       "block_download_inherited_generic": "Interdiction de téléchargement héritée d’une étiquette parente.",
-      "block_download_admin_only": "Seuls les administrateurs ou tag_editor peuvent modifier l’interdiction de téléchargement ou déplacer/supprimer une étiquette restreinte."
+      "block_download_admin_only": "Seuls les administrateurs ou tag_editor peuvent modifier l’interdiction de téléchargement ou déplacer/supprimer une étiquette restreinte.",
+      "plugin_protected_delete_tooltip": "Les tags protégés par une extension ne peuvent pas être supprimés",
+      "plugin_protected_banner": "Ce tag est un tag système protégé géré par une extension installée. Le renommage, la modification du statut masqué et la suppression sont désactivés (vous pouvez toujours modifier sa description et sa couleur).",
+      "plugin_in_use_banner": "Ce tag est actuellement référencé par des données d'extension ({reason}) et ne peut pas être supprimé.",
+      "max_depth_limit": "La hiérarchie des tags prend en charge jusqu'à 5 niveaux (L1–L5)",
+      "max_depth_reached": "Profondeur maximale de 5 niveaux atteinte"
     },
     "expand_files": "Développer les fichiers",
     "collapse_files": "Réduire les fichiers",

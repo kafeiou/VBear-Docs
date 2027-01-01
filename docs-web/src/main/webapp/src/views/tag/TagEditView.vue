@@ -398,7 +398,7 @@ onMounted(() => {
             :disabled="Boolean(tag.plugin_protected || tag.plugin_in_use || isStructureLockedByBlockDownload)"
             :title="
               tag.plugin_protected
-                ? '受外掛保護的標籤不可刪除'
+                ? t('tag.edit.plugin_protected_delete_tooltip')
                 : (tag.plugin_in_use
                     ? tag.plugin_ref_reason
                     : (isStructureLockedByBlockDownload ? t('tag.edit.block_download_admin_only') : ''))
@@ -437,10 +437,10 @@ onMounted(() => {
         :closable="false"
       >
         <span v-if="tag.plugin_protected">
-          此標籤為已安裝外掛之固定保護標籤，禁止更名、變更隱藏狀態與刪除（仍可編輯說明與顏色）。
+          {{ t('tag.edit.plugin_protected_banner') }}
         </span>
         <span v-else>
-          此標籤正被外掛資料引用中（{{ tag.plugin_ref_reason }}），暫時禁止刪除。
+          {{ t('tag.edit.plugin_in_use_banner', { reason: tag.plugin_ref_reason }) }}
         </span>
       </Message>
 

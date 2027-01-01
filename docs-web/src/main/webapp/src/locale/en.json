@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Your browser cannot display embedded PDF directly.",
       "ocr_processing_badge": "Extracting text / OCR...",
       "ocr_processing_hint": "Text extraction / OCR is running in the background. Content becomes searchable progressively as pages finish; click Refresh to check.",
-      "refresh_ocr": "Refresh text"
+      "refresh_ocr": "Refresh text",
+      "switch_to_rendered": "Switch to rendered view",
+      "switch_to_source": "Switch to raw source view",
+      "back_to_preview": "Back to preview",
+      "switch_to_extracted_text": "View extracted plain text"
     },
     "edit": {
       "title": "Edit file",
@@ -477,7 +481,12 @@
       "block_download_help": "Blocks file downloads, exports, share downloads, and OnlyOffice editing for documents under this tag and inheriting subtags (exempt: administrators, tag_editor, document creator, file uploader).",
       "block_download_inherited_from": "Inherited download restriction from parent tag \"{tag}\".",
       "block_download_inherited_generic": "Inherited download restriction from an ancestor tag.",
-      "block_download_admin_only": "Only administrators or tag_editor members can change download restrictions or relocate/delete download-restricted tags."
+      "block_download_admin_only": "Only administrators or tag_editor members can change download restrictions or relocate/delete download-restricted tags.",
+      "plugin_protected_delete_tooltip": "Protected plugin tags cannot be deleted",
+      "plugin_protected_banner": "This tag is a protected system tag managed by an installed plugin. Renaming, changing hidden status, and deletion are disabled (you can still edit its description and color).",
+      "plugin_in_use_banner": "This tag is currently referenced by plugin data ({reason}) and cannot be deleted.",
+      "max_depth_limit": "Tag hierarchy supports up to 5 levels (L1–L5)",
+      "max_depth_reached": "Maximum depth of 5 levels reached"
     },
     "expand_files": "Expand files",
     "collapse_files": "Collapse files",
