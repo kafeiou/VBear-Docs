@@ -64,6 +64,9 @@ if not exist "%BASE_DIR%start.d" if not exist "%BASE_DIR%start.ini" (
     "%JAVA_CMD%" -jar jetty-home\start.jar --create-startd --add-modules=ee10-deploy,http >nul 2>&1
 )
 
+set "AUTO_UPDATE_LABEL=Disabled (set AUTO_UPDATE_CHANNEL=release or edge to enable)"
+if defined AUTO_UPDATE_CHANNEL set "AUTO_UPDATE_LABEL=%AUTO_UPDATE_CHANNEL% (via update-portable.ps1)"
+
 echo ========================================================
 echo   VBear Portable Demo Server ^(Auto-Reset^)
 echo ========================================================
@@ -71,6 +74,7 @@ echo   Web URL:        http://localhost:%PORT%/
 echo   Data Path:      %DOCS_HOME%
 echo   Baseline Path:  %BACKUP_DIR%
 echo   Reset Interval: %RESET_HOURS% hour^(s^) ^(%RESET_SECONDS%s^)
+echo   Auto-Update:    %AUTO_UPDATE_LABEL%
 echo   Java Runtime:   %JAVA_CMD%
 echo   Java Options:   %JAVA_OPTIONS%
 echo   Stop Command:   Run stop.bat and close this window
@@ -136,6 +140,11 @@ if errorlevel 1 (
     goto demo_loop
 )
 echo [%date% %time%] Demo data restored successfully.
+
+if defined AUTO_UPDATE_CHANNEL if exist "%BASE_DIR%update-portable.ps1" (
+    echo [%date% %time%] Checking for VBear updates ^(channel=!AUTO_UPDATE_CHANNEL!^)...
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%BASE_DIR%update-portable.ps1" -PortableDir "%BASE_DIR%." -Channel "!AUTO_UPDATE_CHANNEL!" -SkipStopStart
+)
 
 echo [%date% %time%] Starting VBear Demo Server on port %PORT%...
 start /b "" "%JAVA_CMD%" %JAVA_OPTIONS% -Djava.awt.headless=true -Ddocs.home="%DOCS_HOME%" -Djetty.http.port=%PORT% -DSTOP.PORT=%STOP_PORT% -DSTOP.KEY=%STOP_KEY% -jar jetty-home\start.jar --module=ee10-deploy,http

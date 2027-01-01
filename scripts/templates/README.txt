@@ -26,6 +26,17 @@
      * Linux / macOS: ./demo.sh [埠號] [重啟時數]（例如：./demo.sh 8088 或 ./demo.sh 8088 12）
      * 快速測試可先設定環境變數 RESET_SECONDS=30（以秒為單位覆蓋重啟週期）。
      系統到達週期後會自動停機、刪除 data、從 data.bak 還原並重新啟動。
+     * 若希望每次重置時同步自動更新程式，可在啟動前設定環境變數：
+       set AUTO_UPDATE_CHANNEL=release（正式版，免 Token）或 set AUTO_UPDATE_CHANNEL=edge（開發版）
+
+【Windows 自動更新（update-portable.ps1）】
+  - 升級最新正式版（免 Token，不動 data\，失敗自動回滾至 ROOT.war.bak）：
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1
+  - 僅檢查版本不實際套用：加上 -DryRun；連同 Jetty 12 一起升級：加上 -UpdateJetty。
+  - 追蹤 master 開發版（-Channel edge）：請於本目錄放置 .vbear-updater-token（1 行唯讀 GitHub
+    Fine-Grained PAT，僅需 Actions: Read-only 權限），或於本機執行過 gh auth login。
+  - 版本狀態檔（.vbear-updater-state.json）與紀錄檔（logs\updater.log）均存於 data\ 之外，
+    不受 demo.bat 定期重置影響，亦可搭配 Windows 工作排程器定期自動執行。
 
 【預設管理者帳號】
   - 帳號：admin
@@ -72,6 +83,17 @@
      * Linux / macOS: ./demo.sh [port] [hours] (e.g., ./demo.sh 8088 or ./demo.sh 8088 12)
      * For quick testing, set environment variable RESET_SECONDS=30 to override the interval in seconds.
      At each interval, the server automatically stops, deletes "data", restores from "data.bak", and restarts.
+     * To also check & apply updates on each reset cycle, set AUTO_UPDATE_CHANNEL=release (stable, no token)
+       or AUTO_UPDATE_CHANNEL=edge (master branch) before running demo.bat.
+
+[Windows Auto-Updater (update-portable.ps1)]
+  - Upgrade to the latest official GitHub Release (no token required; preserves data\; auto-rollback on failure):
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1
+  - Check without modifying files: add -DryRun; also refresh Jetty 12 (jetty-home\): add -UpdateJetty.
+  - Track master edge builds (-Channel edge): place a single-line read-only GitHub Fine-Grained PAT
+    (Actions: Read-only) in .vbear-updater-token in this folder, or sign in once with "gh auth login".
+  - State (.vbear-updater-state.json) and logs (logs\updater.log) live outside data\, surviving demo.bat
+    resets and working seamlessly with Windows Task Scheduler.
 
 [Default Admin Credentials]
   - Username: admin
@@ -119,6 +141,17 @@
      * Linux / macOS: ./demo.sh [端口] [重启小时数]（例如：./demo.sh 8088 或 ./demo.sh 8088 12）
      * 快速测试可先设置环境变量 RESET_SECONDS=30（以秒为单位覆盖重置周期）。
      到达周期后系统会自动停机、删除 data、从 data.bak 还原并重新启动。
+     * 若希望每次重置时同步自动更新程序，可在启动前设置环境变量：
+       set AUTO_UPDATE_CHANNEL=release（正式版，免 Token）或 set AUTO_UPDATE_CHANNEL=edge（开发版）
+
+【Windows 自动更新（update-portable.ps1）】
+  - 升级最新正式版（免 Token，不动 data\，失败自动回滚至 ROOT.war.bak）：
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1
+  - 仅检查版本不修改文件：添加 -DryRun；连同 Jetty 12 一起升级：添加 -UpdateJetty。
+  - 跟踪 master 开发版（-Channel edge）：请在本目录放置 .vbear-updater-token（1 行只读 GitHub
+    Fine-Grained PAT，仅需 Actions: Read-only 权限），或在本机执行过 gh auth login。
+  - 状态文件（.vbear-updater-state.json）与日志（logs\updater.log）均保存在 data\ 之外，
+    不受 demo.bat 定期重置影响，亦可配合 Windows 任务计划程序定时自动运行。
 
 【默认管理员账号】
   - 账号：admin
@@ -164,6 +197,17 @@
      * Windows: demo.bat [ポート] [時間]（例: demo.bat 8088 または demo.bat 8088 12）
      * Linux / macOS: ./demo.sh [ポート] [時間]（例: ./demo.sh 8088 または ./demo.sh 8088 12）
      * テスト用に環境変数 RESET_SECONDS=30 で秒単位の上書きも可能です。
+     * リセット時に自動アップデートも行う場合は、起動前に環境変数 AUTO_UPDATE_CHANNEL=release
+       （安定版・トークン不要）または AUTO_UPDATE_CHANNEL=edge（開発版）を設定してください。
+
+【Windows 自動アップデート（update-portable.ps1）】
+  - 最新安定版へワンコマンド更新（トークン不要・data\ 保持・起動失敗時は ROOT.war.bak へ自動ロールバック）：
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1
+  - 確認のみ実行: -DryRun を追加 ／ Jetty 12（jetty-home\）も同時更新: -UpdateJetty を追加。
+  - master 開発版を追跡（-Channel edge）: Actions: Read-only 権限のみの GitHub トークンを
+    .vbear-updater-token に 1 行で保存するか、gh auth login を行ってください。
+  - 状態ファイル（.vbear-updater-state.json）とログ（logs\updater.log）は data\ の外に保存されるため、
+    demo.bat の定期リセットの影響を受けず Windows タスクスケジューラとも併用できます。
 
 【初期管理者アカウント】
   - ユーザー名: admin
@@ -209,6 +253,17 @@
      * Windows: demo.bat [cổng] [số giờ] (ví dụ: demo.bat 8088 hoặc demo.bat 8088 12)
      * Linux / macOS: ./demo.sh [cổng] [số giờ] (ví dụ: ./demo.sh 8088 hoặc ./demo.sh 8088 12)
      * Để thử nghiệm nhanh, có thể đặt biến môi trường RESET_SECONDS=30.
+     * Để tự động kiểm tra và cập nhật mỗi chu kỳ đặt lại, đặt biến môi trường
+       AUTO_UPDATE_CHANNEL=release (bản chính thức, không cần token) hoặc AUTO_UPDATE_CHANNEL=edge trước khi chạy demo.bat.
+
+[Tự động cập nhật trên Windows (update-portable.ps1)]
+  - Nâng cấp lên bản phát hành chính thức mới nhất (không cần token; giữ nguyên data\; tự hoàn tác về ROOT.war.bak nếu lỗi):
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1
+  - Chỉ kiểm tra không sửa tệp: thêm -DryRun; cập nhật kèm Jetty 12 (jetty-home\): thêm -UpdateJetty.
+  - Theo dõi bản phát triển master (-Channel edge): lưu GitHub Fine-Grained PAT chỉ đọc (Actions: Read-only)
+    vào tệp .vbear-updater-token tại thư mục gốc này, hoặc đăng nhập sẵn bằng "gh auth login".
+  - Tệp trạng thái (.vbear-updater-state.json) và nhật ký (logs\updater.log) nằm ngoài data\, không bị xóa
+    khi demo.bat đặt lại dữ liệu và dùng tốt với Windows Task Scheduler.
 
 [Tài khoản quản trị mặc định]
   - Tên đăng nhập: admin
