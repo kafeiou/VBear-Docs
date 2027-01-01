@@ -26,8 +26,8 @@
      * Linux / macOS: ./demo.sh [埠號] [重啟時數]（例如：./demo.sh 8088 或 ./demo.sh 8088 12）
      * 快速測試可先設定環境變數 RESET_SECONDS=30（以秒為單位覆蓋重啟週期）。
      系統到達週期後會自動停機、刪除 data、從 data.bak 還原並重新啟動。
-     * 若希望每次重置時同步自動更新程式（皆免 Token），可在啟動前設定環境變數：
-       set AUTO_UPDATE_CHANNEL=release（正式版）或 set AUTO_UPDATE_CHANNEL=edge（master 最新開發預覽版）
+     * demo.bat 預設已啟用免 Token 自動更新（AUTO_UPDATE_CHANNEL=edge，追蹤 master 最新預覽版）；
+       啟動前可設環境變數覆寫：set AUTO_UPDATE_CHANNEL=release（改追正式版）或 set AUTO_UPDATE_CHANNEL=off（關閉）。
 
 【Windows 自動更新（update-portable.ps1）】
   - 升級最新正式版（免 Token，不動 data\，失敗自動回滾至 ROOT.war.bak）：
@@ -83,8 +83,8 @@
      * Linux / macOS: ./demo.sh [port] [hours] (e.g., ./demo.sh 8088 or ./demo.sh 8088 12)
      * For quick testing, set environment variable RESET_SECONDS=30 to override the interval in seconds.
      At each interval, the server automatically stops, deletes "data", restores from "data.bak", and restarts.
-     * To also check & apply updates on each reset cycle (no token required), set AUTO_UPDATE_CHANNEL=release
-       (stable) or AUTO_UPDATE_CHANNEL=edge (rolling master preview) before running demo.bat.
+     * demo.bat enables zero-token auto-update by default (AUTO_UPDATE_CHANNEL=edge, rolling master preview);
+       override before launch with AUTO_UPDATE_CHANNEL=release (stable) or AUTO_UPDATE_CHANNEL=off (disable).
 
 [Windows Auto-Updater (update-portable.ps1)]
   - Upgrade to the latest official GitHub Release (no token required; preserves data\; auto-rollback on failure):
@@ -141,8 +141,8 @@
      * Linux / macOS: ./demo.sh [端口] [重启小时数]（例如：./demo.sh 8088 或 ./demo.sh 8088 12）
      * 快速测试可先设置环境变量 RESET_SECONDS=30（以秒为单位覆盖重置周期）。
      到达周期后系统会自动停机、删除 data、从 data.bak 还原并重新启动。
-     * 若希望每次重置时同步自动更新程序（均免 Token），可在启动前设置环境变量：
-       set AUTO_UPDATE_CHANNEL=release（正式版）或 set AUTO_UPDATE_CHANNEL=edge（master 最新开发预览版）
+     * demo.bat 默认已启用免 Token 自动更新（AUTO_UPDATE_CHANNEL=edge，跟踪 master 最新预览版）；
+       启动前可设环境变量覆盖：set AUTO_UPDATE_CHANNEL=release（改追正式版）或 set AUTO_UPDATE_CHANNEL=off（关闭）。
 
 【Windows 自动更新（update-portable.ps1）】
   - 升级最新正式版（免 Token，不动 data\，失败自动回滚至 ROOT.war.bak）：
@@ -197,8 +197,8 @@
      * Windows: demo.bat [ポート] [時間]（例: demo.bat 8088 または demo.bat 8088 12）
      * Linux / macOS: ./demo.sh [ポート] [時間]（例: ./demo.sh 8088 または ./demo.sh 8088 12）
      * テスト用に環境変数 RESET_SECONDS=30 で秒単位の上書きも可能です。
-     * リセット時に自動アップデートも行う場合（トークン不要）は、起動前に環境変数
-       AUTO_UPDATE_CHANNEL=release（安定版）または AUTO_UPDATE_CHANNEL=edge（master 開発プレビュー版）を設定してください。
+     * demo.bat は既定でトークン不要の自動更新（AUTO_UPDATE_CHANNEL=edge、master 最新プレビュー）が有効です。
+       起動前に AUTO_UPDATE_CHANNEL=release（安定版）または off（無効）で上書きできます。
 
 【Windows 自動アップデート（update-portable.ps1）】
   - 最新安定版へワンコマンド更新（トークン不要・data\ 保持・起動失敗時は ROOT.war.bak へ自動ロールバック）：
@@ -253,8 +253,8 @@
      * Windows: demo.bat [cổng] [số giờ] (ví dụ: demo.bat 8088 hoặc demo.bat 8088 12)
      * Linux / macOS: ./demo.sh [cổng] [số giờ] (ví dụ: ./demo.sh 8088 hoặc ./demo.sh 8088 12)
      * Để thử nghiệm nhanh, có thể đặt biến môi trường RESET_SECONDS=30.
-     * Để tự động kiểm tra và cập nhật mỗi chu kỳ đặt lại (không cần token), đặt biến môi trường
-       AUTO_UPDATE_CHANNEL=release (bản chính thức) hoặc AUTO_UPDATE_CHANNEL=edge (bản xem trước master) trước khi chạy demo.bat.
+     * demo.bat bật sẵn tự động cập nhật không cần token (AUTO_UPDATE_CHANNEL=edge, bản xem trước master);
+       có thể ghi đè trước khi chạy bằng AUTO_UPDATE_CHANNEL=release (bản chính thức) hoặc off (tắt).
 
 [Tự động cập nhật trên Windows (update-portable.ps1)]
   - Nâng cấp lên bản phát hành chính thức mới nhất (không cần token; giữ nguyên data\; tự hoàn tác về ROOT.war.bak nếu lỗi):

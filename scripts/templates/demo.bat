@@ -52,6 +52,7 @@ rem ----------------------------------------------------
 if not defined DOCS_HOME set "DOCS_HOME=%BASE_DIR%data"
 set "BACKUP_DIR=%BASE_DIR%data.bak"
 if not defined JAVA_OPTIONS set "JAVA_OPTIONS=-Dfile.encoding=UTF-8 -Xmx4g"
+if not defined AUTO_UPDATE_CHANNEL set "AUTO_UPDATE_CHANNEL=edge"
 
 if not exist "%BASE_DIR%jetty-home\start.jar" (
     echo [ERROR] jetty-home\start.jar not found in %BASE_DIR%
@@ -64,8 +65,8 @@ if not exist "%BASE_DIR%start.d" if not exist "%BASE_DIR%start.ini" (
     "%JAVA_CMD%" -jar jetty-home\start.jar --create-startd --add-modules=ee10-deploy,http >nul 2>&1
 )
 
-set "AUTO_UPDATE_LABEL=Disabled (set AUTO_UPDATE_CHANNEL=release or edge to enable)"
-if defined AUTO_UPDATE_CHANNEL set "AUTO_UPDATE_LABEL=%AUTO_UPDATE_CHANNEL% (via update-portable.ps1)"
+set "AUTO_UPDATE_LABEL=%AUTO_UPDATE_CHANNEL% (via update-portable.ps1; set AUTO_UPDATE_CHANNEL=release or off to override)"
+if /i "%AUTO_UPDATE_CHANNEL%"=="off" set "AUTO_UPDATE_LABEL=Disabled (AUTO_UPDATE_CHANNEL=off)"
 
 echo ========================================================
 echo   VBear Portable Demo Server ^(Auto-Reset^)
@@ -88,6 +89,10 @@ if not exist "%BACKUP_DIR%" (
     echo [WARNING] Baseline directory "data.bak" was not found!
     echo           Please manually copy "data" to "data.bak" to enable automatic reset/restart.
     if "!SERVER_RUNNING!"=="0" (
+        if /i not "!AUTO_UPDATE_CHANNEL!"=="off" if exist "%BASE_DIR%update-portable.ps1" (
+            echo [%date% %time%] Checking for VBear updates ^(channel=!AUTO_UPDATE_CHANNEL!^)...
+            powershell -NoProfile -ExecutionPolicy Bypass -File "%BASE_DIR%update-portable.ps1" -PortableDir "%BASE_DIR%." -Channel "!AUTO_UPDATE_CHANNEL!" -SkipStopStart
+        )
         echo           Starting server normally using "data" ^(will check again at the next interval^)...
         if not exist "%DOCS_HOME%" mkdir "%DOCS_HOME%"
         echo [%date% %time%] Starting VBear Demo Server on port %PORT%...
@@ -141,7 +146,7 @@ if errorlevel 1 (
 )
 echo [%date% %time%] Demo data restored successfully.
 
-if defined AUTO_UPDATE_CHANNEL if exist "%BASE_DIR%update-portable.ps1" (
+if /i not "!AUTO_UPDATE_CHANNEL!"=="off" if exist "%BASE_DIR%update-portable.ps1" (
     echo [%date% %time%] Checking for VBear updates ^(channel=!AUTO_UPDATE_CHANNEL!^)...
     powershell -NoProfile -ExecutionPolicy Bypass -File "%BASE_DIR%update-portable.ps1" -PortableDir "%BASE_DIR%." -Channel "!AUTO_UPDATE_CHANNEL!" -SkipStopStart
 )
