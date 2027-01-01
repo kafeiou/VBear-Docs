@@ -546,12 +546,8 @@ public class UserResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
-        // Deletes the server token
-        try {
-            authenticationTokenDao.delete(authToken);
-        } catch (Exception e) {
-            throw new ServerException("AuthenticationTokenError", "Error deleting the authentication token: " + authToken, e);
-        }
+        // Deletes the server token idempotently (safe against concurrent/double-click logout)
+        authenticationTokenDao.deleteIfExists(authToken);
 
         // Deletes the client token in the HTTP response
         JsonObjectBuilder response = Json.createObjectBuilder();

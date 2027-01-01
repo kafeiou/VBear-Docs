@@ -735,10 +735,7 @@ public class DelegationResource extends BaseResource {
         User delegateActor = userDao.getById(currentToken.getDelegateUserId());
         User principalUser = userDao.getById(principal.getId());
 
-        try {
-            tokenDao.delete(currentToken.getId());
-        } catch (Exception ignored) {
-        }
+        tokenDao.deleteIfExists(currentToken.getId());
 
         if (delegateActor == null || delegateActor.getDeleteDate() != null || delegateActor.getDisableDate() != null) {
             throw new ForbiddenClientException();

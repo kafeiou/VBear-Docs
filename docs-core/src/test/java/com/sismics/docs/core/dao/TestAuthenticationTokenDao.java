@@ -37,4 +37,29 @@ public class TestAuthenticationTokenDao extends BaseTransactionalTest {
         List<AuthenticationToken> remaining = dao.getByUserId(user.getId());
         Assert.assertTrue(remaining.isEmpty());
     }
+
+    @Test
+    public void testDeleteIfExistsIdempotent() throws Exception {
+        User user = createUser("auth_token_idempotent_user");
+
+        AuthenticationTokenDao dao = new AuthenticationTokenDao();
+        AuthenticationToken token = new AuthenticationToken();
+        token.setUserId(user.getId());
+        token.setLongLasted(false);
+        String tokenId = dao.create(token);
+        ThreadLocalContext.get().getEntityManager().flush();
+
+        // Load into L1 cache just like TokenBasedSecurityFilter.authenticate() does
+        Assert.assertNotNull(dao.get(tokenId));
+
+        // First delete removes 1 row and detaches L1 cache entry
+        Assert.assertEquals(1, dao.deleteIfExists(tokenId));
+        Assert.assertNull(dao.get(tokenId));
+
+        // Repeating delete on an already-removed token returns 0 without OptimisticLockException
+        Assert.assertEquals(0, dao.deleteIfExists(tokenId));
+        Assert.assertEquals(0, dao.deleteIfExists(null));
+        Assert.assertEquals(0, dao.deleteIfExists(""));
+        ThreadLocalContext.get().getEntityManager().flush();
+    }
 }
