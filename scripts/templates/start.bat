@@ -66,7 +66,7 @@ if not exist "%DOCS_HOME%" mkdir "%DOCS_HOME%"
 if not defined JAVA_OPTIONS set "JAVA_OPTIONS=-Dfile.encoding=UTF-8 -Xmx4g"
 
 echo ========================================================
-echo   VBear (4.0.0-SNAPSHOT) Portable Server
+echo   VBear (4.0.0) Portable Server
 echo ========================================================
 echo   Web URL:       http://localhost:%PORT%/
 echo   Data Path:     %DOCS_HOME%

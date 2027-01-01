@@ -300,12 +300,12 @@
           <td class="col-name">Configuração do Sistema</td>
           <td>
             Gerenciamento centralizado de chaves e parâmetros principais do sistema:<br/>
-            2. Criptografia de armazenamento de arquivos (bloqueio único na primeira inicialização para criptografado ou não criptografado; imutável após o bloqueio)<br/>
-            3. Envio de arquivos com nome duplicado (permitir/bloquear que a mesma conta envie arquivos com o mesmo nome)<br/>
-            4. Chave global de download de arquivos (controla se usuários comuns podem baixar arquivos)<br/>
-            5. Chave de substituição silenciosa de arquivos e permissão para visualizar membros de grupos aos quais o usuário não pertence<br/>
-            6. Visibilidade para mecanismos de busca (controla <code>/robots.txt</code> e <code>X-Robots-Tag</code>)<br/>
-            7. Configurações de reconhecimento de texto OCR e AI Vision, e-mail SMTP e parâmetros básicos do site
+            1. Criptografia de armazenamento de arquivos (bloqueio único na primeira inicialização para criptografado ou não criptografado; imutável após o bloqueio)<br/>
+            2. Envio de arquivos com nome duplicado (permitir/bloquear que a mesma conta envie arquivos com o mesmo nome)<br/>
+            3. Chave global de download de arquivos (controla se usuários comuns podem baixar arquivos)<br/>
+            4. Chave de substituição silenciosa de arquivos e permissão para visualizar membros de grupos aos quais o usuário não pertence<br/>
+            5. Visibilidade para mecanismos de busca (controla <code>/robots.txt</code> e <code>X-Robots-Tag</code>)<br/>
+            6. Configurações de reconhecimento de texto OCR e AI Vision, e-mail SMTP e parâmetros básicos do site
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Níveis organizacionais (L0–L4) e nomes multilíngues</strong>: Grupos podem ser <code>Funcionais</code> ou hierárquicos (<code>L1 Seção</code> &rarr; <code>L2 Departamento</code> &rarr; <code>L3 Divisão</code> &rarr; <code>L4 Empresa</code>) com nomes localizados na UI e PDFs.</li>
       <li><strong>Cargo e faixas (1–10)</strong>: Cargo e faixa (1–10) opcionais por usuário e rótulos personalizáveis por idioma na Configuração do sistema.</li>
       <li><strong>Roteamento dinâmico avançado</strong>: Suporta <strong>Gestor por nível</strong>, <strong>Gestor por faixa</strong> e <strong>Gestor de grupo específico</strong> com deduplicação automática de unidades ancestrais.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Segurança avançada, Delegação, Backup Restic e Cliente desktop</h2>
+
+    <h3>9.1 Espaço pessoal de tags e bloqueio de download por tag</h3>
+    <ul>
+      <li><strong>Espaço pessoal</strong>: Cada usuário padrão recebe uma tag raiz privada fixada no topo (até 5 níveis, sem compartilhamento externo de ACL). Arquivar um documento compartilhado sem tags no espaço pessoal não o oculta em <em>Documentos sem tags</em> para colegas autorizados.</li>
+      <li><strong>Bloqueio de download por tag (<code>block_download</code>)</strong>: Administradores e <code>tag_editor</code> podem bloquear downloads em tags públicas (herdado até quebra de herança), impedindo downloads, ZIP e PDF do documento para usuários não isentos (mantendo visualização online, PDF de fluxo e OnlyOffice somente leitura).</li>
+    </ul>
+
+    <h3>9.2 Envio de visitantes em links, OnlyOffice e comparação de versões</h3>
+    <ul>
+      <li><strong>Envio bidirecional e modo somente envio</strong>: Links compartilhados suportam data de expiração, upload por visitantes, limite dinâmico de arquivos e nome do remetente. O modo <em>Somente upload</em> oculta arquivos existentes e comentários com renomeação automática sem conflitos.</li>
+      <li><strong>OnlyOffice e visualização Office legado</strong>: Permite edição colaborativa no navegador de Word, Excel, PowerPoint e PDF, além de suporte local Java para <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> e Diff de versões online.</li>
+    </ul>
+
+    <h3>9.3 Backup criptografado Restic, restauração de migração e atualização</h3>
+    <ul>
+      <li><strong>Snapshots criptografados Restic</strong>: Em <em>Configurações &gt; Backup e restauração</em> protege banco de dados e <code>storage/</code> com deduplicação, notas e restauração/exclusão/<code>prune</code> em modo de manutenção (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Migração na configuração inicial</strong>: O assistente inicial detecta repositórios Restic existentes para restauração completa com uma única senha; no modo de manutenção também permite atualizar o binário Restic com verificação <code>SHA256SUMS</code>.</li>
+    </ul>
+
+    <h3>9.4 Delegação dupla (<code>ALL</code> e <code>WORKFLOW</code>) e ativação automática</h3>
+    <ul>
+      <li><strong>Delegação total (<code>ALL</code>)</strong>: Até 10 delegados por titular com vigência opcional e troca de conta na barra superior, bloqueando configurações sensíveis (senha, 2FA, chaves API) com revogação imediata.</li>
+      <li><strong>Delegação por fluxos específicos (<code>WORKFLOW</code>)</strong>: Restrita aos modelos selecionados sem trocar de conta. As etapas pendentes aparecem diretamente na <em>Central de fluxos</em> do delegado sem gravar ACLs, com visualização mínima, última versão dos arquivos e revogação imediata após aprovação.</li>
+      <li><strong>Etapa automática (<code>ACTIVATE_DELEGATION</code>)</strong>: Ativa automaticamente delegados pré-configurados do solicitante após aprovação dentro do período aprovado.</li>
+    </ul>
+
+    <h3>9.5 Cliente de bandeja do sistema (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Utilitário JDK 21+ sem dependências</strong>: Monitora pendências próprias e delegadas na bandeja do Windows (ícone VBear animado), recarrega links personalizados de <code>menu.txt</code> em tempo real e suporta inicialização automática sem privilégios de administrador.</li>
+      <li><strong>Lista de permissões CIDR intranet</strong>: Configurável em <em>Configurações &gt; Configuração do sistema</em> (valida apenas o IP TCP real, bloqueia curingas globais e omite e-mails).</li>
     </ul>
   </div>
 

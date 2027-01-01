@@ -300,12 +300,12 @@
           <td class="col-name">Cấu hình hệ thống</td>
           <td>
             Quản lý tập trung các công tắc và tham số cốt lõi toàn hệ thống:<br/>
-            2. Mã hóa lưu trữ tệp (khóa một lần khi khởi động lần đầu ở chế độ mã hóa hoặc không mã hóa; không thể thay đổi sau khi khóa)<br/>
-            3. Tải lên tệp trùng tên (cho phép / không cho phép cùng một tài khoản tải lên tệp trùng tên)<br/>
-            4. Công tắc tải tệp toàn cục (kiểm soát người dùng thông thường có được phép tải tệp hay không)<br/>
-            5. Công tắc thay thế tệp âm thầm và quyền xem thành viên của nhóm không trực thuộc<br/>
-            6. Hiển thị với công cụ tìm kiếm (kiểm soát <code>/robots.txt</code> và <code>X-Robots-Tag</code>)<br/>
-            7. Cấu hình nhận dạng văn bản OCR và AI Vision, thư SMTP và thiết lập cơ bản của trang web
+            1. Mã hóa lưu trữ tệp (khóa một lần khi khởi động lần đầu ở chế độ mã hóa hoặc không mã hóa; không thể thay đổi sau khi khóa)<br/>
+            2. Tải lên tệp trùng tên (cho phép / không cho phép cùng một tài khoản tải lên tệp trùng tên)<br/>
+            3. Công tắc tải tệp toàn cục (kiểm soát người dùng thông thường có được phép tải tệp hay không)<br/>
+            4. Công tắc thay thế tệp âm thầm và quyền xem thành viên của nhóm không trực thuộc<br/>
+            5. Hiển thị với công cụ tìm kiếm (kiểm soát <code>/robots.txt</code> và <code>X-Robots-Tag</code>)<br/>
+            6. Cấu hình nhận dạng văn bản OCR và AI Vision, thư SMTP và thiết lập cơ bản của trang web
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Cấp tổ chức nhóm (L0–L4) &amp; Tên đa ngôn ngữ</strong>: Nhóm có thể đặt là <code>Nhóm chức năng</code> hoặc <code>L1 Tổ</code> &rarr; <code>L2 Phòng</code> &rarr; <code>L3 Khối</code> &rarr; <code>L4 Công ty</code>, kèm tên hiển thị đa ngôn ngữ trên UI, tìm kiếm và PDF.</li>
       <li><strong>Chức danh &amp; Cấp bậc (1–10)</strong>: Quản trị viên gán chức danh và cấp bậc 1–10 cho người dùng, đồng thời tùy chỉnh nhãn theo ngôn ngữ tại <em>Cấu hình hệ thống</em>.</li>
       <li><strong>Định tuyến động nâng cao</strong>: Hỗ trợ <strong>Quản lý theo cấp tổ chức</strong>, <strong>Quản lý theo cấp bậc (&ge; Bậc)</strong> và <strong>Quản lý nhóm chỉ định</strong>, tự động ưu tiên đơn vị cấp thấp nhất khi thuộc cả đơn vị cha và con.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Bảo mật nâng cao, Ủy quyền công việc, Sao lưu Restic &amp; Ứng dụng khay hệ thống</h2>
+
+    <h3>9.1 Không gian thẻ cá nhân &amp; Khóa cứng cấm tải theo thẻ</h3>
+    <ul>
+      <li><strong>Không gian thẻ cá nhân</strong>: Mỗi tài khoản (trừ khách) tự động có một thẻ gốc riêng tư ghim trên cùng (hỗ trợ tối đa 5 cấp thẻ con, không cho phép chia sẻ ACL). Khi đưa tài liệu chung chưa gắn thẻ vào không gian cá nhân, đồng nghiệp có quyền vẫn thấy tài liệu đó trong mục <em>Tài liệu chưa gắn thẻ</em>. Quản trị viên có thể bật/tắt tại <em>Cài đặt &gt; Cấu hình hệ thống</em>.</li>
+      <li><strong>Khóa cấm tải theo thẻ (<code>block_download</code>)</strong>: Quản trị viên và <code>tag_editor</code> có thể bật khóa cấm tải trên thẻ công khai (tự kế thừa xuống thẻ con cho tới ranh giới tắt kế thừa). Khi tài liệu gắn thẻ bị khóa, người không được miễn trừ sẽ không thể tải tệp, tải ZIP hay xuất PDF tài liệu (vẫn xem trực tuyến và xuất PDF quy trình duyệt, OnlyOffice khóa chỉ đọc). Người tạo, người tải tệp, <code>ADMIN</code> và <code>tag_editor</code> được miễn trừ.</li>
+    </ul>
+
+    <h3>9.2 Khách tải tệp qua liên kết chia sẻ, Đồng soạn thảo OnlyOffice &amp; So sánh phiên bản</h3>
+    <ul>
+      <li><strong>Tải tệp hai chiều &amp; Chế độ chỉ nhận tệp (Upload-Only)</strong>: Liên kết chia sẻ hỗ trợ thời hạn hết hạn, cho phép khách tải tệp bổ sung, giới hạn tổng số tệp động và yêu cầu nhập tên người tải. Ở chế độ chỉ nhận tệp, khách không thấy tệp hiện có hay bình luận; tệp trùng tên tự động đánh số và thông báo cho chủ sở hữu.</li>
+      <li><strong>OnlyOffice &amp; Xem trước Office cũ</strong>: Kết nối OnlyOffice Document Server để chỉnh sửa trực tuyến Word, Excel, PowerPoint, PDF; trình xử lý thuần Java cũng hỗ trợ xem trước <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> ngoại tuyến và so sánh khác biệt phiên bản tệp (Diff).</li>
+    </ul>
+
+    <h3>9.3 Sao lưu mã hóa Restic, Khôi phục di chuyển máy chủ mới &amp; Nâng cấp bảo trì</h3>
+    <ul>
+      <li><strong>Ảnh chụp mã hóa Restic</strong>: Tại <em>Cài đặt &gt; Sao lưu &amp; Khôi phục</em>, sao lưu đồng bộ cơ sở dữ liệu và thư mục <code>storage/</code> với mã hóa chống trùng lặp, ghi chú, tìm kiếm phân trang, cùng khôi phục, xóa ảnh chụp và giải phóng dung lượng (<code>prune</code>) trong chế độ bảo trì (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Khôi phục di chuyển ngay từ trình thiết lập ban đầu</strong>: Trên máy chủ mới, trình thiết lập tự phát hiện kho Restic có sẵn và cho phép khôi phục toàn bộ chỉ bằng một lần nhập mật khẩu gốc; chế độ bảo trì cũng hỗ trợ nâng cấp tệp thực thi Restic có xác thực <code>SHA256SUMS</code>.</li>
+    </ul>
+
+    <h3>9.4 Ủy quyền công việc hai chế độ (<code>ALL</code> &amp; <code>WORKFLOW</code>) &amp; Tự động kích hoạt</h3>
+    <ul>
+      <li><strong>Ủy quyền toàn phần (<code>ALL</code>)</strong>: Quản trị viên (hoặc người dùng khi được bật quyền tự quản lý) có thể chỉ định tối đa 10 người đại diện kèm khung thời gian tùy chọn. Người đại diện chuyển đổi tài khoản từ thanh điều hướng trên cùng để xử lý công việc, đồng thời bị chặn tuyệt đối các cài đặt nhạy cảm (mật khẩu, 2FA, API Key) và tự thu hồi ngay khi hết hạn hoặc tắt.</li>
+      <li><strong>Ủy quyền theo quy trình chỉ định (<code>WORKFLOW</code>)</strong>: Chỉ cấp quyền cho 1 hoặc nhiều mẫu quy trình và không cho phép chuyển tài khoản. Các bước chờ duyệt xuất hiện trực tiếp trong <em>Trung tâm quy trình &gt; Chờ tôi duyệt</em> với nhãn <code>[Đại diện X]</code> để phê duyệt, trả lại, từ chối hoặc chuyển giao trực tiếp. Hệ thống không ghi ACL tài liệu, chỉ hiển thị thông tin tối thiểu cùng tệp mới nhất và thu hồi quyền ngay sau khi ký xong.</li>
+      <li><strong>Bước tự động kích hoạt ủy quyền (<code>ACTIVATE_DELEGATION</code>)</strong>: Sau bước phê duyệt đơn nghỉ phép, hệ thống tự động kích hoạt các quy tắc ủy quyền đã cài sẵn của người tạo theo khoảng thời gian biểu mẫu.</li>
+    </ul>
+
+    <h3>9.5 Ứng dụng khay hệ thống theo dõi chờ duyệt (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Tiện ích JDK 21+ không phụ thuộc ngoài</strong>: <code>vbear-tray.jar</code> chạy thường trú tại khay hệ thống Windows (biểu tượng VBear tĩnh khi rảnh, VBear vẫy tay khi có đơn chờ), hiển thị số lượng của bản thân và được ủy quyền khi di chuột, tự nạp lại liên kết tùy chỉnh từ <code>menu.txt</code> và hỗ trợ tự khởi động cùng Windows không cần quyền quản trị.</li>
+      <li><strong>Danh sách trắng CIDR mạng nội bộ</strong>: Quản trị viên có thể bật danh sách CIDR nội bộ tin cậy trong <em>Cài đặt &gt; Cấu hình hệ thống</em> cho phép tra cứu số lượng chờ duyệt không cần đăng nhập (chỉ kiểm tra IP TCP thực, chặn dải toàn mạng và ẩn email).</li>
     </ul>
   </div>
 

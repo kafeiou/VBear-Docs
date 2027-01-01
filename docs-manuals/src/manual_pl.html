@@ -300,12 +300,12 @@
           <td class="col-name">Konfiguracja systemu</td>
           <td>
             Centralne zarządzanie kluczowymi przełącznikami i parametrami systemu:<br/>
-            2. Szyfrowanie pamięci plików (jednorazowa blokada przy pierwszym uruchomieniu na tryb szyfrowany lub nieszyfrowany; brak możliwości zmiany po zablokowaniu)<br/>
-            3. Przesyłanie plików o powtarzających się nazwach (zezwolenie/blokada przesyłania plików o tej samej nazwie przez to samo konto)<br/>
-            4. Globalny przełącznik pobierania plików (określa, czy zwykli użytkownicy mogą pobierać pliki)<br/>
-            5. Przełącznik cichej podmiany plików oraz uprawnienie do podglądu członków grup spoza własnych grup<br/>
-            6. Widoczność dla wyszukiwarek (sterowanie <code>/robots.txt</code> i <code>X-Robots-Tag</code>)<br/>
-            7. Ustawienia rozpoznawania tekstu OCR i AI Vision, poczty SMTP oraz podstawowych parametrów witryny
+            1. Szyfrowanie pamięci plików (jednorazowa blokada przy pierwszym uruchomieniu na tryb szyfrowany lub nieszyfrowany; brak możliwości zmiany po zablokowaniu)<br/>
+            2. Przesyłanie plików o powtarzających się nazwach (zezwolenie/blokada przesyłania plików o tej samej nazwie przez to samo konto)<br/>
+            3. Globalny przełącznik pobierania plików (określa, czy zwykli użytkownicy mogą pobierać pliki)<br/>
+            4. Przełącznik cichej podmiany plików oraz uprawnienie do podglądu członków grup spoza własnych grup<br/>
+            5. Widoczność dla wyszukiwarek (sterowanie <code>/robots.txt</code> i <code>X-Robots-Tag</code>)<br/>
+            6. Ustawienia rozpoznawania tekstu OCR i AI Vision, poczty SMTP oraz podstawowych parametrów witryny
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Poziomy organizacyjne (L0–L4) i nazwy wielojęzyczne</strong>: Grupy mogą być <code>Funkcjonalne</code> lub hierarchiczne (<code>L1 Sekcja</code> &rarr; <code>L2 Dział</code> &rarr; <code>L3 Pion</code> &rarr; <code>L4 Firma</code>) z lokalizowanymi nazwami w UI i PDF.</li>
       <li><strong>Stanowisko i stopnie (1–10)</strong>: Opcjonalne stanowisko i stopień (1–10) dla użytkownika oraz konfigurowalne etykiety w Ustawieniach systemu.</li>
       <li><strong>Zaawansowany routing dynamiczny</strong>: Obsługuje <strong>Kierownika poziomu</strong>, <strong>Kierownika według stopnia</strong> oraz <strong>Kierownika wybranej grupy</strong>.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Zaawansowane bezpieczeństwo, Zastępstwa, Kopie Restic i Klient desktopowy</h2>
+
+    <h3>9.1 Osobista przestrzeń tagów i blokada pobierania na poziomie tagu</h3>
+    <ul>
+      <li><strong>Osobista przestrzeń tagów</strong>: Każdy standardowy użytkownik otrzymuje prywatny tag główny (do 5 poziomów, bez udostępniania ACL). Umieszczenie współdzielonego dokumentu bez tagów w przestrzeni osobistej nie ukrywa go w widoku <em>Dokumenty bez tagów</em> dla innych uprawnionych osób.</li>
+      <li><strong>Blokada pobierania (<code>block_download</code>)</strong>: Administratorzy i <code>tag_editor</code> mogą zablokować pobieranie dla tagów publicznych (dziedziczone do granicy dziedziczenia), blokując pobieranie, ZIP i PDF dokumentu dla niezwolnionych użytkowników (podgląd online, PDF obiegu i OnlyOffice tylko do odczytu pozostają dostępne).</li>
+    </ul>
+
+    <h3>9.2 Przesyłanie plików przez gości, OnlyOffice i porównywanie wersji</h3>
+    <ul>
+      <li><strong>Przesyłanie i tryb tylko odbioru</strong>: Linki udostępniania obsługują datę wygaśnięcia, przesyłanie plików przez gości, dynamiczny limit plików oraz nazwę nadawcy. Tryb <em>Tylko przesyłanie</em> całkowicie ukrywa istniejące pliki i komentarze z automatycznym numerowaniem duplikatów.</li>
+      <li><strong>OnlyOffice i podgląd starszego Office</strong>: Edycja i współedycja Word, Excel, PowerPoint i PDF w przeglądarce oraz lokalny podgląd Java dla <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> i porównywanie wersji plików (Diff).</li>
+    </ul>
+
+    <h3>9.3 Szyfrowane kopie Restic, migracja początkowa i aktualizacja</h3>
+    <ul>
+      <li><strong>Szyfrowane migawki Restic</strong>: W <em>Ustawienia &gt; Kopia zapasowa i przywracanie</em> tworzy deduplikowane kopie bazy i <code>storage/</code> oraz obsługuje przywracanie, usuwanie migawek i <code>prune</code> w trybie konserwacji (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Migracja w kreatorze startowym</strong>: Na nowym serwerze kreator wykrywa istniejące repozytorium Restic i przywraca pełną kopię jednym hasłem; w trybie konserwacji możliwa jest aktualizacja pliku binarnego Restic z weryfikacją <code>SHA256SUMS</code>.</li>
+    </ul>
+
+    <h3>9.4 Zastępstwa dwuzakresowe (<code>ALL</code> i <code>WORKFLOW</code>) oraz autoaktywacja</h3>
+    <ul>
+      <li><strong>Pełne zastępstwo (<code>ALL</code>)</strong>: Do 10 zastępców na osobę z opcjonalnym harmonogramem i przełączaniem konta z górnego paska, przy blokadzie wrażliwych ustawień (hasło, 2FA, klucze API) i natychmiastowym unieważnianiu.</li>
+      <li><strong>Zastępstwo wybranych obiegów (<code>WORKFLOW</code>)</strong>: Ograniczone do wskazanych szablonów bez przełączania konta. Oczekujące kroki pojawiają się bezpośrednio w <em>Centrum obiegów</em> zastępcy bez zapisywania ACL, z minimalnym widokiem, najnowszymi załącznikami i natychmiastowym cofnięciem dostępu po podpisaniu.</li>
+      <li><strong>Krok automatyczny (<code>ACTIVATE_DELEGATION</code>)</strong>: Automatycznie aktywuje skonfigurowanych zastępców wnioskodawcy po zatwierdzeniu wniosku na wskazany okres.</li>
+    </ul>
+
+    <h3>9.5 Klient zasobnika systemowego (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Narzędzie JDK 21+ bez zależności</strong>: Wyświetla w zasobniku Windows liczbę własnych i zastępowanych zadań (animowana ikona VBear), przeładowuje na żywo linki z <code>menu.txt</code> i obsługuje autostart bez uprawnień administratora.</li>
+      <li><strong>Lista dozwolonych CIDR intranetu</strong>: Opcjonalna konfiguracja w <em>Ustawienia &gt; Konfiguracja systemu</em> (weryfikuje wyłącznie rzeczywisty adres IP TCP, odrzuca maski globalne i pomija adresy e-mail).</li>
     </ul>
   </div>
 

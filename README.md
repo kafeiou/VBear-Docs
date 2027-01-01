@@ -5,7 +5,7 @@ account : admin
 password : Demo@2026     
 • All demo accounts use the same password: Demo@2026
 
-# VBear-Docs (4.0.0-SNAPSHOT)
+# VBear-Docs (4.0.0)
 
 **VBear-Docs** *(a.k.a. **VBear**)* — is an open-source, lightweight document management system for individuals and businesses.
 
@@ -40,7 +40,7 @@ password : Demo@2026
 - **Full-Text Search & Extensible AI OCR**: Powered by Apache Lucene (with instant suggestions and highlighting) and an extensible OCR pipeline supporting local Tesseract, Ollama Vision AI, and OpenAI-compatible Vision APIs with smart per-page PDF text detection and automatic fallback.
 - **Hierarchical Tags, Personal Private Space & Report Export**: Multi-level nested tag tree navigation with automatic ancestor permission inheritance, customizable security boundaries, per-user owner-only Personal Space, and hierarchical tag report/archive export (PDF, HTML, Excel, and JSON ZIP).
 - **Granular Document, Tag & Share Download Security**: User/group access control, global, tag-level hard-lock (inheriting down subtags), and per-document download controls, share-level export restrictions and visitor upload/file-drop modes, and 256-bit AES storage encryption.
-- **Enterprise Authentication & Offboarding Governance**: Supports internal authentication, multi-LDAP directory failover integration with LDAPS/STARTTLS and connection testing, Two-Factor Authentication (TOTP), instant session revocation on account deactivation, and one-click asset and permission handover.
+- **Enterprise Authentication, Delegation & Offboarding Governance**: Supports internal authentication, multi-LDAP directory failover integration with LDAPS/STARTTLS and connection testing, Two-Factor Authentication (TOTP), dual-scope user delegation (full Act-As account switching and workflow-scoped no-switch approval), instant session revocation on account deactivation, and one-click asset and permission handover.
 - **Full System Backup, Restore & Disaster Recovery**: Built-in Restic encrypted deduplicated full backup (DB + physical files) with one-click snapshot restore, fresh-server migration restore right from the Initial Setup Wizard, maintenance-mode verified Restic upgrades, and streaming lightweight ZIP backup with H2 ↔ PostgreSQL migration support.
 - **Document Lifecycle, Trash & Collaboration**: File versioning with custom version labels, Trash / Recycle Bin recovery, Dublin Core and custom metadata, document review workflows, comments, audit logs, per-user storage quotas (including unlimited quota support), and URL sharing.
 - **Automated Import, Desktop Tray Client & Integration**: EML email import, automated IMAP inbox scanning, customizable SMTP notifications, RESTful Web API, outgoing Webhooks, and standalone companion tools including a zero-dependency JDK 21+ desktop system-tray pending workflow notifier (`tools/workflow-tray-client/`).
@@ -74,10 +74,10 @@ mvn clean package -DskipTests
 ```
 *(or `mvn clean install -DskipTests`)*
 
-This build uses `frontend-maven-plugin` to automatically download a portable Node.js runtime into `target/`, bundle and minify the frontend assets into `dist/`, and generate the clean, deployable WAR archive (`docs-web-4.0.0-SNAPSHOT.war`, without raw `src/` directories) — **requiring only JDK 25 and Maven on the host machine**:
+This build uses `frontend-maven-plugin` to automatically download a portable Node.js runtime into `target/`, bundle and minify the frontend assets into `dist/`, and generate the clean, deployable WAR archive (`docs-web-4.0.0.war`, without raw `src/` directories) — **requiring only JDK 25 and Maven on the host machine**:
 
 ```text
-docs-web/target/docs-web-4.0.0-SNAPSHOT.war
+docs-web/target/docs-web-4.0.0.war
 ```
 
 ### Build Standalone Portable Edition (No Docker Required)
@@ -95,7 +95,7 @@ chmod +x package-portable.sh && ./package-portable.sh
 This automatically downloads the base Jetty 12 ZIP into `tools/jetty/` if absent, compiles the WAR, assembles all modules, and outputs:
 
 ```text
-target/VBear-Docs-4.0.0-SNAPSHOT-portable.zip
+target/VBear-Docs-4.0.0-portable.zip
 ```
 
 Simply unzip this package on any computer with Java 25 and run `start.bat` or `./start.sh`!
@@ -119,7 +119,7 @@ mvn jetty:run
 mvn clean package -DskipTests
 
 # Step 2: Build the Docker image (or use docker compose)
-docker build -t vbear-docs:4.0.0-SNAPSHOT .
+docker build -t vbear-docs:4.0.0 .
 ```
 
 A `Dockerfile` is included to build a self-contained container image based on Ubuntu 26.04 LTS with OpenJDK 25, Jetty 12.1 (`ee10`), Tesseract OCR, `ffmpeg`, and `mediainfo`, listening on port `8080`.

@@ -300,12 +300,12 @@
           <td class="col-name">Config. del sistema</td>
           <td>
             Administración centralizada de interruptores y parámetros principales del sitio:<br/>
-            2. Cifrado de almacenamiento de archivos (bloqueo único al primer inicio con o sin cifrado; inmutable tras bloquearse)<br/>
-            3. Carga de nombres de archivo duplicados (permitir/impedir que la misma cuenta suba archivos con el mismo nombre)<br/>
-            4. Interruptor global de descarga de archivos (controla si los usuarios estándar pueden descargar archivos)<br/>
-            5. Interruptor de reemplazo silencioso de archivos, permiso para ver miembros de grupos ajenos<br/>
-            6. Visibilidad para motores de búsqueda (controla <code>/robots.txt</code> y <code>X-Robots-Tag</code>)<br/>
-            7. Configuración de reconocimiento de texto OCR y AI Vision, correo SMTP y configuración básica del sitio
+            1. Cifrado de almacenamiento de archivos (bloqueo único al primer inicio con o sin cifrado; inmutable tras bloquearse)<br/>
+            2. Carga de nombres de archivo duplicados (permitir/impedir que la misma cuenta suba archivos con el mismo nombre)<br/>
+            3. Interruptor global de descarga de archivos (controla si los usuarios estándar pueden descargar archivos)<br/>
+            4. Interruptor de reemplazo silencioso de archivos, permiso para ver miembros de grupos ajenos<br/>
+            5. Visibilidad para motores de búsqueda (controla <code>/robots.txt</code> y <code>X-Robots-Tag</code>)<br/>
+            6. Configuración de reconocimiento de texto OCR y AI Vision, correo SMTP y configuración básica del sitio
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Niveles organizativos (L0–L4) y nombres multilingües</strong>: Los grupos pueden ser <code>Funcionales</code> o jerárquicos (<code>L1 Sección</code> &rarr; <code>L2 Departamento</code> &rarr; <code>L3 División</code> &rarr; <code>L4 Empresa</code>) con nombres localizados en UI y PDF.</li>
       <li><strong>Cargo y rangos (1–10)</strong>: Cargo y rango (1–10) opcionales por usuario y etiquetas personalizables por idioma en Configuración del sistema.</li>
       <li><strong>Enrutamiento dinámico avanzado</strong>: Soporta <strong>Jefe por nivel</strong>, <strong>Jefe por rango</strong> y <strong>Jefe de grupo específico</strong> con deduplicación inteligente de unidades padre.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Seguridad avanzada, Delegación, Respaldo Restic y Cliente de escritorio</h2>
+
+    <h3>9.1 Espacio personal de etiquetas y bloqueo de descarga por etiqueta</h3>
+    <ul>
+      <li><strong>Espacio personal</strong>: Cada usuario estándar recibe una etiqueta raíz privada fijada (hasta 5 niveles, sin ACL externos). Archivar un documento compartido sin etiquetas en su espacio personal no lo oculta de <em>Documentos sin etiquetas</em> para otros colegas autorizados.</li>
+      <li><strong>Bloqueo de descarga por etiqueta (<code>block_download</code>)</strong>: Administradores y <code>tag_editor</code> pueden bloquear descargas en etiquetas públicas (heredable hasta romper herencia). Impide descargas, ZIP y exportación PDF del documento a usuarios no exentos, manteniendo vista previa, PDF de flujo y OnlyOffice en solo lectura.</li>
+    </ul>
+
+    <h3>9.2 Carga de visitantes en enlaces, OnlyOffice y comparación de versiones</h3>
+    <ul>
+      <li><strong>Carga bidireccional y modo solo recepción</strong>: Los enlaces compartidos admiten fecha de expiración, carga de archivos por visitantes, límite dinámico y nombre del remitente. En modo <em>Solo carga</em> se ocultan archivos existentes y comentarios, con renombrado automático sin colisiones.</li>
+      <li><strong>OnlyOffice y vista previa de Office clásico</strong>: Permite edición colaborativa en navegador de Word, Excel, PowerPoint y PDF; también incluye soporte local Java para <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> y comparación de versiones en línea (Diff).</li>
+    </ul>
+
+    <h3>9.3 Respaldo cifrado Restic, restauración de migración y actualización</h3>
+    <ul>
+      <li><strong>Instantáneas cifradas Restic</strong>: En <em>Configuración &gt; Respaldo y restauración</em> respalda base de datos y <code>storage/</code> con deduplicación, notas y restauración/eliminación/<code>prune</code> en modo mantenimiento (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Migración en la configuración inicial</strong>: El asistente inicial detecta repositorios Restic existentes para restaurar el servidor con una sola contraseña; el modo mantenimiento permite actualizar el binario Restic con verificación <code>SHA256SUMS</code>.</li>
+    </ul>
+
+    <h3>9.4 Delegación dual (<code>ALL</code> y <code>WORKFLOW</code>) y activación automática</h3>
+    <ul>
+      <li><strong>Delegación total (<code>ALL</code>)</strong>: Hasta 10 delegados por usuario con vigencia opcional y cambio de cuenta desde la barra superior, bloqueando ajustes sensibles (contraseña, 2FA, claves API) con revocación instantánea.</li>
+      <li><strong>Delegación por flujos específicos (<code>WORKFLOW</code>)</strong>: Limitada a plantillas seleccionadas sin cambio de cuenta. Los pasos pendientes aparecen directamente en el <em>Centro de flujos</em> del delegado sin crear ACLs, con vista mínima, última versión de archivos y revocación inmediata al firmar.</li>
+      <li><strong>Paso automático (<code>ACTIVATE_DELEGATION</code>)</strong>: Activa automáticamente los delegados preconfigurados del solicitante tras la aprobación del rango de fechas.</li>
+    </ul>
+
+    <h3>9.5 Cliente de bandeja del sistema (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Utilidad JDK 21+ sin dependencias</strong>: Monitorea aprobaciones pendientes propias y delegadas en la bandeja de Windows (ícono VBear animado), recarga enlaces personalizados desde <code>menu.txt</code> y admite inicio automático sin permisos de administrador.</li>
+      <li><strong>Lista blanca CIDR intranet</strong>: Activación opcional en <em>Configuración &gt; Configuración del sistema</em> (verifica únicamente la IP TCP real, bloquea comodines globales y omite correos electrónicos).</li>
     </ul>
   </div>
 

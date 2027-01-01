@@ -300,12 +300,12 @@
           <td class="col-name">Configuração do Sistema</td>
           <td>
             Gestão centralizada de interruptores e parâmetros principais do sistema:<br/>
-            2. Encriptação de armazenamento de ficheiros (bloqueio único no primeiro arranque para encriptado ou não encriptado; imutável após bloqueio)<br/>
-            3. Carregamento de ficheiros com nomes duplicados (permitir/bloquear que a mesma conta carregue ficheiros com o mesmo nome)<br/>
-            4. Interruptor global de transferência de ficheiros (controla se os utilizadores comuns podem transferir ficheiros)<br/>
-            5. Interruptor de substituição silenciosa de ficheiros e permissão para ver membros de grupos aos quais o utilizador não pertence<br/>
-            6. Visibilidade para motores de busca (controla <code>/robots.txt</code> e <code>X-Robots-Tag</code>)<br/>
-            7. Definições de reconhecimento de texto OCR e AI Vision, correio SMTP e parâmetros básicos do site
+            1. Encriptação de armazenamento de ficheiros (bloqueio único no primeiro arranque para encriptado ou não encriptado; imutável após bloqueio)<br/>
+            2. Carregamento de ficheiros com nomes duplicados (permitir/bloquear que a mesma conta carregue ficheiros com o mesmo nome)<br/>
+            3. Interruptor global de transferência de ficheiros (controla se os utilizadores comuns podem transferir ficheiros)<br/>
+            4. Interruptor de substituição silenciosa de ficheiros e permissão para ver membros de grupos aos quais o utilizador não pertence<br/>
+            5. Visibilidade para motores de busca (controla <code>/robots.txt</code> e <code>X-Robots-Tag</code>)<br/>
+            6. Definições de reconhecimento de texto OCR e AI Vision, correio SMTP e parâmetros básicos do site
           </td>
         </tr>
         <tr>
@@ -372,6 +372,42 @@
       <li><strong>Níveis organizacionais (L0–L4) e nomes multilingue</strong>: Os grupos podem ser <code>Funcionais</code> ou hierárquicos (<code>L1 Secção</code> &rarr; <code>L2 Departamento</code> &rarr; <code>L3 Divisão</code> &rarr; <code>L4 Empresa</code>) com nomes localizados na UI e PDF.</li>
       <li><strong>Cargo e escalões (1–10)</strong>: Cargo e escalão (1–10) opcionais por utilizador e rótulos personalizáveis por idioma na Configuração do sistema.</li>
       <li><strong>Encaminhamento dinâmico avançado</strong>: Suporta <strong>Responsável de nível</strong>, <strong>Responsável por escalão</strong> e <strong>Responsável de grupo</strong> com deduplicação automática de unidades superiores.</li>
+    </ul>
+  </div>
+
+
+  <div class="section-block">
+    <h2>9. Segurança avançada, Delegação, Cópia de segurança Restic e Cliente desktop</h2>
+
+    <h3>9.1 Espaço pessoal de etiquetas e bloqueio de transferência por etiqueta</h3>
+    <ul>
+      <li><strong>Espaço pessoal</strong>: Cada utilizador padrão recebe uma etiqueta raiz privada fixada no topo (até 5 níveis, sem partilha externa de ACL). Organizar um documento partilhado sem etiquetas no espaço pessoal não o oculta em <em>Documentos sem etiquetas</em> para colegas autorizados.</li>
+      <li><strong>Bloqueio de transferência (<code>block_download</code>)</strong>: Administradores e <code>tag_editor</code> podem bloquear transferências em etiquetas públicas (herdado até quebra de herança), impedindo transferências, ZIP e PDF do documento a utilizadores não isentos (mantendo pré-visualização, PDF de fluxo e OnlyOffice em só leitura).</li>
+    </ul>
+
+    <h3>9.2 Envio de visitantes em partilhas, OnlyOffice e comparação de versões</h3>
+    <ul>
+      <li><strong>Envio bidirecional e modo só receção</strong>: Links partilhados suportam data de expiração, carregamento por visitantes, limite dinâmico de ficheiros e nome do remetente. O modo <em>Só carregamento</em> oculta ficheiros existentes e comentários com renomeação automática sem conflitos.</li>
+      <li><strong>OnlyOffice e pré-visualização Office antigo</strong>: Permite edição colaborativa no navegador de Word, Excel, PowerPoint e PDF, além de pré-visualização Java local de <code>.doc</code>/<code>.xls</code>/<code>.ppt</code> e Diff de versões online.</li>
+    </ul>
+
+    <h3>9.3 Cópia cifrada Restic, restauro de migração e atualização</h3>
+    <ul>
+      <li><strong>Instantâneos cifrados Restic</strong>: Em <em>Definições &gt; Cópia de segurança e restauro</em> protege base de dados e <code>storage/</code> com deduplicação, notas e restauro/eliminação/<code>prune</code> em modo de manutenção (<code>maintenance.mode=true</code>).</li>
+      <li><strong>Migração na configuração inicial</strong>: O assistente inicial deteta repositórios Restic existentes para restauro completo com uma única palavra-passe; em manutenção também permite atualizar o binário Restic com verificação <code>SHA256SUMS</code>.</li>
+    </ul>
+
+    <h3>9.4 Delegação dupla (<code>ALL</code> e <code>WORKFLOW</code>) e ativação automática</h3>
+    <ul>
+      <li><strong>Delegação total (<code>ALL</code>)</strong>: Até 10 delegados por titular com período opcional e alternância de conta na barra superior, bloqueando definições sensíveis (palavra-passe, 2FA, chaves API) com revogação imediata.</li>
+      <li><strong>Delegação por fluxos específicos (<code>WORKFLOW</code>)</strong>: Restrita aos modelos selecionados sem alternar conta. As etapas pendentes aparecem diretamente no <em>Centro de fluxos</em> do delegado sem gravar ACLs, com vista mínima, última versão dos ficheiros e revogação imediata após assinatura.</li>
+      <li><strong>Etapa automática (<code>ACTIVATE_DELEGATION</code>)</strong>: Ativa automaticamente delegados pré-configurados do requerente após aprovação dentro do período aprovado.</li>
+    </ul>
+
+    <h3>9.5 Cliente de bandeja do sistema (<code>vbear-tray.jar</code>)</h3>
+    <ul>
+      <li><strong>Utilitário JDK 21+ sem dependências</strong>: Monitoriza aprovações pendentes próprias e delegadas na bandeja do Windows (ícone VBear animado), recarrega atalhos de <code>menu.txt</code> em tempo real e suporta arranque automático sem permissões de administrador.</li>
+      <li><strong>Lista de permissões CIDR intranet</strong>: Configurável em <em>Definições &gt; Configuração do sistema</em> (valida apenas IP TCP real, bloqueia curingas globais e omite endereços de e-mail).</li>
     </ul>
   </div>
 
