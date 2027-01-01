@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Shfletuesi juaj nuk mund të shfaqë drejtpërdrejt PDF të integruar.",
       "ocr_processing_badge": "Duke nxjerrë tekstin / OCR...",
       "ocr_processing_hint": "Nxjerrja e tekstit / OCR po ekzekutohet në sfond. Përmbajtja bëhet gradualisht e kërkueshme; klikoni Rifresko për të kontrolluar.",
-      "refresh_ocr": "Rifresko"
+      "refresh_ocr": "Rifresko",
+      "switch_to_rendered": "Kalo në pamjen e formatuar",
+      "switch_to_source": "Kalo në pamjen e kodit burimor",
+      "back_to_preview": "Kthehu te parashikimi",
+      "switch_to_extracted_text": "Shiko tekstin e thjeshtë të nxjerrë"
     },
     "edit": {
       "title": "Redakto skedarin",
@@ -477,7 +481,12 @@
       "block_download_help": "Bllokon shkarkimet e skedarëve, eksportet, shkarkimet e lidhjeve të ndara dhe redaktimin OnlyOffice për dokumentet nën këtë etiketë dhe nën-etiketat që trashëgojnë (përjashtohen: administratorët, tag_editor, krijuesi i dokumentit, ngarkuesi i skedarit).",
       "block_download_inherited_from": "Kufizimi i shkarkimit u trashëgua nga etiketa prind \"{tag}\".",
       "block_download_inherited_generic": "Kufizimi i shkarkimit u trashëgua nga një etiketë më e lartë.",
-      "block_download_admin_only": "Vetëm administratorët ose anëtarët tag_editor mund të ndryshojnë kufizimet e shkarkimit ose të zhvendosin/fshijnë etiketat e kufizuara."
+      "block_download_admin_only": "Vetëm administratorët ose anëtarët tag_editor mund të ndryshojnë kufizimet e shkarkimit ose të zhvendosin/fshijnë etiketat e kufizuara.",
+      "plugin_protected_delete_tooltip": "Etiketat e mbrojtura nga shtojcat nuk mund të fshihen",
+      "plugin_protected_banner": "Kjo etiketë është një etiketë sistemi e mbrojtur nga një shtojcë e instaluar. Riemërtimi, ndryshimi i statusit të fshehur dhe fshirja janë të çaktivizuara (ende mund të modifikoni përshkrimin dhe ngjyrën).",
+      "plugin_in_use_banner": "Kjo etiketë po referohet aktualisht nga të dhënat e shtojcës ({reason}) dhe nuk mund të fshihet.",
+      "max_depth_limit": "Hierarkia e etiketave mbështet deri në 5 nivele (L1–L5)",
+      "max_depth_reached": "Është arritur kufiri maksimal prej 5 nivelesh"
     },
     "expand_files": "Zgjero skedarët",
     "collapse_files": "Palos skedarët",

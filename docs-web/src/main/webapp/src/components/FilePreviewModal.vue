@@ -535,7 +535,7 @@ onUnmounted(() => {
             size="small"
             :severity="(showRawSource || showOcrText) ? 'info' : 'secondary'"
             :outlined="!(showRawSource || showOcrText)"
-            v-tooltip.bottom="(isMd || isHtml) ? (showRawSource ? '切換為排版視圖' : '切換為原始碼視圖') : (showOcrText ? '返回預覽視圖' : '切換檢視擷取純文字')"
+            v-tooltip.bottom="(isMd || isHtml) ? (showRawSource ? t('file.view.switch_to_rendered') : t('file.view.switch_to_source')) : (showOcrText ? t('file.view.back_to_preview') : t('file.view.switch_to_extracted_text'))"
             data-testid="preview-toggle-mode-btn"
             @click="toggleContentMode"
           />

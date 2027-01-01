@@ -85,7 +85,7 @@ function onSelect() {
         'is-active': selectedId === node.id,
         'is-disabled': isDepthBlocked,
       }"
-      :title="isDepthBlocked ? '已達 5 層上限' : (node.description || node.name)"
+      :title="isDepthBlocked ? t('tag.edit.max_depth_reached') : (node.description || node.name)"
     >
       <span
         v-if="visibleChildren.length > 0"

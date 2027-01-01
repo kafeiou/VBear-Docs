@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Trình duyệt của bạn không hỗ trợ nhúng trực tiếp PDF.",
       "ocr_processing_badge": "Đang trích xuất văn bản / OCR...",
       "ocr_processing_hint": "Đang trích xuất văn bản / OCR trong nền. Nội dung sẽ dần có thể tìm kiếm khi hoàn tất từng trang; nhấn Làm mới để kiểm tra.",
-      "refresh_ocr": "Làm mới"
+      "refresh_ocr": "Làm mới",
+      "switch_to_rendered": "Chuyển sang chế độ hiển thị định dạng",
+      "switch_to_source": "Chuyển sang chế độ mã nguồn",
+      "back_to_preview": "Quay lại chế độ xem trước",
+      "switch_to_extracted_text": "Xem văn bản thuần đã trích xuất"
     },
     "edit": {
       "title": "Chỉnh sửa tập tin",
@@ -477,7 +481,12 @@
       "block_download_help": "Chặn tải tệp, xuất dữ liệu, tải qua liên kết chia sẻ và chỉnh sửa OnlyOffice cho tài liệu thuộc thẻ này và các thẻ con kế thừa (ngoại lệ: quản trị viên, tag_editor, người tạo tài liệu, người tải tệp).",
       "block_download_inherited_from": "Kế thừa hạn chế cấm tải xuống từ thẻ cha \"{tag}\".",
       "block_download_inherited_generic": "Kế thừa hạn chế cấm tải xuống từ thẻ cấp trên.",
-      "block_download_admin_only": "Chỉ quản trị viên hoặc nhóm tag_editor mới có thể thay đổi cài đặt cấm tải xuống hoặc ngắt kế thừa/di chuyển/xóa thẻ bị hạn chế."
+      "block_download_admin_only": "Chỉ quản trị viên hoặc nhóm tag_editor mới có thể thay đổi cài đặt cấm tải xuống hoặc ngắt kế thừa/di chuyển/xóa thẻ bị hạn chế.",
+      "plugin_protected_delete_tooltip": "Không thể xóa thẻ được bảo vệ bởi tiện ích mở rộng",
+      "plugin_protected_banner": "Thẻ này là thẻ hệ thống cố định được bảo vệ bởi tiện ích đã cài đặt. Không thể đổi tên, thay đổi trạng thái ẩn hoặc xóa (vẫn có thể chỉnh sửa mô tả và màu sắc).",
+      "plugin_in_use_banner": "Thẻ này hiện đang được dữ liệu tiện ích mở rộng tham chiếu ({reason}) nên tạm thời không thể xóa.",
+      "max_depth_limit": "Cấu trúc phân cấp thẻ chỉ hỗ trợ tối đa 5 cấp (L1–L5)",
+      "max_depth_reached": "Đã đạt giới hạn tối đa 5 cấp"
     },
     "expand_files": "Mở rộng tập tin",
     "collapse_files": "Thu gọn tập tin",

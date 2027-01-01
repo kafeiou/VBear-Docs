@@ -334,7 +334,11 @@
       "pdf_not_embedded": "您的瀏覽器不支援直接內嵌顯示 PDF。",
       "ocr_processing_badge": "文字擷取 / OCR 處理中",
       "ocr_processing_hint": "檔案正在背景進行文字擷取／OCR，完成後將逐步可搜尋；您可點擊「重新整理」查看最新進度。",
-      "refresh_ocr": "重新整理"
+      "refresh_ocr": "重新整理",
+      "switch_to_rendered": "切換為排版視圖",
+      "switch_to_source": "切換為原始碼視圖",
+      "back_to_preview": "返回預覽視圖",
+      "switch_to_extracted_text": "切換檢視擷取純文字"
     },
     "edit": {
       "title": "編輯檔案",
@@ -477,7 +481,12 @@
       "block_download_help": "開啟後，此標籤及未中斷繼承之子孫標籤底下的文件一律禁止下載、匯出、外部分享下載與 OnlyOffice 線上編輯（豁免：管理者、tag_editor、文件建立者與檔案上傳者本人）。",
       "block_download_inherited_from": "已承襲上層標籤「{tag}」的禁止下載限制。",
       "block_download_inherited_generic": "已承襲上層標籤的禁止下載限制。",
-      "block_download_admin_only": "僅管理者或 tag_editor 群組可變更禁止下載設定，或對受限標籤執行中斷繼承、移動與刪除。"
+      "block_download_admin_only": "僅管理者或 tag_editor 群組可變更禁止下載設定，或對受限標籤執行中斷繼承、移動與刪除。",
+      "plugin_protected_delete_tooltip": "受外掛保護的標籤不可刪除",
+      "plugin_protected_banner": "此標籤為已安裝外掛之固定保護標籤，禁止更名、變更隱藏狀態與刪除（仍可編輯說明與顏色）。",
+      "plugin_in_use_banner": "此標籤正被外掛資料引用中（{reason}），暫時禁止刪除。",
+      "max_depth_limit": "標籤階層最多僅支援 5 層（L1–L5）",
+      "max_depth_reached": "已達 5 層上限"
     },
     "expand_files": "展開檔案",
     "collapse_files": "收合檔案",

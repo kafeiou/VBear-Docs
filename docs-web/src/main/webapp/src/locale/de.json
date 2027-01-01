@@ -334,7 +334,11 @@
       "pdf_not_embedded": "Ihr Browser kann eingebettete PDFs nicht direkt anzeigen.",
       "ocr_processing_badge": "Texterkennung / OCR läuft...",
       "ocr_processing_hint": "Texterkennung / OCR läuft im Hintergrund. Inhalte werden schrittweise durchsuchbar; klicken Sie auf Aktualisieren, um den Fortschritt zu prüfen.",
-      "refresh_ocr": "Aktualisieren"
+      "refresh_ocr": "Aktualisieren",
+      "switch_to_rendered": "Zur gerenderten Ansicht wechseln",
+      "switch_to_source": "Zur Quellcode-Ansicht wechseln",
+      "back_to_preview": "Zurück zur Vorschau",
+      "switch_to_extracted_text": "Extrahierten Klartext anzeigen"
     },
     "edit": {
       "title": "Datei bearbeiten",
@@ -477,7 +481,12 @@
       "block_download_help": "Sperrt Datei-Downloads, Exporte, Freigabe-Downloads und OnlyOffice-Bearbeitung für Dokumente unter diesem Tag und erbenden Unter-Tags (Ausnahmen: Administratoren, tag_editor, Dokumentersteller, Datei-Uploader).",
       "block_download_inherited_from": "Download-Sperre vom übergeordneten Tag „{tag}“ geerbt.",
       "block_download_inherited_generic": "Download-Sperre von einem übergeordneten Tag geerbt.",
-      "block_download_admin_only": "Nur Administratoren oder tag_editor dürfen Download-Sperren ändern oder gesperrte Tags verschieben/löschen."
+      "block_download_admin_only": "Nur Administratoren oder tag_editor dürfen Download-Sperren ändern oder gesperrte Tags verschieben/löschen.",
+      "plugin_protected_delete_tooltip": "Geschützte Plugin-Tags können nicht gelöscht werden",
+      "plugin_protected_banner": "Dieser Tag ist ein geschützter System-Tag eines installierten Plugins. Umbenennen, Ändern des Sichtbarkeitsstatus und Löschen sind deaktiviert (Beschreibung und Farbe können weiterhin bearbeitet werden).",
+      "plugin_in_use_banner": "Dieser Tag wird derzeit von Plugin-Daten verwendet ({reason}) und kann vorübergehend nicht gelöscht werden.",
+      "max_depth_limit": "Die Tag-Hierarchie unterstützt maximal 5 Ebenen (L1–L5)",
+      "max_depth_reached": "Maximale Tiefe von 5 Ebenen erreicht"
     },
     "expand_files": "Dateien aufklappen",
     "collapse_files": "Dateien zuklappen",
