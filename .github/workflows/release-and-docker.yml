@@ -69,13 +69,33 @@ jobs:
           EOF
 
       - name: Build WAR and CLI JARs with Maven
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          GITHUB_SHA: ${{ github.sha }}
+          PUBLISH_RELEASE_TAGS: ${{ inputs.publish_release_tags || false }}
+          UPLOAD_TO_RELEASE: ${{ inputs.upload_to_release || false }}
         run: |
+          APP_VERSION="$(python3 -c '
+          import xml.etree.ElementTree as ET
+          root = ET.parse("pom.xml").getroot()
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          print(root.find("m:version", ns).text.strip())
+          ')"
+          EXTRA_MVN_ARGS=()
+          if [ "$REF_TYPE" != "tag" ] && [ "$PUBLISH_RELEASE_TAGS" != "true" ] && [ "$UPLOAD_TO_RELEASE" != "true" ]; then
+            SHORT_SHA="${GITHUB_SHA:0:8}"
+            DISPLAY_VER="${APP_VERSION}-edge.${SHORT_SHA}"
+            EXTRA_MVN_ARGS+=("-Dapp.display.version=${DISPLAY_VER}")
+            echo "Edge build detected: injecting display version '${DISPLAY_VER}'"
+          else
+            echo "Release build detected: keeping clean display version '${APP_VERSION}'"
+          fi
           for attempt in 1 2 3; do
             if [ "$attempt" -eq 3 ]; then
               echo "Attempt 3: falling back to default Maven Central..."
               rm -f "$HOME/.m2/settings.xml"
             fi
-            if mvn --batch-mode -Daether.connector.basic.threads=2 clean package -DskipTests; then
+            if mvn --batch-mode -Daether.connector.basic.threads=2 "${EXTRA_MVN_ARGS[@]}" clean package -DskipTests; then
               exit 0
             fi
             echo "Maven build failed on attempt $attempt; retrying in $((attempt * 15))s..."

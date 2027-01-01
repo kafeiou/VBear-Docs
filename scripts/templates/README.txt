@@ -37,6 +37,8 @@
   - 僅檢查版本不實際套用：加上 -DryRun；連同 Jetty 12 一起升級：加上 -UpdateJetty。
   - 版本狀態檔（.vbear-updater-state.json）與紀錄檔（logs\updater.log）均存於 data\ 之外，
     不受 demo.bat 定期重置影響，亦可搭配 Windows 工作排程器定期自動執行。
+  - 版本識別：正式發行版頁尾顯示標準版號（例如 v4.0.0、v4.0.1）；由 master 分支建置的
+    edge 預覽版會自動附加 Commit 短碼（例如 v4.0.0-edge.6437a0b4），方便即時辨識部署版本。
 
 【預設管理者帳號】
   - 帳號：admin
@@ -94,6 +96,8 @@
   - Check without modifying files: add -DryRun; also refresh Jetty 12 (jetty-home\): add -UpdateJetty.
   - State (.vbear-updater-state.json) and logs (logs\updater.log) live outside data\, surviving demo.bat
     resets and working seamlessly with Windows Task Scheduler.
+  - Version identification: official releases display the clean version (e.g. v4.0.0, v4.0.1), while
+    rolling master edge builds automatically append the short commit SHA (e.g. v4.0.0-edge.6437a0b4).
 
 [Default Admin Credentials]
   - Username: admin
@@ -152,6 +156,8 @@
   - 仅检查版本不修改文件：添加 -DryRun；连同 Jetty 12 一起升级：添加 -UpdateJetty。
   - 状态文件（.vbear-updater-state.json）与日志（logs\updater.log）均保存在 data\ 之外，
     不受 demo.bat 定期重置影响，亦可配合 Windows 任务计划程序定时自动运行。
+  - 版本识别：正式发行版页脚显示标准版本号（例如 v4.0.0、v4.0.1）；由 master 分支构建的
+    edge 预览版会自动附加 Commit 短码（例如 v4.0.0-edge.6437a0b4），方便实时辨识部署版本。
 
 【默认管理员账号】
   - 账号：admin
@@ -208,6 +214,8 @@
   - 確認のみ実行: -DryRun を追加 ／ Jetty 12（jetty-home\）も同時更新: -UpdateJetty を追加。
   - 状態ファイル（.vbear-updater-state.json）とログ（logs\updater.log）は data\ の外に保存されるため、
     demo.bat の定期リセットの影響を受けず Windows タスクスケジューラとも併用できます。
+  - バージョン表記: 正式リリースは標準バージョン（例: v4.0.0、v4.0.1）を表示し、master の
+    edge プレビュー版には自動的に短縮コミットハッシュ（例: v4.0.0-edge.6437a0b4）が付与されます。
 
 【初期管理者アカウント】
   - ユーザー名: admin
@@ -264,6 +272,8 @@
   - Chỉ kiểm tra không sửa tệp: thêm -DryRun; cập nhật kèm Jetty 12 (jetty-home\): thêm -UpdateJetty.
   - Tệp trạng thái (.vbear-updater-state.json) và nhật ký (logs\updater.log) nằm ngoài data\, không bị xóa
     khi demo.bat đặt lại dữ liệu và dùng tốt với Windows Task Scheduler.
+  - Nhận diện phiên bản: bản chính thức hiển thị số phiên bản chuẩn (vd: v4.0.0, v4.0.1), còn bản
+    edge từ nhánh master tự động gắn mã commit ngắn (vd: v4.0.0-edge.6437a0b4) để dễ kiểm tra.
 
 [Tài khoản quản trị mặc định]
   - Tên đăng nhập: admin

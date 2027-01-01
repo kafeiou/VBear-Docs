@@ -15,6 +15,7 @@
     <maven.compiler.target>25</maven.compiler.target>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <app.display.version>${project.version}</app.display.version>
 
     <!-- Dependencies version (external) -->
     <org.apache.commons.commons-compress.version>1.27.1</org.apache.commons.commons-compress.version>
