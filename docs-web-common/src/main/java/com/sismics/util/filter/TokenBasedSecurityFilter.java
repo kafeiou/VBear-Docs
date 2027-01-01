@@ -74,17 +74,36 @@ public class TokenBasedSecurityFilter extends SecurityFilter {
     }
 
     /**
-     * Deletes an expired authentication token.
+     * Deletes an expired or revoked authentication token idempotently.
      *
+     * @param dao AuthenticationTokenDao
      * @param authTokenID auth token ID
      */
     private void handleExpiredToken(AuthenticationTokenDao dao, String authTokenID) {
         try {
-            dao.delete(authTokenID);
+            dao.deleteIfExists(authTokenID);
             TransactionUtil.commit();
         } catch (Exception e) {
-            if (LOG.isErrorEnabled())
+            if (LOG.isErrorEnabled()) {
                 LOG.error(MessageFormat.format("Error deleting authentication token {0} ", authTokenID), e);
+            }
+            // Recover a clean active transaction so downstream handlers (e.g. GET /api/user
+            // returning anonymous=true) do not fail with HTTP 500 on a rolled-back transaction.
+            try {
+                jakarta.persistence.EntityManager em = ThreadLocalContext.get().getEntityManager();
+                if (em != null && em.isOpen()) {
+                    jakarta.persistence.EntityTransaction tx = em.getTransaction();
+                    if (tx != null && tx.isActive()) {
+                        tx.rollback();
+                    }
+                    em.clear();
+                    if (tx != null && !tx.isActive()) {
+                        tx.begin();
+                    }
+                }
+            } catch (Exception re) {
+                LOG.error("Error recovering transaction after expired token cleanup failure", re);
+            }
         }
     }
 

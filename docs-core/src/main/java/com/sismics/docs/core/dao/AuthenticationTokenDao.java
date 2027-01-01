@@ -45,18 +45,38 @@ public class AuthenticationTokenDao {
 
     /**
      * Deletes the authentication token.
-     * 
+     *
      * @param authenticationTokenId Authentication token ID
-     * @throws Exception
+     * @throws Exception if the token does not exist
      */
     public void delete(String authenticationTokenId) throws Exception {
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        AuthenticationToken authenticationToken = em.find(AuthenticationToken.class, authenticationTokenId);
-        if (authenticationToken != null) {
-            em.remove(authenticationToken);
-        } else {
+        int deleted = deleteIfExists(authenticationTokenId);
+        if (deleted == 0) {
             throw new Exception("Token not found: " + authenticationTokenId);
         }
+    }
+
+    /**
+     * Deletes the authentication token idempotently via a bulk JPQL delete.
+     * Safe under concurrent requests (e.g. parallel SPA requests carrying the same expired token
+     * or duplicate logout clicks), avoiding Hibernate OptimisticLockException when another thread
+     * has already removed the row.
+     *
+     * @param authenticationTokenId Authentication token ID
+     * @return Number of deleted rows (0 or 1)
+     */
+    public int deleteIfExists(String authenticationTokenId) {
+        if (authenticationTokenId == null || authenticationTokenId.isEmpty()) {
+            return 0;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        AuthenticationToken managed = em.find(AuthenticationToken.class, authenticationTokenId);
+        if (managed != null) {
+            em.detach(managed);
+        }
+        Query q = em.createQuery("delete from AuthenticationToken a where a.id = :id");
+        q.setParameter("id", authenticationTokenId);
+        return q.executeUpdate();
     }
 
     /**
