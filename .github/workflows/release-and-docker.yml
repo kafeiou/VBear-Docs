@@ -113,6 +113,13 @@ jobs:
             docs-web/target/docs-web-*-moodle-exporter.jar
             docs-web/target/docs-web-*-vbear-tray.jar
 
+      - name: Upload lightweight WAR-only artifact (fast edge auto-updater)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vbear-docs-war-${{ steps.version.outputs.app_version }}
+          retention-days: 14
+          path: docs-web/target/docs-web-*.war
+
       - name: Compute Docker tags and OCI metadata
         id: docker_meta
         env:

@@ -299,6 +299,12 @@ if (Test-Path $TemplatesDir) {
     Copy-Item -Path "$TemplatesDir\*" -Destination $BundleDir -Force
 }
 
+# Copy Windows Portable Auto-Updater script to bundle root
+$UpdaterScript = "$ProjectRoot\scripts\update-portable.ps1"
+if (Test-Path $UpdaterScript) {
+    Copy-Item -Path $UpdaterScript -Destination "$BundleDir\update-portable.ps1" -Force
+}
+
 # 4b. Resolve, Verify (SHA256SUMS), and Bundle Dual-Platform Restic Binaries (bin/restic.exe + bin/restic)
 function Get-ResticSortVersion([string]$FileName) {
     if ($FileName -match '^restic_(\d+\.\d+\.\d+)_') {
