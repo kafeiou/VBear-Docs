@@ -27,7 +27,7 @@
     powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1
 
 .EXAMPLE
-    # Demo server embedded inside demo.bat (tracks master edge Actions artifact):
+    # Demo server embedded inside demo.bat (tracks rolling 'edge' Pre-release, no token required):
     powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0update-portable.ps1" -Channel edge -SkipStopStart
 
 .EXAMPLE
@@ -45,7 +45,8 @@ param(
     [string]$Branch = "master",
     [string]$PortableDir = "",
 
-    # Optional GitHub Token (required for -Channel edge unless gh CLI is logged in).
+    # Optional GitHub Token (NOT required for public repos on either 'release' or 'edge' channel;
+    # only needed for private repos, raising GitHub API rate limit, or Actions Artifact fallback).
     # Resolution order: -GitHubToken -> $env:VBEAR_GITHUB_TOKEN -> $env:GITHUB_TOKEN ->
     #                   <PortableDir>\.vbear-updater-token -> gh auth token
     [string]$GitHubToken = "",
@@ -595,41 +596,80 @@ try {
             PublishedAt     = $warAsset.updated_at
         }
     } else {
-        if ([string]::IsNullOrWhiteSpace($Token)) {
-            throw "Edge channel requires a read-only GitHub Token (Actions: Read) via -GitHubToken, `$env:GITHUB_TOKEN, '$TokenFile', or 'gh auth login'."
+        # Primary (zero-token, fast GitHub Release CDN): rolling Pre-release tagged 'edge'
+        $edgeRel = $null
+        try {
+            $edgeRel = Invoke-GitHubApiJson -Url "https://api.github.com/repos/$Repo/releases/tags/edge" -Token $Token
+        } catch {
+            Write-Log "Rolling 'edge' Pre-release not found ($($_.Exception.Message)); checking Actions artifact fallback..." "WARN"
         }
-        $runsUrl = "https://api.github.com/repos/$Repo/actions/workflows/$WorkflowFile/runs?branch=$Branch&status=success&per_page=5"
-        $runsResp = Invoke-GitHubApiJson -Url $runsUrl -Token $Token
-        $latestRun = $runsResp.workflow_runs | Select-Object -First 1
-        if (-not $latestRun) {
-            throw "No successful workflow runs found for '$WorkflowFile' on branch '$Branch'."
-        }
-        $artResp = Invoke-GitHubApiJson -Url "https://api.github.com/repos/$Repo/actions/runs/$($latestRun.id)/artifacts" -Token $Token
-        $artifact = $null
-        if (-not $UpdateJetty) {
-            # Prefer lightweight WAR-only artifact when available (2x+ faster download)
-            $artifact = $artResp.artifacts | Where-Object { (-not $_.expired) -and ($_.name -like "vbear-docs-war-*") } | Select-Object -First 1
-        }
-        if (-not $artifact) {
-            $artifact = $artResp.artifacts | Where-Object { (-not $_.expired) -and ($_.name -like "vbear-docs-*") -and ($_.name -notlike "vbear-docs-war-*") } | Select-Object -First 1
-        }
-        if (-not $artifact) {
-            $artifact = $artResp.artifacts | Where-Object { (-not $_.expired) -and ($_.name -like "vbear-docs-*") } | Select-Object -First 1
-        }
-        if (-not $artifact) {
-            throw "No unexpired 'vbear-docs-*' artifact found in run #$($latestRun.id)."
-        }
-        $shortSha = if ($latestRun.head_sha -and $latestRun.head_sha.Length -ge 8) { $latestRun.head_sha.Substring(0, 8) } else { "$($latestRun.head_sha)" }
-        $Remote = [PSCustomObject]@{
-            Channel         = "edge"
-            BuildId         = "edge:run-$($latestRun.id):sha-${shortSha}:art-$($artifact.id)"
-            Version         = "$($artifact.name)@$shortSha"
-            CommitSha       = "$($latestRun.head_sha)"
-            WarDownloadUrl  = ""
-            WarAssetName    = ""
-            PortableUrl     = ""
-            ArtifactZipUrl  = $artifact.archive_download_url
-            PublishedAt     = $artifact.updated_at
+
+        if ($edgeRel -and $edgeRel.assets) {
+            $warAsset = $edgeRel.assets | Where-Object { $_.name -like "docs-web-*.war" -or $_.name -like "*.war" } | Select-Object -First 1
+            if (-not $warAsset) {
+                throw "Rolling Pre-release 'edge' does not contain a .war asset."
+            }
+            $portableAsset = $edgeRel.assets | Where-Object { $_.name -like "*portable.zip" } | Select-Object -First 1
+            $commitSha = ""
+            $verLabel = "edge"
+            if ($edgeRel.body -and ($edgeRel.body -match '\(([0-9a-f]{40})\)')) {
+                $commitSha = $Matches[1]
+                $verLabel = "edge@$($commitSha.Substring(0, 8))"
+            } elseif ($edgeRel.body -and ($edgeRel.body -match '`([0-9a-f]{7,12})`')) {
+                $commitSha = $Matches[1]
+                $verLabel = "edge@$commitSha"
+            }
+            $Remote = [PSCustomObject]@{
+                Channel         = "edge"
+                SourceType      = "release-asset"
+                BuildId         = "edge:asset-$($warAsset.id):$($warAsset.updated_at)"
+                Version         = $verLabel
+                CommitSha       = $commitSha
+                WarDownloadUrl  = $warAsset.browser_download_url
+                WarAssetName    = $warAsset.name
+                PortableUrl     = if ($portableAsset) { $portableAsset.browser_download_url } else { "" }
+                ArtifactZipUrl  = ""
+                PublishedAt     = $warAsset.updated_at
+            }
+        } else {
+            # Fallback for repos without a rolling 'edge' Pre-release: download latest Actions artifact (requires token)
+            if ([string]::IsNullOrWhiteSpace($Token)) {
+                throw "Rolling Pre-release 'edge' was not found on '$Repo', and no GitHub Token was provided for Actions artifact fallback."
+            }
+            $runsUrl = "https://api.github.com/repos/$Repo/actions/workflows/$WorkflowFile/runs?branch=$Branch&status=success&per_page=5"
+            $runsResp = Invoke-GitHubApiJson -Url $runsUrl -Token $Token
+            $latestRun = $runsResp.workflow_runs | Select-Object -First 1
+            if (-not $latestRun) {
+                throw "No successful workflow runs found for '$WorkflowFile' on branch '$Branch'."
+            }
+            $artResp = Invoke-GitHubApiJson -Url "https://api.github.com/repos/$Repo/actions/runs/$($latestRun.id)/artifacts" -Token $Token
+            $artifact = $null
+            if (-not $UpdateJetty) {
+                # Prefer lightweight WAR-only artifact when available (2x+ faster download)
+                $artifact = $artResp.artifacts | Where-Object { (-not $_.expired) -and ($_.name -like "vbear-docs-war-*") } | Select-Object -First 1
+            }
+            if (-not $artifact) {
+                $artifact = $artResp.artifacts | Where-Object { (-not $_.expired) -and ($_.name -like "vbear-docs-*") -and ($_.name -notlike "vbear-docs-war-*") } | Select-Object -First 1
+            }
+            if (-not $artifact) {
+                $artifact = $artResp.artifacts | Where-Object { (-not $_.expired) -and ($_.name -like "vbear-docs-*") } | Select-Object -First 1
+            }
+            if (-not $artifact) {
+                throw "No unexpired 'vbear-docs-*' artifact found in run #$($latestRun.id)."
+            }
+            $shortSha = if ($latestRun.head_sha -and $latestRun.head_sha.Length -ge 8) { $latestRun.head_sha.Substring(0, 8) } else { "$($latestRun.head_sha)" }
+            $Remote = [PSCustomObject]@{
+                Channel         = "edge"
+                SourceType      = "actions-artifact"
+                BuildId         = "edge:run-$($latestRun.id):sha-${shortSha}:art-$($artifact.id)"
+                Version         = "$($artifact.name)@$shortSha"
+                CommitSha       = "$($latestRun.head_sha)"
+                WarDownloadUrl  = ""
+                WarAssetName    = ""
+                PortableUrl     = ""
+                ArtifactZipUrl  = $artifact.archive_download_url
+                PublishedAt     = $artifact.updated_at
+            }
         }
     }
 
@@ -657,8 +697,8 @@ try {
         $StagedWar = Join-Path $TempStage "ROOT.war"
         $StagedPortableZip = $null
 
-        if ($Channel -eq "release") {
-            Write-Log "Downloading release WAR ($($Remote.WarAssetName))..." "INFO"
+        if (-not [string]::IsNullOrWhiteSpace($Remote.WarDownloadUrl)) {
+            Write-Log "Downloading $($Remote.Channel) WAR ($($Remote.WarAssetName))..." "INFO"
             Save-StreamToFile -Url $Remote.WarDownloadUrl -OutFile $StagedWar -Token $Token
             if ($UpdateJetty -and -not [string]::IsNullOrWhiteSpace($Remote.PortableUrl)) {
                 $StagedPortableZip = Join-Path $TempStage "portable.zip"
