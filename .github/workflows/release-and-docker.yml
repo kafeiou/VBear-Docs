@@ -247,3 +247,69 @@ jobs:
               --generate-notes \
               "${EXTRA_ARGS[@]}"
           fi
+
+      - name: Update rolling Pre-release 'edge' (master builds only)
+        if: ${{ github.ref == 'refs/heads/master' && !startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          EDGE_DIR="target/edge-release"
+          rm -rf "$EDGE_DIR"
+          mkdir -p "$EDGE_DIR"
+
+          cp "target/VBear-Docs-${APP_VERSION}-portable.zip" "$EDGE_DIR/VBear-Docs-edge-portable.zip"
+          cp "docs-web/target/docs-web-${APP_VERSION}.war" "$EDGE_DIR/docs-web-edge.war"
+          cp "docs-web/target/docs-web-${APP_VERSION}-vbear-tray.jar" "$EDGE_DIR/vbear-tray.jar"
+          cp "docs-web/target/docs-web-${APP_VERSION}-file-importer.jar" "$EDGE_DIR/file-importer.jar"
+          cp "docs-web/target/docs-web-${APP_VERSION}-moodle-exporter.jar" "$EDGE_DIR/moodle-exporter.jar"
+
+          SHORT_SHA="${GITHUB_SHA:0:8}"
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          BUILT_AT="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+
+          cat <<EOF > "$EDGE_DIR/notes.md"
+          > **Rolling Development Preview (\`master\` branch)** — automatically rebuilt on every push to \`master\`.
+          > This Pre-release **never** overrides the official \`Latest\` stable release.
+
+          - **Base Version (\`pom.xml\`)**: \`${APP_VERSION}\`
+          - **Commit**: \`${SHORT_SHA}\` (${GITHUB_SHA}) — ${COMMIT_MSG}
+          - **Built At**: ${BUILT_AT}
+          - **Docker Images**:
+            - \`docker pull ghcr.io/kafeiou/vbear-docs:edge\`
+            - \`docker pull kafeiou/vbear-docs:edge\`
+          - **Windows Portable Auto-Update (no token required)**:
+            \`\`\`powershell
+            powershell -NoProfile -ExecutionPolicy Bypass -File .\update-portable.ps1 -Channel edge
+            \`\`\`
+          EOF
+
+          # Move rolling 'edge' tag to the latest master commit (never matches '[0-9]*.*.*' tag workflow trigger)
+          git tag -f edge "$GITHUB_SHA"
+          git push --force origin refs/tags/edge
+
+          EDGE_ASSETS=(
+            "$EDGE_DIR/VBear-Docs-edge-portable.zip"
+            "$EDGE_DIR/docs-web-edge.war"
+            "$EDGE_DIR/vbear-tray.jar"
+            "$EDGE_DIR/file-importer.jar"
+            "$EDGE_DIR/moodle-exporter.jar"
+          )
+
+          if gh release view edge >/dev/null 2>&1; then
+            echo "Updating rolling Pre-release 'edge' (commit ${SHORT_SHA})..."
+            gh release upload edge "${EDGE_ASSETS[@]}" --clobber
+            gh release edit edge \
+              --title "VBear Edge (Rolling master preview)" \
+              --notes-file "$EDGE_DIR/notes.md" \
+              --prerelease \
+              --latest=false
+          else
+            echo "Creating rolling Pre-release 'edge' (commit ${SHORT_SHA})..."
+            gh release create edge "${EDGE_ASSETS[@]}" \
+              --title "VBear Edge (Rolling master preview)" \
+              --notes-file "$EDGE_DIR/notes.md" \
+              --prerelease \
+              --latest=false
+          fi
